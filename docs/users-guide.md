@@ -1,7 +1,10 @@
-# User Guide
+# User guide
 
-This guide explains how to use the generated project after rendering it from
-the template.
+Kumadori currently contains a library scaffold and proposed product documents.
+No shell-analysis API exists yet. This guide covers the inherited build and
+validation tooling. For intended behaviour and its limits, read the
+[terms of reference](terms-of-reference.md), [design](kumadori-design.md), and
+[roadmap](roadmap.md).
 
 ## First Steps After Rendering
 

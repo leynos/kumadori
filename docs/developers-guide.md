@@ -1,4 +1,10 @@
-# Developer Guide
+# Developer guide
+
+Kumadori's [technical design](kumadori-design.md) and
+[boundary ADR](adr-001-analysis-policy-boundary.md) describe proposed
+architecture. The [roadmap](roadmap.md) tracks implementation work; the
+[repository layout](repository-layout.md) identifies the owning paths. The
+tooling guidance below applies to the current scaffold.
 
 This guide explains the contributor workflow for the generated project.
 

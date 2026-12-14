@@ -89,6 +89,16 @@ compact and omits build output such as `target/`.
   design material.
 - `docs/contents.md`: Indexes the documentation set and should be updated when
   documentation files are added, renamed, or removed.
+- `docs/terms-of-reference.md`: Defines the consumer problem, proposed scope,
+  success measures, and unresolved questions.
+- `docs/kumadori-design.md`: Defines proposed architecture, evidence contracts,
+  consumer boundaries, and verification obligations.
+- `docs/roadmap.md`: Sequences the proposed implementation through falsifiable
+  ideas, delivery workstreams, and review-sized tasks.
+- `docs/adr-*.md`: Records proposed and accepted architectural decisions with
+  explicit status and decision history.
+- `docs/execplans/`: Holds bounded execution plans and their validation records;
+  completed records describe the revision on which the work occurred.
 - `docs/users-guide.md`: Explains how to use the generated project and its
   public build and test commands.
 - `docs/developers-guide.md`: Explains the contributor workflow and local
