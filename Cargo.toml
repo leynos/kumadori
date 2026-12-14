@@ -5,7 +5,6 @@ edition = "2024"
 description = "Semantic analysis for Bash syntax trees"
 license = "ISC"
 repository = "https://github.com/leynos/kumadori"
-homepage = "https://github.com/leynos/kumadori"
 readme = "README.md"
 keywords = ["bash", "shell", "ast", "codegraph"]
 categories = []
@@ -13,7 +12,7 @@ categories = []
 [dependencies]
 
 # Development builds keep neither incremental state nor debug information, so
-# the target directory stays small and Cranelift rebuilds stay fast. Set
+# the target directory stays small and rebuilds stay fast. Set
 # CARGO_PROFILE_DEV_DEBUG=true to debug, or CARGO_INCREMENTAL=1 to rebuild
 # incrementally.
 [profile.dev]
