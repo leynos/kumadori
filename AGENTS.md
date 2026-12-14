@@ -219,8 +219,8 @@ project:
 
 ### Borrow checker: Polonius, not NLL
 
-This repository compiles with the Polonius alpha analysis (`-Zpolonius=next`)
-on the dated nightly pinned in `rust-toolchain.toml`. Internal APIs should be
+This repository compiles under Polonius, the default borrow checker on the
+dated nightly pinned in `rust-toolchain.toml`. Internal APIs should be
 borrow-centric: lookups and get-or-create accessors return references, keys are
 cloned only on insertion, and error context is built lazily. See
 `docs/polonius.md` for the full contract.
@@ -232,7 +232,7 @@ cloned only on insertion, and error context is built lazily. See
 - Respect `POLONIUS-REFUSED(...)` tags. Polonius does not relax aliasing,
   suspension-point, lock-boundary, or thread-boundary constraints.
 - Verify new borrow-sensitive code with the project toolchain and classify it
-  with and without `-Zpolonius=next` as described in `docs/polonius.md`.
+  against plain NLL (`-Zpolonius=off`) as described in `docs/polonius.md`.
 
 - Run `make check-fmt`, `make lint`, `make test`, `make test-ui`, and
   `make test-workflow-contracts` before committing. These targets wrap the
@@ -268,7 +268,7 @@ cloned only on insertion, and error context is built lazily. See
     `RUST_FLAGS` both pass `-D warnings`, so documentation and Clippy warnings
     fail the command unless those variables are overridden. Whitaker's exit
     status decides its findings. Clippy gets the development flag route and
-    Whitaker its own, which omits the development codegen backend.
+    Whitaker its own, which omits the development thread and linker flags.
     `check-build-tools` is read-only; it never installs a tool.
   - `make test` executes:
 

@@ -1,4 +1,4 @@
-.PHONY: help all clean test test-ui build release coverage lint lint-actions lint-shell lint-yaml fmt check-fmt markdownlint spelling test-workflow-contracts nixie audit rust-audit install-build-tools install-cranelift check-build-tools check-rust-toolchain check-coverage-tools
+.PHONY: help all clean test test-ui build release coverage lint lint-actions lint-shell lint-yaml fmt check-fmt markdownlint spelling test-workflow-contracts nixie audit rust-audit install-build-tools check-build-tools check-rust-toolchain check-coverage-tools
 
 SHELL := bash
 
@@ -17,9 +17,6 @@ BUILD_TOOLS_PATH = $(BUILD_TOOLS_PREFIX)/bin:$$PATH
 CHECK_BUILD_TOOLS ?= PATH="$(BUILD_TOOLS_PATH)" scripts/check-build-tools.sh
 CHECK_RUST_TOOLCHAIN ?= PATH="$(BUILD_TOOLS_PATH)" scripts/check-build-tools.sh --toolchain-only
 CHECK_COVERAGE_TOOLS ?= PATH="$(BUILD_TOOLS_PATH)" scripts/check-build-tools.sh --coverage-only
-# RUSTFLAGS overrides .cargo/config.toml, so recipes that set it must re-state
-# the Polonius flag explicitly.
-POLONIUS_FLAGS ?= -Zpolonius=next
 # RUSTFLAGS inherited from the environment is appended: assigning RUSTFLAGS in
 # a recipe replaces both the environment value and the flags Cargo would read
 # from .cargo/config.toml.
@@ -27,16 +24,16 @@ INHERITED_RUST_FLAGS := $(RUSTFLAGS)
 RUST_FLAGS ?=
 RUST_FLAGS := $(INHERITED_RUST_FLAGS) -D warnings $(RUST_FLAGS)
 DEV_LINKER_FLAGS ?= $(if $(filter Linux,$(shell uname -s)),-C link-arg=-fuse-ld=mold)
-# Development builds use Cranelift through rustc's nightly flag and run the
-# compiler frontend on eight threads. Coverage, Whitaker and release omit both:
-# instrumented coverage and release linking must keep the platform codegen.
-DEV_CODEGEN_FLAGS ?= -Zthreads=8 -Zcodegen-backend=cranelift
-DEV_RUST_FLAGS ?= $(RUST_FLAGS) $(POLONIUS_FLAGS) $(DEV_CODEGEN_FLAGS) $(DEV_LINKER_FLAGS)
-WHITAKER_RUST_FLAGS ?= $(RUST_FLAGS) $(POLONIUS_FLAGS)
-RELEASE_RUST_FLAGS ?= $(POLONIUS_FLAGS)
+# Development builds run the compiler frontend on eight threads and use the
+# default LLVM backend. Coverage, Whitaker and release omit these flags:
+# instrumented coverage and release linking keep their own.
+DEV_CODEGEN_FLAGS ?= -Zthreads=8
+DEV_RUST_FLAGS ?= $(RUST_FLAGS) $(DEV_CODEGEN_FLAGS) $(DEV_LINKER_FLAGS)
+WHITAKER_RUST_FLAGS ?= $(RUST_FLAGS)
+RELEASE_RUST_FLAGS ?=
 RELEASE_CARGO ?= $(CARGO)
 RUSTDOC_FLAGS ?=
-RUSTDOC_FLAGS := --cfg docsrs -D warnings $(POLONIUS_FLAGS) $(RUSTDOC_FLAGS)
+RUSTDOC_FLAGS := --cfg docsrs -D warnings $(RUSTDOC_FLAGS)
 CARGO_FLAGS ?= --all-targets --all-features
 CLIPPY_FLAGS ?= $(CARGO_FLAGS) -- $(RUST_FLAGS)
 TEST_FLAGS ?= $(CARGO_FLAGS)
@@ -52,7 +49,7 @@ UI_TEST_CMD := $(if $(filter nextest run,$(TEST_CMD)),$(TEST_CMD) --profile ui,$
 # selection as `make test`: a contract fixture may use a non-default feature.
 UI_TEST_FLAGS ?= --all-features
 COVERAGE_LINKER_FLAGS ?= -fuse-ld=lld
-COVERAGE_RUST_FLAGS ?= $(RUST_FLAGS) $(POLONIUS_FLAGS) -C link-arg=$(COVERAGE_LINKER_FLAGS)
+COVERAGE_RUST_FLAGS ?= $(RUST_FLAGS) -C link-arg=$(COVERAGE_LINKER_FLAGS)
 MDLINT ?= markdownlint-cli2
 # `make fmt` and `make check-fmt` call mdtablefix directly. `--git` selects the
 # Markdown files Git tracks and `--include-untracked` adds the untracked files
@@ -105,9 +102,6 @@ all: check-fmt lint test test-ui test-workflow-contracts ## Perform a comprehens
 
 install-build-tools: ## Install the pinned Rust toolchain and mold linker
 	BUILD_TOOLS_PREFIX="$(BUILD_TOOLS_PREFIX)" scripts/install-build-tools.sh
-
-install-cranelift: ## Install the Cranelift backend for the pinned toolchain
-	scripts/install-build-tools.sh --cranelift-only
 
 check-build-tools: ## Check the pinned toolchain, clang and mold
 	@$(CHECK_BUILD_TOOLS)
