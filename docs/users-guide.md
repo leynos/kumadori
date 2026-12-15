@@ -22,10 +22,23 @@ make all
 
 The spelling gate enumerates its inputs with `git ls-files`, so `make all`,
 `make markdownlint` and `make spelling` have nothing to check until the project
-is a Git repository with its files staged. This staging step belongs to a fresh
-render only. In an existing checkout, run `make all` without `git init` or
-`git add -A`: tracked files already satisfy the `git ls-files` prerequisite,
-and bulk staging would add unrelated local changes to the next commit.
+is a Git repository with its files staged.
+
+The bulk `git init` and `git add -A` sequence belongs to a fresh render only.
+In an existing checkout, never bulk-stage just to run the gates: that would add
+unrelated local changes to the next commit. Tracked files already satisfy the
+`git ls-files` prerequisite, so `make all` runs directly. A new Markdown file
+that Git does not track yet is the one exception, because `git ls-files` omits
+it and the spelling gate would skip it; stage that file by path before running
+the gates:
+
+<!-- illustrative-example: users-guide-stage-new-file | names a placeholder
+path -->
+
+```sh
+git add path/to/new-file.md
+make all
+```
 
 ## Generated tooling
 
