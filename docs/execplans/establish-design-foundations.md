@@ -3,7 +3,7 @@
 ## Status and scope
 
 Status: Complete for document preparation and local validation. Date:
-2026-12-14, updated 2026-12-15 after a review round. The containing pull
+2026-12-15, after several review rounds on the branch. The containing pull
 request records publication status.
 
 The commissioning request authorizes a documentation branch and pull request
@@ -121,8 +121,9 @@ Validation used the final document set and the inspected base revision.
 _Table 2: Actual documentation validation and environment limitations._
 
 Markdown and spelling ran in an isolated staged copy because the spelling gate
-regenerates its configuration. That generated file does not enter this
-documentation branch. No source code, dependency, or workflow changed.
+regenerates its configuration. A later commit on this branch, `cea2942`, adds
+that generated `typos.toml` as tracked output, as the user's guide requires. No
+source code, dependency, or workflow changed.
 
 Consumer-focused reviews tightened the marker-neutralized source contract,
 heredoc restrictions, Netsuke's SP-07/SP-08 production gate, early evidence
@@ -148,6 +149,18 @@ added a context document. The changes were:
   table, replace en dashes in prose, and remove second-person address from the
   Polonius policy.
 
+Review-round findings and their commits:
+
+- Semantic cache identity binds the analyser implementation revision, and V6
+  lists it among the invalidating changes (`67c7bfc`).
+- The repository layout names the ADR path as `docs/adrs/adr-*.md` (`67c7bfc`).
+- The user's guide scopes bulk staging to a fresh render and stages new
+  Markdown, YAML, and shell files by path in an existing checkout (`9288052`).
+- The section 7.1 envelope field names match the section 7.3 cache terms
+  (`a38b423`).
+- "RFC" and "API" expand on first use (`dbf0feb`).
+- `typos.toml` is committed as tracked generated output (`cea2942`).
+
 Re-run of the gates on this round:
 
 | Check                                    | Result and scope                                              |
@@ -156,13 +169,26 @@ Re-run of the gates on this round:
 | `make markdownlint` (including spelling) | Passed: 19 files, no issues.                                  |
 | `make typecheck`                         | Passed with the pinned nightly toolchain.                     |
 | `make lint`                              | Passed: rustdoc, Clippy, and Whitaker report no findings.     |
+| `make test`, `make test-ui`              | Passed.                                                       |
 | Relative links, anchors, and footnotes   | Passed: no broken relative link or in-document anchor.        |
 
-_Table 3: Validation after the style-guide and context review._
+_Table 3: Validation after the review rounds, on the branch head._
 
 The earlier environment limitations no longer apply: `rustup`, `clang`, and
 `mold` are present in this environment, so the Rust gates ran rather than being
 reported as blocked.
+
+A further review at `9288052` asked for two corrections, both applied after it:
+
+- The user's guide now stages new Markdown, YAML, and shell files by path,
+  because `make spelling`, `make markdownlint`, `make lint-yaml`, and
+  `make lint-shell` all enumerate inputs with `git ls-files`.
+- The developer's guide records that `typos.toml` is tracked generated output,
+  and the stale statement in this record that the file does not enter the
+  branch is corrected above.
+
+Re-running `make check-fmt`, `make markdownlint` (with spelling), `make nixie`,
+and `make test-workflow-contracts` passes on the corrected head.
 
 ## Handoff
 

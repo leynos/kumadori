@@ -149,13 +149,19 @@ checksum file beside the binary.
 Markdown uses en-GB-oxendict spelling enforced by the shared
 `typos-config-builder` gate. Run `make spelling`.
 
-`typos.toml` is generated output. The gate regenerates it on every run from the
-live shared estate dictionary and the `typos.local.toml` overlay, so a word
-added to the shared dictionary needs no change here. Because the dictionary is
-live, `typos.toml` must never be drift checked in continuous integration. Add
-narrow repository-specific identifier, API, proper-name, or fixture exceptions
-to `typos.local.toml`; hand-editing `typos.toml` is not supported and any edits
-are overwritten on the next run.
+`typos.toml` is generated output and is also tracked. The gate regenerates it
+on every run from the live shared estate dictionary and the `typos.local.toml`
+overlay, so a word added to the shared dictionary needs no change here. Commit
+the regenerated file with the change that caused it, and never hand-edit it:
+edits are overwritten on the next run. Because the dictionary is live,
+`typos.toml` must never be drift checked in continuous integration, so a
+regeneration that changes nothing is not a failure. Add narrow
+repository-specific identifier, API, proper-name, or fixture exceptions to
+`typos.local.toml`.
+
+The gate enumerates Markdown with `git ls-files`, so a new Markdown file must
+be staged before `make spelling` will check it. `make lint-yaml` and
+`make lint-shell` use the same enumeration for YAML and shell scripts.
 
 ### Security audit ignores
 

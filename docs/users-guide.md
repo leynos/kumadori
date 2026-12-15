@@ -27,16 +27,19 @@ is a Git repository with its files staged.
 The bulk `git init` and `git add -A` sequence belongs to a fresh render only.
 In an existing checkout, never bulk-stage just to run the gates: that would add
 unrelated local changes to the next commit. Tracked files already satisfy the
-`git ls-files` prerequisite, so `make all` runs directly. A new Markdown file
-that Git does not track yet is the one exception, because `git ls-files` omits
-it and the spelling gate would skip it; stage that file by path before running
-the gates:
+`git ls-files` prerequisite, so `make all` runs directly.
 
-<!-- illustrative-example: users-guide-stage-new-file | names a placeholder
-path -->
+A new file that Git does not track yet is the exception. `make spelling` and
+`make markdownlint` enumerate Markdown with `git ls-files`; `make lint-yaml`
+does the same for YAML, and `make lint-shell` for shell scripts. Each gate
+therefore skips an untracked file of its kind. Stage the new files by path
+before running the gates:
+
+<!-- illustrative-example: users-guide-stage-new-file | names placeholder paths
+-->
 
 ```sh
-git add path/to/new-file.md
+git add path/to/new-file.md path/to/new-file.yml path/to/new-script.sh
 make all
 ```
 
