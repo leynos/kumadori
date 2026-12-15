@@ -103,8 +103,8 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
   consumer boundaries, and verification obligations.
 - `docs/roadmap.md`: Sequences the proposed implementation through falsifiable
   ideas, delivery workstreams, and review-sized tasks.
-- `docs/adr-*.md`: Records proposed and accepted architectural decisions with
-  explicit status and decision history.
+- `docs/adrs/adr-*.md`: Records proposed and accepted architectural decisions
+  with explicit status and decision history.
 - `docs/execplans/`: Holds bounded execution plans and their validation records;
   completed records describe the revision on which the work occurred.
 - `docs/users-guide.md`: Explains how to use the generated project and its

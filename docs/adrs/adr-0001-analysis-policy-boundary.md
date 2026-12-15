@@ -58,7 +58,7 @@ dependency version nor a production compatibility claim.
 
 _Table 1: Ownership consequences of the candidate extraction boundaries._
 
-## Decision outcome / proposed direction
+## Proposed direction
 
 Build a reusable evidence library with application-owned adapters. Kumadori
 owns the source representation, parser adapter, context classification, checked

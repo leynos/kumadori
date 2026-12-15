@@ -9,7 +9,8 @@ validation tooling. For intended behaviour and its limits, read the
 
 ## First steps after rendering
 
-Initialize version control and stage the rendered files before running any gate:
+In a freshly rendered project, initialize version control and stage the
+rendered files before running any gate:
 
 <!-- illustrative-example: users-guide-first-gate | initializes a repository -->
 
@@ -21,7 +22,10 @@ make all
 
 The spelling gate enumerates its inputs with `git ls-files`, so `make all`,
 `make markdownlint` and `make spelling` have nothing to check until the project
-is a Git repository with its files staged.
+is a Git repository with its files staged. This staging step belongs to a fresh
+render only. In an existing checkout, run `make all` without `git init` or
+`git add -A`: tracked files already satisfy the `git ls-files` prerequisite,
+and bulk staging would add unrelated local changes to the next commit.
 
 ## Generated tooling
 
