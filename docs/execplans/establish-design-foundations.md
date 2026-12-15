@@ -169,7 +169,6 @@ Re-run of the gates on this round:
 | `make markdownlint` (including spelling) | Passed: 19 files, no issues.                                  |
 | `make typecheck`                         | Passed with the pinned nightly toolchain.                     |
 | `make lint`                              | Passed: rustdoc, Clippy, and Whitaker report no findings.     |
-| `make test`, `make test-ui`              | Passed.                                                       |
 | Relative links, anchors, and footnotes   | Passed: no broken relative link or in-document anchor.        |
 
 _Table 3: Validation after the review rounds, on the branch head._
@@ -178,14 +177,17 @@ The earlier environment limitations no longer apply: `rustup`, `clang`, and
 `mold` are present in this environment, so the Rust gates ran rather than being
 reported as blocked.
 
-A further review at `9288052` asked for two corrections, both applied after it:
+A further review at `9288052` raised one inline finding and one developer
+documentation warning, addressed in `67a0909`:
 
 - The user's guide now stages new Markdown, YAML, and shell files by path,
   because `make spelling`, `make markdownlint`, `make lint-yaml`, and
   `make lint-shell` all enumerate inputs with `git ls-files`.
+- This record no longer claims the generated file stays out of the branch, and
+  it lists the review-round findings with their commits.
 - The developer's guide records that `typos.toml` is tracked generated output,
-  and the stale statement in this record that the file does not enter the
-  branch is corrected above.
+  that the spelling gate reads tracked files through `git ls-files`, and that a
+  new Markdown file must be staged before the gate checks it.
 
 Re-running `make check-fmt`, `make markdownlint` (with spelling), `make nixie`,
 and `make test-workflow-contracts` passes on the corrected head.
