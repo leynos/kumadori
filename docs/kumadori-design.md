@@ -423,10 +423,11 @@ effect analysis remains opaque. A request declares the claims it needs; the
 consumer cannot accidentally read a top-level success flag as proof of
 unrequested semantics.
 
-The envelope contains source and context identities, dialect/options,
-analyser/parser/model revisions, graph identity, coverage, dependencies,
-diagnostics, uncertainty reasons, and consumed logical budgets. Keep required
-fields explicit. An empty findings collection differs from omitted coverage.
+The envelope contains source and context identities, dialect/options, parser,
+model, and analyser implementation revisions, graph identity, coverage,
+dependencies, diagnostics, uncertainty reasons, and consumed logical budgets.
+Keep required fields explicit. An empty findings collection differs from
+omitted coverage.
 
 ### 7.2. Whole-result validation
 
