@@ -3,12 +3,15 @@
 Kumadori currently contains a library scaffold and proposed product documents.
 No shell-analysis API exists yet. This guide covers the inherited build and
 validation tooling. For intended behaviour and its limits, read the
-[terms of reference](terms-of-reference.md), [design](kumadori-design.md), and
+[terms of reference](terms-of-reference.md), the
+[context and vocabulary](context.md), the [design](kumadori-design.md), and the
 [roadmap](roadmap.md).
 
-## First Steps After Rendering
+## First steps after rendering
 
 Initialize version control and stage the rendered files before running any gate:
+
+<!-- illustrative-example: users-guide-first-gate | initializes a repository -->
 
 ```sh
 git init
@@ -20,7 +23,7 @@ The spelling gate enumerates its inputs with `git ls-files`, so `make all`,
 `make markdownlint` and `make spelling` have nothing to check until the project
 is a Git repository with its files staged.
 
-## Generated Tooling
+## Generated tooling
 
 Generated projects use Rust 2024, a pinned nightly toolchain, strict lint
 settings, and documented starter code. Library projects render `src/lib.rs`.
@@ -52,7 +55,7 @@ events. A new push to a pull request therefore cancels the run for the previous
 head, while a dispatch is never cancelled while it runs. Dispatches on the same
 ref still share a group, so a newer dispatch can replace an older pending one.
 
-## Validation and Environment Policy
+## Validation and environment policy
 
 This project denies `unknown_lints`, `renamed_and_removed_lints`,
 `unsafe_code`, and `missing_docs`. Rustdoc denies `missing_crate_level_docs`,
@@ -76,7 +79,7 @@ test runner and separately runs all-feature workspace doctests with Rustdoc
 warnings denied. A warning from normal tests, the documentation build, or a
 doctest therefore fails the command.
 
-### Migrate an Existing Project
+### Migrate an existing project
 
 1. Copy the current `[lints.clippy]`, `[lints.rust]`, and `[lints.rustdoc]`
    policy into each package manifest, or opt every workspace member into
@@ -97,7 +100,7 @@ doctest therefore fails the command.
 7. Run `make check-fmt`, `make lint`, `make typecheck`, and `make test`. Fix
    every warning rather than suppressing or downgrading it.
 
-## Makefile Targets
+## Makefile targets
 
 The generated `Makefile` exposes these public targets:
 
@@ -176,7 +179,7 @@ path that still skips that job. The shared publisher contract permits only push
 and workflow_dispatch on the CodeScene publisher, so the schedule lives in the
 backstop workflow rather than in `coverage-main.yml`.
 
-## Dependency Updates
+## Dependency updates
 
 `.github/dependabot.yml` checks GitHub Actions, Cargo dependencies, and the
 pinned `rust-toolchain` file daily. It groups shared-action callers into one
@@ -187,7 +190,7 @@ days and Cargo major updates for fourteen, so a withdrawn or broken release is
 not adopted immediately. No `labels` list is configured, so Dependabot applies
 its default `dependencies` and ecosystem labels.
 
-## Delayed Pull Request Comment
+## Delayed pull request comment
 
 `.github/workflows/delayed-pr-comment.yml` posts one comment on a pull request
 after a requested delay. It runs only on manual dispatch and takes three inputs:
@@ -202,7 +205,7 @@ cancelled, and posts the comment verbatim with `gh`. Every input is untrusted,
 so each one reaches the shell only through the environment, never through an
 expression in a script.
 
-## Scheduled Mutation Testing
+## Scheduled mutation testing
 
 Generated projects include `.github/workflows/mutation-testing.yml`, a
 scheduled GitHub Actions workflow that runs mutation testing with

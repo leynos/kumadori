@@ -7,10 +7,11 @@ integrators. Scope: a shared Rust library for source-preserving shell analysis,
 bounded semantic evidence, and qualified transformation kernels.
 
 The [terms of reference](terms-of-reference.md) owns the problem and proposed
-scope. [ADR 001](adr-001-analysis-policy-boundary.md) proposes the
-analysis/policy boundary. The [roadmap](roadmap.md) sequences qualification and
-consumer slices. None of these draft documents claims an implemented analyser
-or authorizes a consumer's migration.
+scope, and the [shared vocabulary](context.md) fixes the meaning of the terms
+this design uses. [ADR 001](adrs/adr-0001-analysis-policy-boundary.md) proposes
+the analysis/policy boundary. The [roadmap](roadmap.md) sequences qualification
+and consumer slices. None of these draft documents claims an implemented
+analyser or authorizes a consumer's migration.
 
 ## Contents
 
@@ -44,6 +45,7 @@ own domains. Sources were inspected on 2026-12-14.
 | Diapason in `leynos/vtcode`   | `4a6c3d0a733ad801d7c624a6af9151d5dd93188c` | Existing shell-policy code and merged documents describing a proposed replacement architecture.                                            |
 | VT Code policy stack, PR #372 | `32a7ee70e764c5b6ef6338644ea320af995ff565` | Open draft implementation with nested syntax evidence, validation, snapshots, and supervision. Semantic interpretation remains incomplete. |
 | df12 documentation skills     | `2aa55237cdb7c81b1056a15dffff36260d9a28bd` | Terms-of-reference, design, GIST roadmap, README, and evidence/handoff conventions used for this set.                                      |
+| df12 documentation style      | `826ba3803b1d750d5c26d410ed254996fb9d9f16` | The [imported style guide](documentation-style-guide.md) governs headings, Markdown, ADR layout, and roadmap task format.                  |
 
 _Table 1: Pinned source and documentation baselines._[^1][^2][^3][^4][^5]
 
@@ -162,8 +164,8 @@ those identities remain true until dispatch. Native tools and Model Context
 Protocol (MCP) operations stay in Diapason's wider authorization envelope.
 
 These responsibilities follow the proposed
-[boundary ADR](adr-001-analysis-policy-boundary.md). They also keep parser
-reuse from becoming accidental runtime or policy reuse.
+[boundary ADR](adrs/adr-0001-analysis-policy-boundary.md). They also keep
+parser reuse from becoming accidental runtime or policy reuse.
 
 ### 3.3. Parser and alternative choices
 

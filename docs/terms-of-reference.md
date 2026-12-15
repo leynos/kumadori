@@ -1,11 +1,11 @@
-# Kumadori – terms of reference
+# Kumadori terms of reference
 
 Status: Draft v0.1 for review. Date: 2026-12-14.
 
 Audience: Kumadori maintainers and the engineers integrating Netsuke and
-Diapason. Companion documents:
-[technical design](kumadori-design.md), [roadmap](roadmap.md), and
-[proposed boundary decision](adr-001-analysis-policy-boundary.md).
+Diapason. Companion documents: [technical design](kumadori-design.md), the
+[roadmap](roadmap.md), the [shared vocabulary](context.md), and the
+[proposed boundary decision](adrs/adr-0001-analysis-policy-boundary.md).
 
 The commissioning brief requests this document set, names Netsuke and Diapason
 as the first consumers, and asks for lessons from the shell-policy work in
@@ -52,8 +52,10 @@ consume that analysis. The existing package declares a Rust library for Bash
 syntax-tree analysis. At the inspected baseline, its only exported function is
 a greeting stub.[^5]
 
-These terms form the initial vocabulary. Promote them to `docs/context.md` if a
-later document needs a separate vocabulary authority.
+The [shared vocabulary](context.md) is the authoritative glossary for this
+document set. The table below repeats the terms this document uses so that it
+remains readable on its own; where the two differ, the vocabulary document
+governs.
 
 | Term             | Meaning in this document set                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------ |

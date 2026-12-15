@@ -52,6 +52,8 @@ re-running the same analysis.
 | -------- | ------------------------- | -------------------- | ------------------------------------------------- |
 | None yet | Initial generated project | `nightly-2026-12-10` | Add rows as borrow-sensitive APIs are introduced. |
 
+_Table 1: Classified borrow-sensitive sites._
+
 ## Verification
 
 For each borrow-sensitive change, first run the supported configuration:
@@ -68,10 +70,10 @@ checker on the pinned nightly:
 RUSTFLAGS="-Zthreads=8 -Zpolonius=off" cargo check --all-targets --all-features
 ```
 
-A borrow error in this run at the site you changed establishes that the changed
-form genuinely requires Polonius; it does not make the supported build invalid.
-An error at a site you did not touch is not automatically unrelated: a changed
-early return can make the old checker report a conflict at a later insertion.
-Compare the same run on the unchanged code, or isolate the changed form, before
-classifying the diagnostic. Run the complete behavioural suite under the normal
-configuration.
+A borrow error in this run at a changed site establishes that the changed form
+genuinely requires Polonius; it does not make the supported build invalid. An
+error at a site the change did not touch is not automatically unrelated: a
+changed early return can make the old checker report a conflict at a later
+insertion. Compare the same run on the unchanged code, or isolate the changed
+form, before classifying the diagnostic. Run the complete behavioural suite
+under the normal configuration.

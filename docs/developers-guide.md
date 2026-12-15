@@ -1,14 +1,15 @@
 # Developer guide
 
-Kumadori's [technical design](kumadori-design.md) and
-[boundary ADR](adr-001-analysis-policy-boundary.md) describe proposed
-architecture. The [roadmap](roadmap.md) tracks implementation work; the
-[repository layout](repository-layout.md) identifies the owning paths. The
-tooling guidance below applies to the current scaffold.
+Kumadori's
+[context and vocabulary](context.md), [technical design](kumadori-design.md),
+and [boundary ADR](adrs/adr-0001-analysis-policy-boundary.md) describe the
+shared language and the proposed architecture. The [roadmap](roadmap.md) tracks
+implementation work; the [repository layout](repository-layout.md) identifies
+the owning paths. The tooling guidance below applies to the current scaffold.
 
 This guide explains the contributor workflow for the generated project.
 
-## Local Workflow
+## Local workflow
 
 Use `make all` as the public entrypoint for formatting, linting, tests, and
 workflow contracts. `make lint` runs the strict YAML gate, actionlint with
@@ -52,8 +53,8 @@ manually. `make coverage` uses `cargo llvm-cov` with `lld`.
 A scheduled `.github/workflows/mutation-testing.yml` workflow also runs
 `cargo-mutants` via the shared reusable workflow, daily and on manual dispatch.
 It is informational and does not gate pull requests. Dependabot keeps its
-pinned reusable-workflow SHA current. See the user guide's "Scheduled Mutation
-Testing" section for behaviour, and promote surviving mutants into new tests.
+pinned reusable-workflow SHA current. See the user guide's "Scheduled mutation
+testing" section for behaviour, and promote surviving mutants into new tests.
 
 ## Tooling
 

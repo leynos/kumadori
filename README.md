@@ -40,6 +40,8 @@ ______________________________________________________________________
 The current starting point is the source and its design documents. With Git,
 Bash, and Make available:
 
+<!-- illustrative-example: readme-clone-and-help | clones a new checkout -->
+
 ```bash
 git clone https://github.com/leynos/kumadori.git
 cd kumadori
@@ -49,6 +51,8 @@ make help
 ### Read the design
 
 This command displays the proposal's scope, evidence, and consumer differences:
+
+<!-- tested-example: readme-read-design -->
 
 ```bash
 sed -n '1,100p' docs/kumadori-design.md
@@ -77,18 +81,20 @@ ______________________________________________________________________
 
 ## Learn more
 
-- [Terms of reference](docs/terms-of-reference.md) – users, scope, and outcomes.
-- [Technical design](docs/kumadori-design.md) – contracts and verification.
-- [Roadmap](docs/roadmap.md) – proposed delivery slices and acceptance gates.
-- [User's guide](docs/users-guide.md) – current scaffold and tooling.
-- [Developer's guide](docs/developers-guide.md) – contributor workflow.
-- [Documentation contents](docs/contents.md) – the complete documentation set.
+- [Terms of reference](docs/terms-of-reference.md): users, scope, and
+  outcomes.
+- [Context and vocabulary](docs/context.md): the shared domain language.
+- [Technical design](docs/kumadori-design.md): contracts and verification.
+- [Roadmap](docs/roadmap.md): proposed delivery slices and acceptance gates.
+- [User's guide](docs/users-guide.md): current scaffold and tooling.
+- [Developer's guide](docs/developers-guide.md): contributor workflow.
+- [Documentation contents](docs/contents.md): the complete documentation set.
 
 ______________________________________________________________________
 
 ## Licence
 
-ISC – see [LICENSE](LICENSE).
+ISC. See [LICENSE](LICENSE).
 
 ______________________________________________________________________
 

@@ -8,7 +8,8 @@ question, and each task defines a reviewable increment. The roadmap promises no
 dates or release versions. All tasks remain open; documentation acceptance does
 not establish implementation completion.
 
-The [analysis and policy boundary ADR](adr-001-analysis-policy-boundary.md)
+The
+[analysis and policy boundary ADR](adrs/adr-0001-analysis-policy-boundary.md)
 records the proposed ownership boundary. Requirements R1–R7 and verification
 obligations V1–V8 retain the identifiers defined in design §§2 and 11. Every
 development task includes its relevant unit, behavioural, property, and proof
@@ -59,7 +60,7 @@ prevents extraction from silently moving authorization into Kumadori. See
     behaviour remain distinguishable.
 - [ ] 1.1.2. Ratify the analysis ownership and dependency boundary.
   - Requires 1.1.1. See [design](kumadori-design.md) §§3 and 12, and
-    [ADR 001](adr-001-analysis-policy-boundary.md).
+    [ADR 001](adrs/adr-0001-analysis-policy-boundary.md).
   - Success: the accepted decision records reuse candidates, exclusions, and
     whether a serialized boundary is needed; the core requires neither
     Regorus, Diapason runtime services, nor Ninja, and returns no authority.

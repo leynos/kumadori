@@ -1,4 +1,4 @@
-# Architectural decision record (ADR) 001: Separate analysis from policy
+# Architectural decision record (ADR) 0001: Separate analysis from policy
 
 ## Status
 
@@ -30,11 +30,11 @@ does not establish control flow, and the probe has no dispatch authority.[^3]
 Extraction must preserve these limits rather than describe a working syntax
 prototype as a complete semantic analyser.
 
-The [terms of reference](terms-of-reference.md) define the product boundary. The
-[technical design](kumadori-design.md) specifies the proposed contracts, and
-the [roadmap](roadmap.md) sequences their qualification and adoption. This
-record proposes one architectural boundary; it accepts neither a dependency
-version nor a production compatibility claim.
+The [terms of reference](../terms-of-reference.md) define the product boundary.
+The [technical design](../kumadori-design.md) specifies the proposed contracts,
+and the [roadmap](../roadmap.md) sequences their qualification and adoption.
+This record proposes one architectural boundary; it accepts neither a
+dependency version nor a production compatibility claim.
 
 ## Decision drivers
 
@@ -58,7 +58,7 @@ version nor a production compatibility claim.
 
 _Table 1: Ownership consequences of the candidate extraction boundaries._
 
-## Proposed direction
+## Decision outcome / proposed direction
 
 Build a reusable evidence library with application-owned adapters. Kumadori
 owns the source representation, parser adapter, context classification, checked

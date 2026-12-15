@@ -3,7 +3,8 @@
 ## Status and scope
 
 Status: Complete for document preparation and local validation. Date:
-2026-12-14. The containing pull request records publication status.
+2026-12-14, updated 2026-12-15 after a review round. The containing pull
+request records publication status.
 
 The commissioning request authorizes a documentation branch and pull request
 for terms of reference, a technical design, a Goals, Ideas, Steps, and Tasks
@@ -63,8 +64,9 @@ consumer repositories need to change.
 - Present the commissioned document set for review in one draft PR. Mark
   unresolved design choices explicitly; do not represent the draft as accepted
   architecture or invent a completed implementation approval.
-- Keep the source vocabulary in the terms of reference for this initial set.
-  A separate context document can follow if vocabulary grows.
+- Keep the source vocabulary in the terms of reference for the first draft.
+  The review round below promoted it to a separate context document once the
+  glossary became large enough to govern the other documents.
 
 ## Work sequence
 
@@ -74,6 +76,8 @@ consumer repositories need to change.
 - [x] Update navigation and inspect the complete documentation diff.
 - [x] Run the available documentation checks and attempt required Make gates.
 - [x] Prepare the branch and draft pull request description for publication.
+- [x] Import the pinned style guide, add the context document, and re-run the
+      gates on review.
 
 ## Verification plan
 
@@ -126,14 +130,49 @@ validation, negative observations, branch-state joins, and cache reuse limits.
 The reviews supplied corrections; they did not approve the proposed product
 architecture or claim its implementation complete.
 
+### Review round: style guide and context document
+
+A later review on the same branch imported the df12 documentation style guide at
+`agent-helper-scripts` revision `826ba3803b1d750d5c26d410ed254996fb9d9f16` and
+added a context document. The changes were:
+
+- Replace `docs/documentation-style-guide.md` with the pinned upstream
+  revision, which supersedes the earlier local copy.
+- Add [context and vocabulary](../context.md) as the authoritative glossary,
+  and link it from the terms of reference, design, developer's guide,
+  documentation index, and repository layout.
+- Rename the boundary ADR to the guide's convention,
+  `docs/adrs/adr-0001-analysis-policy-boundary.md`, and update every inbound
+  link.
+- Bring project-authored headings into sentence case, caption the remaining
+  table, replace en dashes in prose, and remove second-person address from the
+  Polonius policy.
+
+Re-run of the gates on this round:
+
+| Check                                    | Result and scope                                              |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| `make check-fmt`                         | Passed: 19 files, `cargo fmt --check` and `mdtablefix` clean. |
+| `make markdownlint` (including spelling) | Passed: 19 files, no issues.                                  |
+| `make typecheck`                         | Passed with the pinned nightly toolchain.                     |
+| `make lint`                              | Passed: rustdoc, Clippy, and Whitaker report no findings.     |
+| Relative links, anchors, and footnotes   | Passed: no broken relative link or in-document anchor.        |
+
+_Table 3: Validation after the style-guide and context review._
+
+The earlier environment limitations no longer apply: `rustup`, `clang`, and
+`mold` are present in this environment, so the Rust gates ran rather than being
+reported as blocked.
+
 ## Handoff
 
 The review package contains:
 
 - [Terms of reference](../terms-of-reference.md).
+- [Context and vocabulary](../context.md).
 - [Technical design](../kumadori-design.md).
 - [Roadmap](../roadmap.md).
-- [ADR](../adr-001-analysis-policy-boundary.md).
+- [ADR](../adrs/adr-0001-analysis-policy-boundary.md).
 
 Merge accepts only the scope explicitly recorded by the maintainer.
 Implementation plans must refresh consumer revisions, select a bounded roadmap

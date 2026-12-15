@@ -24,25 +24,29 @@ compact and omits build output such as `target/`.
 │       ├── coverage-main.yml
 │       ├── delayed-pr-comment.yml
 │       ├── dependabot-automerge.yml
-│       ├── mutation-testing.yml
-
+│       └── mutation-testing.yml
 ├── docs/
+│   ├── adrs/
+│   │   └── adr-0001-analysis-policy-boundary.md
+│   ├── execplans/
+│   │   └── establish-design-foundations.md
 │   ├── contents.md
+│   ├── context.md
 │   ├── developers-guide.md
-
+│   ├── kumadori-design.md
 │   ├── polonius.md
-
 │   ├── repository-layout.md
+│   ├── roadmap.md
+│   ├── terms-of-reference.md
 │   ├── users-guide.md
 │   └── ...
 ├── scripts/
 │   ├── build-tools-common.sh
 │   ├── check-build-tools.sh
+│   ├── exclude-ui-targets.sh
 │   └── install-build-tools.sh
 ├── src/
-
 │   └── lib.rs
-
 ├── tests/
 │   └── stub.rs
 ├── tools/
@@ -60,6 +64,8 @@ compact and omits build output such as `target/`.
 ├── codecov.yml
 └── rust-toolchain.toml
 ```
+
+_Table 1: Annotated repository tree, omitting build output and untracked files._
 
 ## Path responsibilities
 
@@ -91,6 +97,8 @@ compact and omits build output such as `target/`.
   documentation files are added, renamed, or removed.
 - `docs/terms-of-reference.md`: Defines the consumer problem, proposed scope,
   success measures, and unresolved questions.
+- `docs/context.md`: Fixes the shared domain vocabulary and the term boundaries
+  the other product documents cite.
 - `docs/kumadori-design.md`: Defines proposed architecture, evidence contracts,
   consumer boundaries, and verification obligations.
 - `docs/roadmap.md`: Sequences the proposed implementation through falsifiable
