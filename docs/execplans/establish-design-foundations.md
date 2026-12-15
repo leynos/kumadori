@@ -169,6 +169,7 @@ Re-run of the gates on this round:
 | `make markdownlint` (including spelling) | Passed: 19 files, no issues.                                  |
 | `make typecheck`                         | Passed with the pinned nightly toolchain.                     |
 | `make lint`                              | Passed: rustdoc, Clippy, and Whitaker report no findings.     |
+| `make test`, `make test-ui`              | Passed: the suite and the UI lane report no failures.         |
 | Relative links, anchors, and footnotes   | Passed: no broken relative link or in-document anchor.        |
 
 _Table 3: Validation after the review rounds, on the branch head._
