@@ -28,11 +28,12 @@ agent-requested commands before its host decides whether and how they may
 execute. Their documents identify parsing, source provenance, conservative
 analysis, and explicit uncertainty as shared needs.[^1][^2]
 
-[KNOWN] Netsuke's RFC 0036 describes a parser and verified-transformation
-programme. Its document still says `Proposed`, while tracker #1104 records
-acceptance of the follow-up programme and separates that from implementation
-completion. Kumadori must work with that programme's contracts and ownership.
-It must not introduce a competing migration or release authority.[^1][^3]
+[KNOWN] Netsuke's Request for Comments (RFC) 0036 describes a parser and
+verified-transformation programme. Its document still says `Proposed`, while
+tracker #1104 records acceptance of the follow-up programme and separates that
+from implementation completion. Kumadori must work with that programme's
+contracts and ownership. It must not introduce a competing migration or release
+authority.[^1][^3]
 
 [KNOWN] Diapason's design resides in `leynos/vtcode`. The inspected default
 branch contains its proposed architecture and existing policy paths. The open

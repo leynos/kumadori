@@ -38,14 +38,14 @@ contracts within this PR, not an invented accepted commit. Repository
 instructions govern implementation practice; consumer documents govern their
 own domains. Sources were inspected on 2026-12-14.
 
-| Source                        | Revision                                   | Observed state and implication                                                                                                             |
-| ----------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Kumadori                      | `ce3f47ea3913fc97dc8be3169d95657551db1e20` | Rust 2024 scaffold, ISC licence, no dependencies, and a greeting function. No analysis implementation exists in this tree.                 |
-| Netsuke                       | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | Production recipe lowering uses existing traversals. RFC 0036 and tracker #1104 define the parser/transformation follow-up programme.      |
-| Diapason in `leynos/vtcode`   | `4a6c3d0a733ad801d7c624a6af9151d5dd93188c` | Existing shell-policy code and merged documents describing a proposed replacement architecture.                                            |
-| VT Code policy stack, PR #372 | `32a7ee70e764c5b6ef6338644ea320af995ff565` | Open draft implementation with nested syntax evidence, validation, snapshots, and supervision. Semantic interpretation remains incomplete. |
-| df12 documentation skills     | `2aa55237cdb7c81b1056a15dffff36260d9a28bd` | Terms-of-reference, design, GIST roadmap, README, and evidence/handoff conventions used for this set.                                      |
-| df12 documentation style      | `826ba3803b1d750d5c26d410ed254996fb9d9f16` | The [imported style guide](documentation-style-guide.md) governs headings, Markdown, ADR layout, and roadmap task format.                  |
+| Source                        | Revision                                   | Observed state and implication                                                                                                                               |
+| ----------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Kumadori                      | `ce3f47ea3913fc97dc8be3169d95657551db1e20` | Rust 2024 scaffold, ISC licence, no dependencies, and a greeting function. No analysis implementation exists in this tree.                                   |
+| Netsuke                       | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | Production recipe lowering uses existing traversals. Request for Comments (RFC) 0036 and tracker #1104 define the parser/transformation follow-up programme. |
+| Diapason in `leynos/vtcode`   | `4a6c3d0a733ad801d7c624a6af9151d5dd93188c` | Existing shell-policy code and merged documents describing a proposed replacement architecture.                                                              |
+| VT Code policy stack, PR #372 | `32a7ee70e764c5b6ef6338644ea320af995ff565` | Open draft implementation with nested syntax evidence, validation, snapshots, and supervision. Semantic interpretation remains incomplete.                   |
+| df12 documentation skills     | `2aa55237cdb7c81b1056a15dffff36260d9a28bd` | Terms-of-reference, design, GIST roadmap, README, and evidence/handoff conventions used for this set.                                                        |
+| df12 documentation style      | `826ba3803b1d750d5c26d410ed254996fb9d9f16` | The [imported style guide](documentation-style-guide.md) governs headings, Markdown, ADR layout, and roadmap task format.                                    |
 
 _Table 1: Pinned source and documentation baselines._[^1][^2][^3][^4][^5]
 

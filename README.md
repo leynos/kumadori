@@ -60,9 +60,9 @@ sed -n '1,100p' docs/kumadori-design.md
 
 Start with the [terms of reference](docs/terms-of-reference.md) for the problem
 and scope, then the [design](docs/kumadori-design.md) for the contracts. There
-is no shell-analysis command or API to invoke yet. The
-[developer's guide](docs/developers-guide.md) documents the pinned nightly
-toolchain and build prerequisites for contributors.
+is no shell-analysis command or application programming interface (API) to
+invoke yet. The [developer's guide](docs/developers-guide.md) documents the
+pinned nightly toolchain and build prerequisites for contributors.
 
 ______________________________________________________________________
 
