@@ -53,24 +53,11 @@ syntax-tree analysis. At the inspected baseline, its only exported function is
 a greeting stub.[^5]
 
 The [shared vocabulary](context.md) is the authoritative glossary for this
-document set. The table below repeats the terms this document uses so that it
-remains readable on its own; where the two differ, the vocabulary document
-governs.
-
-| Term             | Meaning in this document set                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Shell programme  | The complete source unit the selected interpreter will parse, including any consumer-generated composition.              |
-| Syntax graph     | Source structure and containment. Its edges alone make no execution or effect claim.                                     |
-| Semantic graph   | Calls, control relationships, values, and possible effects under a stated semantic profile and explicit assumptions.     |
-| Effect           | A possible observable action, such as reading or writing a path, creating a process, or changing shell state.            |
-| Provenance       | The origin and derivation of source, values, and observations; integrity and confidentiality remain distinct dimensions. |
-| Analysis context | Caller-supplied facts about the intended shell, state, and observations, together with what remains unknown.             |
-| Coverage         | The constructs, claims, and regions the analyser accounts for under a named profile.                                     |
-| Opacity          | An explicit limit on understanding. An opaque operation can still be reachable and have known partial effects.           |
-| Admission        | A consumer decision that a particular transformation or execution route satisfies that consumer's requirements.          |
-| Observation      | A fact captured by a host, with identity and scope. It does not guarantee the state of a later execution.                |
-
-_Table 1: Initial domain vocabulary._
+document set. It fixes the terms for shell programme, syntax graph, semantic
+graph, effect, provenance, analysis context, coverage, opacity, admission, and
+observation, together with the newer source stage, evidence, and profile terms,
+and the relationships between them. This document does not repeat that list;
+where a term's meaning matters to a goal below, the glossary governs it.
 
 ## 3. Existing alternatives and the gap
 
