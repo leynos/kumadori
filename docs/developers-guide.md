@@ -162,6 +162,8 @@ repository-specific identifier, API, proper-name, or fixture exceptions to
 The gate enumerates Markdown with `git ls-files`, so a new Markdown file must
 be staged before `make spelling` will check it. `make lint-yaml` and
 `make lint-shell` use the same enumeration for YAML and shell scripts.
+`make markdownlint` instead globs `**/*.md`, so it also lints untracked
+Markdown files.
 
 ### Security audit ignores
 
