@@ -24,25 +24,29 @@ compact and omits build output such as `target/`.
 │       ├── coverage-main.yml
 │       ├── delayed-pr-comment.yml
 │       ├── dependabot-automerge.yml
-│       ├── mutation-testing.yml
-
+│       └── mutation-testing.yml
 ├── docs/
+│   ├── adrs/
+│   │   └── adr-0001-analysis-policy-boundary.md
+│   ├── execplans/
+│   │   └── establish-design-foundations.md
 │   ├── contents.md
+│   ├── context.md
 │   ├── developers-guide.md
-
+│   ├── kumadori-design.md
 │   ├── polonius.md
-
 │   ├── repository-layout.md
+│   ├── roadmap.md
+│   ├── terms-of-reference.md
 │   ├── users-guide.md
 │   └── ...
 ├── scripts/
 │   ├── build-tools-common.sh
 │   ├── check-build-tools.sh
+│   ├── exclude-ui-targets.sh
 │   └── install-build-tools.sh
 ├── src/
-
 │   └── lib.rs
-
 ├── tests/
 │   └── stub.rs
 ├── tools/
@@ -60,6 +64,8 @@ compact and omits build output such as `target/`.
 ├── codecov.yml
 └── rust-toolchain.toml
 ```
+
+_Table 1: Annotated repository tree, omitting build output and untracked files._
 
 ## Path responsibilities
 
@@ -89,6 +95,18 @@ compact and omits build output such as `target/`.
   design material.
 - `docs/contents.md`: Indexes the documentation set and should be updated when
   documentation files are added, renamed, or removed.
+- `docs/terms-of-reference.md`: Defines the consumer problem, proposed scope,
+  success measures, and unresolved questions.
+- `docs/context.md`: Fixes the shared domain vocabulary and the term boundaries
+  the other product documents cite.
+- `docs/kumadori-design.md`: Defines proposed architecture, evidence contracts,
+  consumer boundaries, and verification obligations.
+- `docs/roadmap.md`: Sequences the proposed implementation through falsifiable
+  ideas, delivery workstreams, and review-sized tasks.
+- `docs/adrs/adr-*.md`: Records proposed and accepted architectural decisions
+  with explicit status and decision history.
+- `docs/execplans/`: Holds bounded execution plans and their validation records;
+  completed records describe the revision on which the work occurred.
 - `docs/users-guide.md`: Explains how to use the generated project and its
   public build and test commands.
 - `docs/developers-guide.md`: Explains the contributor workflow and local

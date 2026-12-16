@@ -1,7 +1,24 @@
 # Documentation contents
 
-[Documentation contents](contents.md) is the index for the generated project's
-documentation set.
+[Documentation contents](contents.md) is the index for Kumadori's documentation
+set.
+
+## Product definition and delivery
+
+- [Terms of reference](terms-of-reference.md) defines the initial consumers,
+  problem, proposed scope, success criteria, and open questions.
+- [Context and vocabulary](context.md) fixes the shared domain language and the
+  term boundaries the other documents cite.
+- [Technical design](kumadori-design.md) defines the proposed analysis,
+  provenance, evidence, and transformation contracts with their source basis.
+- [Roadmap](roadmap.md) sequences qualification and implementation as Goals,
+  Ideas, Steps, and Tasks (GIST) workstreams.
+- [Analysis and policy boundary ADR](adrs/adr-0001-analysis-policy-boundary.md)
+  records the proposed division between reusable analysis and consumer-owned
+  admission, authorization, and execution.
+- [Design-foundations execution record](execplans/establish-design-foundations.md)
+  records the scope and validation of the documentation change; it does not
+  authorize product implementation.
 
 ## Project guides
 

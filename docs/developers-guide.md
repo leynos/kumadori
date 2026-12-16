@@ -1,8 +1,15 @@
-# Developer Guide
+# Developer guide
+
+Kumadori's
+[context and vocabulary](context.md), [technical design](kumadori-design.md),
+and [boundary ADR](adrs/adr-0001-analysis-policy-boundary.md) describe the
+shared language and the proposed architecture. The [roadmap](roadmap.md) tracks
+implementation work; the [repository layout](repository-layout.md) identifies
+the owning paths. The tooling guidance below applies to the current scaffold.
 
 This guide explains the contributor workflow for the generated project.
 
-## Local Workflow
+## Local workflow
 
 Use `make all` as the public entrypoint for formatting, linting, tests, and
 workflow contracts. `make lint` runs the strict YAML gate, actionlint with
@@ -46,8 +53,8 @@ manually. `make coverage` uses `cargo llvm-cov` with `lld`.
 A scheduled `.github/workflows/mutation-testing.yml` workflow also runs
 `cargo-mutants` via the shared reusable workflow, daily and on manual dispatch.
 It is informational and does not gate pull requests. Dependabot keeps its
-pinned reusable-workflow SHA current. See the user guide's "Scheduled Mutation
-Testing" section for behaviour, and promote surviving mutants into new tests.
+pinned reusable-workflow SHA current. See the user guide's "Scheduled mutation
+testing" section for behaviour, and promote surviving mutants into new tests.
 
 ## Tooling
 
@@ -142,13 +149,21 @@ checksum file beside the binary.
 Markdown uses en-GB-oxendict spelling enforced by the shared
 `typos-config-builder` gate. Run `make spelling`.
 
-`typos.toml` is generated output. The gate regenerates it on every run from the
-live shared estate dictionary and the `typos.local.toml` overlay, so a word
-added to the shared dictionary needs no change here. Because the dictionary is
-live, `typos.toml` must never be drift checked in continuous integration. Add
-narrow repository-specific identifier, API, proper-name, or fixture exceptions
-to `typos.local.toml`; hand-editing `typos.toml` is not supported and any edits
-are overwritten on the next run.
+`typos.toml` is generated output and is also tracked. The gate regenerates it
+on every run from the live shared estate dictionary and the `typos.local.toml`
+overlay, so a word added to the shared dictionary needs no change here. Commit
+the regenerated file with the change that caused it, and never hand-edit it:
+edits are overwritten on the next run. Because the dictionary is live,
+`typos.toml` must never be drift checked in continuous integration, so a
+regeneration that changes nothing is not a failure. Add narrow
+repository-specific identifier, API, proper-name, or fixture exceptions to
+`typos.local.toml`.
+
+The gate enumerates Markdown with `git ls-files`, so a new Markdown file must
+be staged before `make spelling` will check it. `make lint-yaml` and
+`make lint-shell` use the same enumeration for YAML and shell scripts.
+`make markdownlint` runs `markdownlint-cli2`, which globs `**/*.md` and so
+lints untracked Markdown, but it also invokes `make spelling`.
 
 ### Security audit ignores
 
