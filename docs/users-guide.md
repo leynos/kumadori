@@ -21,10 +21,13 @@ make all
 ```
 
 `make spelling`, `make lint-yaml`, and `make lint-shell` enumerate their inputs
-with `git ls-files`, so `make all` has nothing to check in those gates until
-the project is a Git repository with its files staged. `make markdownlint` runs
-`markdownlint-cli2`, which globs the tree and lints untracked Markdown, and it
-also runs `make spelling`, which needs the file tracked.
+with `git ls-files`, and three outcomes follow. Outside a Git work tree all
+three fail, because `git ls-files` fails. In a work tree with no tracked files,
+`make spelling` fails under its own guard while `make lint-yaml` and
+`make lint-shell` pass without checking anything. Within a repository that has
+tracked files, the YAML and shell gates skip any file Git does not track.
+`make markdownlint` is separate: it runs `markdownlint-cli2`, which globs the
+tree and lints untracked Markdown, and it also runs `make spelling`.
 
 The bulk `git init` and `git add -A` sequence belongs to a fresh render only.
 In an existing checkout, never bulk-stage just to run the gates: that would add
