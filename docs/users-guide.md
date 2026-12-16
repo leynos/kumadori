@@ -20,23 +20,21 @@ git add -A
 make all
 ```
 
-The spelling, YAML, and shell gates enumerate their inputs with `git ls-files`,
-so `make all`, `make spelling`, `make lint-yaml`, and `make lint-shell` have
-nothing to check until the project is a Git repository with its files staged.
-`make markdownlint` globs the tree instead, so it does not need that.
+`make spelling`, `make lint-yaml`, and `make lint-shell` enumerate their inputs
+with `git ls-files`, so `make all` has nothing to check in those gates until
+the project is a Git repository with its files staged. `make markdownlint` runs
+`markdownlint-cli2`, which globs the tree and lints untracked Markdown, and it
+also runs `make spelling`, which needs the file tracked.
 
 The bulk `git init` and `git add -A` sequence belongs to a fresh render only.
 In an existing checkout, never bulk-stage just to run the gates: that would add
 unrelated local changes to the next commit. Tracked files already satisfy the
 `git ls-files` prerequisite, so `make all` runs directly.
 
-A new file that Git does not track yet is the exception. `make spelling`,
-`make lint-yaml`, and `make lint-shell` enumerate their inputs with
-`git ls-files`, so each skips an untracked file of its kind.
-`make markdownlint` is different: it lints matching Markdown files including
-untracked ones, because `markdownlint-cli2` globs the tree rather than asking
-Git. Stage the new Markdown, YAML, and shell files by path before running the
-gates, so the `git ls-files` checks see them too:
+A new file that Git does not track yet is the exception. The `git ls-files`
+gates above skip it, and `make markdownlint` still misses it in its spelling
+step. Stage the new Markdown, YAML, and shell files by path before running the
+gates, so every check sees them:
 
 <!-- illustrative-example: users-guide-stage-new-file | names placeholder paths
 -->

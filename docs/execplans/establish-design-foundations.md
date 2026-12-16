@@ -183,8 +183,8 @@ documentation warning, addressed in `67a0909`:
 
 - The user's guide now stages new Markdown, YAML, and shell files by path,
   because `make spelling`, `make lint-yaml`, and `make lint-shell` enumerate
-  their inputs with `git ls-files`, and `make markdownlint` lints untracked
-  Markdown through its glob.
+  their inputs with `git ls-files`; `make markdownlint` also runs
+  `make spelling`, though its `markdownlint-cli2` half globs the tree.
 - This record no longer claims the generated file stays out of the branch, and
   it lists the review-round findings with their commits.
 - The developer's guide records that `typos.toml` is tracked generated output,
