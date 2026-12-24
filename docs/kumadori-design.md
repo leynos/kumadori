@@ -49,11 +49,17 @@ own domains. Sources were inspected on 2026-12-14.
 
 _Table 1: Pinned source and documentation baselines._[^1][^2][^3][^4][^5]
 
-Netsuke's RFC still carries `Proposed` status; tracker #1104 records acceptance
-of the follow-up programme, not completed implementation. Diapason's merged
-documents likewise do not make its open prototype stack a production
-dependency. Refresh these distinctions before extracting code or closing a
-consumer work item.[^2][^3][^4]
+Table 1 is the historical record of the design-time pins. The
+[consumer baselines register](consumer-baselines.md) records the refreshed
+baselines read at the start of step 1.1 and the corrected state of each cited
+programme item; consult it as the current baseline.
+
+Netsuke's RFC still carries `Proposed` status; tracker #1104 states that RFC
+0036 merged to `main` as `bf7f9e8c` and raises the follow-up programme, which
+it does not treat as completed implementation. Diapason's merged documents
+likewise do not make its open prototype stack a production dependency. Refresh
+these distinctions before extracting code or closing a consumer work
+item.[^2][^3][^4]
 
 ### 1.2. Consumer differences
 

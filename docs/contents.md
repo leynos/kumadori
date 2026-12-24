@@ -11,6 +11,9 @@ set.
   term boundaries the other documents cite.
 - [Technical design](kumadori-design.md) defines the proposed analysis,
   provenance, evidence, and transformation contracts with their source basis.
+- [Consumer baselines](consumer-baselines.md) registers the refreshed pins,
+  evidence states, and programme-item status of the consumer sources the design
+  relies on.
 - [Roadmap](roadmap.md) sequences qualification and implementation as Goals,
   Ideas, Steps, and Tasks (GIST) workstreams.
 - [Analysis and policy boundary ADR](adrs/adr-0001-analysis-policy-boundary.md)
@@ -19,6 +22,8 @@ set.
 - [Design-foundations execution record](execplans/establish-design-foundations.md)
   records the scope and validation of the documentation change; it does not
   authorize product implementation.
+- [Consumer contracts and reuse boundary execution plan](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md)
+  records the plan for roadmap step 1.1 and its implementation progress.
 
 ## Project guides
 

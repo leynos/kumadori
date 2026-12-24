@@ -29,7 +29,9 @@ compact and omits build output such as `target/`.
 │   ├── adrs/
 │   │   └── adr-0001-analysis-policy-boundary.md
 │   ├── execplans/
+│   │   ├── 1-1-establish-the-consumer-contracts-and-reuse-boundary.md
 │   │   └── establish-design-foundations.md
+│   ├── consumer-baselines.md
 │   ├── contents.md
 │   ├── context.md
 │   ├── developers-guide.md
@@ -101,6 +103,8 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
   the other product documents cite.
 - `docs/kumadori-design.md`: Defines proposed architecture, evidence contracts,
   consumer boundaries, and verification obligations.
+- `docs/consumer-baselines.md`: Registers the refreshed consumer baselines,
+  evidence states, drift, compilers, and the host-only refresh procedure.
 - `docs/roadmap.md`: Sequences the proposed implementation through falsifiable
   ideas, delivery workstreams, and review-sized tasks.
 - `docs/adrs/adr-*.md`: Records proposed and accepted architectural decisions

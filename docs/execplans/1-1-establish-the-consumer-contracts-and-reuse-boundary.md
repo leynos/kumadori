@@ -5,8 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (expert review and the maintainer's decisions of 2026-12-24
-applied; a separate implementing agent starts on the maintainer's instruction)
+Status: APPROVED (maintainer instructed implementation on 2026-12-24; the
+implementing agent has started)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -291,8 +291,11 @@ separately from passes.
       `D6`–`D8`
   settled and `D14`–`D19` added; the planning-time claim that no Netsuke defect
   fix had merged corrected.
-- [ ] The maintainer instructs the implementing agent to start.
-- [ ] `EP-M1` Consumer baselines refreshed and recorded.
+- [x] (2026-12-24 19:20Z) The maintainer instructed the implementing agent to
+  start; status set to `APPROVED`; PR retitled and the Lody session renamed.
+- [x] (2026-12-24 19:40Z) `EP-M1` Consumer baselines refreshed and recorded in
+  `docs/consumer-baselines.md`; the citation check printed `ok` for all 42
+  cited ranges; `make markdownlint`, `make nixie`, and `make check-fmt` pass.
 - [ ] `EP-M2` Corpus contract validator proven against derived fault
   manifests; `Cargo.lock` tracked and the fresh-resolution check in place.
 - [ ] `EP-M3` Shared corpus populated for both consumers; roadmap 1.1.1
@@ -369,6 +372,48 @@ separately from passes.
   `memfd`, and `handoff` find nothing. Impact: the handoff is `draft-stack`
   evidence only. `EP-M1` must read the parent module before classifying those
   files.
+
+  Resolution (`EP-M1`): `crates/codegen/diapason-policy/src/main.rs` lines 4–6
+  declare `mod graph; mod legacy; mod worker;`, so both modules are wired into
+  the prototype binary, used by `worker.rs` and the probe modes, and absent from
+  `src/lib.rs`. The sealed handoff (`main.rs` lines 111–126) is also wired in
+  the binary and absent from the merged design.
+
+- Observation (`EP-M1`): the refreshed Diapason head is
+  `a37de93a0ce319632f2090d45f39459f1c16cbd7`, 10 commits past the design pin,
+  not the `63dc3a68` noted at planning time; Netsuke is still
+  `707f8514710884918cbcc45b35799c61ea7da370`. Evidence:
+  `/usr/bin/gh api repos/leynos/vtcode/commits/HEAD` and the compare endpoint
+  at 2026-12-24T19:25Z. Impact: register uses `a37de93a`; every cited Diapason
+  path is unchanged between the pins except the root `Cargo.toml` (a `homepage`
+  key removed).
+
+- Observation (`EP-M1`): `ShellSnapshot` is implemented public library code but
+  not selected by the agent's shell handler at `a37de93a`. Evidence:
+  `crates/codegen/diapason-core/src/tools/shell.rs` lines 112–222 define
+  `SnapshotExecutor`; `shell_handler.rs` line 86 constructs `ShellRunner::new`
+  (`SystemExecutor`); GitHub code search finds no other caller. Impact: the
+  Diapason R3 citation names the snapshot code as implemented, and the
+  divergence case (absent versus denied, file created after capture) is
+  recorded against it.
+
+- Observation (`EP-M1`): Netsuke's tracker register is stale in both
+  directions. Eight further fixes beyond the six in `D17` are merged and
+  ancestral (`#971`/`#1058`, plus `#988`, `#991`, `#992`, `#993`, `#999`,
+  `#1000` by `#1172`, `#1170`, `#1173`, `#1176`, `#1171`, `#1169`); `#1029`
+  remains open with no fix pull request. Impact: all merged fixes are
+  `implemented` evidence; `#1029` has no case.
+
+- Observation (`EP-M1`): the design's host-only citation snippet has a
+  SIGPIPE race. Evidence: under `set -o pipefail`, `grep -q .` closes the pipe
+  on first match and `gh api` can report a broken pipe for an otherwise valid
+  citation. Impact: `docs/consumer-baselines.md` §5 uses `grep . >/dev/null`
+  and states why.
+
+- Observation (`EP-M1`): `docs/documentation-style-guide.md` matches
+  `leynos/agent-helper-scripts` at `826ba3803b`, not the
+  `leynos/df12-documentation-skills` head; `leynos/agent-helper-scripts`
+  declares no licence. Impact: recorded in the register's non-consumer table.
 
 ## Decision log
 
@@ -1554,6 +1599,16 @@ kumadori    bans ok       exit=0   (run with --offline)
 
 Implementation transcripts (red, green, ablation, controls) are to be added
 here by milestone.
+
+- `EP-M1` (2026-12-24): the plan's citation snippet could report a false
+  `STALE` under `set -o pipefail` because `grep -q .` closes the pipe before
+  `gh api` finishes writing. `docs/consumer-baselines.md` §5 uses
+  `grep . >/dev/null` instead. The host-only check printed `ok` for all 42
+  cited ranges (Netsuke fixes, prototype wiring, snapshot callers, and the
+  cited design and RFC ranges).
+- `EP-M1` (2026-12-24): the design pin table is now historical; the register
+  holds the refreshed pins. `docs/kumadori-design.md` §1.1 points to it and
+  corrects the sentence about tracker #1104 to match the tracker body.
 
 ## Interfaces and dependencies
 
