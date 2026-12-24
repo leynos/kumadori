@@ -5,7 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (expert review applied; awaiting maintainer approval)
+Status: DRAFT (expert review and the maintainer's decisions of 2026-12-24
+applied; a separate implementing agent starts on the maintainer's instruction)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -85,14 +86,17 @@ and has no shell source span."""
 ```
 
 No shell analysis behaviour is added. The existing `greet()` function and the
-public API are unchanged. The work answers the roadmap question "whether a
-serialized boundary is needed" as a recommendation for the maintainer to
-ratify. It does not select a parser, a compiler promise, or a wire format.
+public API are unchanged. The work records the answer to the roadmap question
+"whether a serialized boundary is needed", which the maintainer accepted on
+2026-12-24 (`D8`). It does not select a parser, a compiler promise, or a wire
+format.
 
 ## Constraints
 
-- Implementation begins only after the maintainer approves this plan. No
-  standing instruction authorizes earlier execution.
+- Implementation begins on the maintainer's instruction to the implementing
+  agent. The planning agent implements nothing. An instruction given in
+  conversation is sufficient for every approval and acceptance in this plan; no
+  pull-request comment or review approval is required (`D6`).
 - Kumadori remains a library for analysis and qualified transformation. No
   change may add shell execution, authorization, approval, sandbox selection,
   dispatch, host capture, or transport. See `docs/terms-of-reference.md` §6.2
@@ -102,10 +106,13 @@ ratify. It does not select a parser, a compiler promise, or a wire format.
   approval token, or `is_safe` meaning.
 - The corpus records what a consumer's sources say and do. It does not judge a
   consumer. An observation is stated as evidence Kumadori would report, never
-  as a verdict on the consumer's admission or policy.
+  as a verdict on the consumer's admission or policy. Where a consumer has a
+  need but no behaviour in the initial profile, the case says so as a recorded
+  gap (`D15`); it never presents the gap as consumer behaviour.
 - `src/lib.rs` and the public API do not change. No parser dependency
   (`brush-parser` or any other) is added; parser qualification is roadmap task
-  1.2.1.
+  1.2.1. `Cargo.toml` gains no `rust-version` in this step; the compiler
+  promise is also task 1.2.1.
 - No normal (non-development) dependency is added. The development
   dependencies authorized in `Interfaces and dependencies` are the complete
   list.
@@ -118,10 +125,14 @@ ratify. It does not select a parser, a compiler promise, or a wire format.
 - Nothing is copied verbatim from a consumer repository: no fixture, code,
   schema, or test table. Kumadori and Netsuke are ISC-licensed, while
   `leynos/vtcode` is Apache-2.0. A verbatim copy needs an explicit maintainer
-  licence decision first. Corpus inputs are authored for Kumadori.
+  licence decision first. Corpus inputs are authored for Kumadori. The
+  fresh-resolution check in `D14` is adapted from
+  `leynos/pg-embed-setup-unpriv`, which is ISC-licensed and is not a consumer.
 - Tests run no subject shell source, spawn no process, read no ambient
   environment variable, and use no network. A check that needs GitHub is a
-  host-only check listed outside the repository gates.
+  host-only check listed outside the repository gates. `make msrv` resolves
+  dependencies from the registry, so it is a separate target and CI job, not
+  part of `make all`.
 - Repository rules in `AGENTS.md` apply: every module starts with a `//!`
   comment; no file exceeds 400 lines; every `assert!` family macro carries a
   message; no `unwrap` or `expect` in helpers; lints are not silenced;
@@ -132,8 +143,9 @@ ratify. It does not select a parser, a compiler promise, or a wire format.
 - The roadmap checkboxes for 1.1.1 and 1.1.2 change only when the accepted
   deliverable and its evidence are complete.
 - `docs/adrs/adr-0001-analysis-policy-boundary.md` moves from `Proposed` to
-  `Accepted` only on the maintainer's explicit, recorded acceptance. An agent
-  must not make that status change on its own judgement.
+  `Accepted` only on the maintainer's instruction, which may be given in
+  conversation and is recorded with its date in `Decision log`. An agent must
+  not make that status change on its own judgement.
 - Every pushed checkpoint commit ends with `[skip ci]`; the commit completing a
   milestone omits it, after the full local gates pass.
 
@@ -170,19 +182,21 @@ git diff --name-only origin/main...HEAD -- . ':(exclude)docs/execplans' \
   ':(exclude)Cargo.lock' ':(exclude)typos.toml' ':(exclude)*.snap' | wc -l
 ```
 
-- Files: more than 85 non-ExecPlan files changed, stop and escalate. The
-  estimate is 14 test modules, about 32 corpus input files, 2 corpus data
+- Files: more than 92 non-ExecPlan files changed, stop and escalate. The
+  estimate is 14 test modules, about 36 corpus input files, 2 corpus data
   files, 1 feature file, 6 dependency-control fixture files, 7 configuration
-  files, and 9 documents: 71, with 20% contingency. Fault fixtures are derived
-  in code from one admissible manifest and add no files.
-- Code: more than 2,400 net lines, stop and escalate. The estimate is 1,100
-  lines of validator, rendering, and tests, and 800 lines of corpus manifest
-  and inputs, with 25% contingency.
-- Configuration: more than 150 net lines, stop and escalate. The estimate is
-  25 lines of development dependencies, 30 of `deny.toml`, 20 of workflow, and
+  files, 9 documents, and 2 files for the fresh-resolution check: 77, with 20%
+  contingency. Fault fixtures are derived in code from one admissible manifest
+  and add no files.
+- Code: more than 2,900 net lines, stop and escalate. The estimate is 1,100
+  lines of validator, rendering, and tests, 850 lines of corpus manifest and
+  inputs, and 350 lines for the fresh-resolution script and its tests, with 25%
+  contingency.
+- Configuration: more than 180 net lines, stop and escalate. The estimate is
+  25 lines of development dependencies, 30 of `deny.toml`, 45 of workflow, and
   15 across the remaining files.
 - Documentation: more than 800 net lines, stop and escalate. The estimate is
-  350 lines for `docs/consumer-baselines.md`, 150 for the ADR, and 180 across
+  350 lines for `docs/consumer-baselines.md`, 150 for the ADR, and 220 across
   the design, terms of reference, guides, layout, index, and `AGENTS.md`.
 - Interface: any change to `src/` or the public API, stop and escalate.
 - Dependencies: any dependency outside the authorized list, or any normal
@@ -193,7 +207,8 @@ git diff --name-only origin/main...HEAD -- . ':(exclude)docs/execplans' \
   idea 1 and needs a maintainer decision, not a schema workaround.
 - Workflow: if wiring `cargo-deny` into `.github/workflows/ci.yml` needs
   anything other than a `cargo binstall` step of the kind the workflow already
-  uses, stop and escalate.
+  uses, or if the `msrv` job needs more than a toolchain install and
+  `make msrv`, stop and escalate.
 - Iterations: if a focused test still fails after 3 attempted fixes, or a
   milestone needs more than 4 full gate runs, stop and escalate.
 - Ambiguity: if a consumer source can be read as either `implemented` or
@@ -231,24 +246,35 @@ separately from passes.
   Severity: medium. Likelihood: high without mitigation. Mitigation: `EP-M2`
   excludes `tests/corpus/cases/` from spelling, marks inputs `-text` in
   `.gitattributes`, and `L-2` compares parsed cells, not bytes.
-- Risk: Diapason builds with stable Rust 1.93.0, while Kumadori and Netsuke pin
-  Polonius-enabled nightly compilers, and `docs/polonius.md` and `AGENTS.md`
-  ask for code that relies on Polonius. A core that only compiles under
-  Polonius cannot be consumed by Diapason. Severity: high. Likelihood: medium.
-  Mitigation: this plan adds no library code. The ADR and design §12 (GAP2)
-  already hold compiler choice open for task 1.2.1; `EP-M4` adds this evidence
-  to that open item and selects nothing.
+- Risk: Diapason builds with stable Rust 1.93.0 at its pinned commit, while
+  Kumadori and Netsuke pin Polonius-enabled nightly compilers. Until Diapason
+  moves, it cannot build a core that relies on Polonius. Severity: medium.
+  Likelihood: medium. Mitigation: the maintainer has directed that Diapason
+  move to a nightly compiler (`D16`). That move is Diapason's own work. `EP-M4`
+  records the direction and names it as a prerequisite of the Diapason harness
+  in task 1.2.3. This plan adds no library code.
+- Risk: the fresh-resolution check has no declared `rust-version` to test
+  until task 1.2.1 declares one, so it could be read as proof of a minimum
+  supported Rust version (MSRV) that nobody has promised. Severity: medium.
+  Likelihood: high. Mitigation: `D14` makes the script print which compiler it
+  used and why, and the documents call the check a fresh-resolution build until
+  a `rust-version` exists.
+- Risk: Netsuke's tracker body lags its pull requests, so a state read from
+  the tracker text is wrong. This happened during planning. Severity: medium.
+  Likelihood: certain. Mitigation: `EP-M1` reads each fix's state from its pull
+  request and its merge commit's ancestry, never from the tracker body.
 - Risk: the maintainer does not accept the boundary decision, or accepts it
-  with changes. Severity: medium. Likelihood: medium. Mitigation: `EP-M4` ends
-  in a coherent state with the ADR still `Proposed`; `EP-M5` is a separate,
-  small milestone.
+  with changes. Severity: medium. Likelihood: medium. Mitigation: the
+  maintainer has already accepted the serialized-boundary answer (`D8`).
+  `EP-M4` ends in a coherent state with the ADR still `Proposed`; `EP-M5` is a
+  separate, small milestone.
 - Risk: a requirement has no honest witness in one consumer. Diapason's
-  documents name automatic rewriting as a non-goal, so R6 has no Diapason case;
-  several Netsuke witnesses exist today only for PowerShell, which the design
-  defers. Severity: medium. Likelihood: certain. Mitigation: `INV-1` admits an
-  explicit cited waiver and never a fabricated case; a missing POSIX or Bash
-  witness is a reported finding against roadmap idea 1, not something to paper
-  over.
+  documents name automatic rewriting as a non-goal, so R6 has no Diapason case.
+  Netsuke's implemented witness for R3 exists only for PowerShell, which the
+  design defers. Severity: medium. Likelihood: certain. Mitigation: `INV-1`
+  admits a cited waiver for a stated non-goal, and a recorded gap that Kumadori
+  addresses (`D15`) where the consumer has the need but no behaviour in the
+  initial profile. It never admits a fabricated consumer behaviour.
 - Risk: name-based bans cannot express "Ninja" or "Diapason runtime services",
   and a renamed crate evades them. Severity: low. Likelihood: medium.
   Mitigation: the ADR states the gate's limits; task 1.2.3 owns confirmation
@@ -261,15 +287,20 @@ separately from passes.
   initial draft committed as `1df6ccd`.
 - [x] (2026-12-24 18:00Z) Community-of-experts review (verification,
   consumer-boundary, and delivery lenses) applied; see `Revision note`.
-- [ ] Plan approved by the maintainer.
+- [x] (2026-12-24 18:34Z) The maintainer's decisions of 2026-12-24 applied:
+      `D6`–`D8`
+  settled and `D14`–`D19` added; the planning-time claim that no Netsuke defect
+  fix had merged corrected.
+- [ ] The maintainer instructs the implementing agent to start.
 - [ ] `EP-M1` Consumer baselines refreshed and recorded.
 - [ ] `EP-M2` Corpus contract validator proven against derived fault
-  manifests.
+  manifests; `Cargo.lock` tracked and the fresh-resolution check in place.
 - [ ] `EP-M3` Shared corpus populated for both consumers; roadmap 1.1.1
   evidence complete.
-- [ ] `EP-M4` Boundary decision package and dependency gate ready for
-  ratification.
-- [ ] `EP-M5` Maintainer acceptance recorded; roadmap 1.1.2 evidence complete.
+- [ ] `EP-M4` Boundary decision package and dependency gate ready for the
+  maintainer's acceptance instruction.
+- [ ] `EP-M5` Maintainer's acceptance instruction recorded; roadmap 1.1.2
+      evidence complete.
 
 ## Surprises & discoveries
 
@@ -286,17 +317,26 @@ separately from passes.
   current head. Evidence: `gh issue view 1104 -R leynos/netsuke`; RFC line 6.
   Impact: every Netsuke case that cites RFC text is `proposed`. `EP-M1` quotes
   both wordings and does not upgrade either.
-- Observation: none of the five defects named in the tracker's harmonization
-  register has a merged fix; four have open pull requests and one has none. A
-  sixth entry, #967, is closed with a merged fix. Evidence: tracker register,
-  read 2026-12-24. Impact: cases derived from the open fixes are `draft-stack`;
-  #967 can supply an `implemented` byte-preservation case.
+- Observation: the tracker's harmonization register is stale. Its body
+  describes five named defects as unfixed, and the first draft of this plan
+  repeated that. The pull requests say otherwise: all six registered fixes are
+  merged, and each merge commit is an ancestor of the design pin `5ab9ea9c`.
+  They are #967 (pull request #1049, script bytes through the `printf`
+  transport), #990 (#1076, literal backslashes in glob result paths), #984
+  (#1075, active backslashes before POSIX path placeholders), #980 (#1082,
+  Windows recipe interpreters bound to trusted absolute paths), #1017 (#1130,
+  commas in glob filenames), and #998 (#1081, heredoc delimiters on POSIX word
+  boundaries). Evidence: `gh pr view` and `gh api …/compare/<merge>...5ab9ea9c`
+  for each, read 2026-12-24; every comparison reports `ahead` with
+  `behind_by=0`. Impact: these fixes are `implemented` evidence. The maintainer
+  confirmed that they were made as the precursor to adopting a parser, so they
+  are the demonstration of Netsuke's needs (`D17`).
 - Observation: Netsuke's shared PowerShell list code rejects an entry that
   leaves a quoted region open, while the tracker lists the corresponding fix as
   not yet raised. Evidence:
   `src/ir/from_manifest/support/command_resolution.rs` lines 45–48 at
-  `5ab9ea9c`; tracker register. Impact: `EP-M1` records the conflict in the
-  register without resolving it.
+  `5ab9ea9c`; tracker register. Impact: the tracker body is stale, as above;
+  `EP-M1` resolves this from the pull requests and records what it finds.
 - Observation: Diapason's documents cite `brush-parser` 0.4.0 as researched and
   not selected, while the draft prototype pins `=0.5.0`. The crate's current
   release is 0.5.0, MIT-licensed, with a declared minimum Rust version of
@@ -309,10 +349,19 @@ separately from passes.
 - Observation: the documentation style guide defines ADR status values and an
   amendment banner, but no procedure for promoting `Proposed` to `Accepted`.
   Evidence: `docs/documentation-style-guide.md` lines 717–752. Impact: `D6`
-  defines the procedure this plan uses.
+  records the maintainer's ruling: a conversational instruction.
 - Observation: `Cargo.lock` is neither tracked nor ignored.
-  Evidence: `git ls-files` and `.gitignore` at the base. Impact: `D7` proposes
-  tracking it.
+  Evidence: `git ls-files` and `.gitignore` at the base. Impact: `D7` tracks
+  it, and `D14` adds a build that does not use it.
+- Observation: the maintainer's reference for a tracked lockfile,
+  `leynos/pg-embed-setup-unpriv`, declares `rust-version = "1.94"` and has a
+  `make msrv` target that runs `scripts/msrv_check.py`. The script sets
+  `CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS` to `fallback`, resolves a new
+  lockfile with `cargo +<version> generate-lockfile`, builds every target with
+  that compiler, and puts the committed `Cargo.lock` back, pass or fail. A
+  separate, non-required CI job runs it; `make all` does not. Kumadori declares
+  no `rust-version`. Evidence: that repository's `Makefile`, script, and
+  workflow, read 2026-12-24. Impact: `D14`.
 - Observation: the prototype's `graph.rs` and `legacy.rs` are not declared in
   its `lib.rs`, and the merged Diapason design does not mention the sealed
   memory-file handoff that the prototype's guide describes. Evidence: prototype
@@ -364,35 +413,37 @@ separately from passes.
   the confirmation: roadmap task 1.2.3 owns "dependency checks confirm the
   agreed boundary" against consumer builds. Date/Author: 2026-12-24, planning
   agent.
-- D6. Decision: ratification is a two-step procedure inside one pull request.
-  `EP-M4` revises the ADR with status `Proposed`. The maintainer accepts by an
-  explicit comment on the pull request that names the ADR. Only then does
-  `EP-M5` set the status to `Accepted` with the date and a one-paragraph
-  summary. Rationale: the style guide names the statuses but no promotion
-  procedure; acceptance is the maintainer's decision; and GitHub does not let
-  an author approve their own pull request, so a comment is the workable
-  record. Rejected alternative: setting `Accepted` in the same commit as the
-  content. Date/Author: 2026-12-24, planning agent; the maintainer must confirm.
-- D7. Decision: propose tracking `Cargo.lock` from `EP-M2`.
-  Rationale: the design asks for a locked verification fixture; gates that
-  resolve development dependencies are otherwise not reproducible, and
-  `make audit` then audits a known set. This is a repository policy choice the
-  maintainer owns. Date/Author: 2026-12-24, planning agent; the maintainer must
-  confirm.
-- D8. Decision: recommend a three-part answer to the serialized-boundary
-  question. (a) No public or persisted serialized format is committed; Q4 and
-  GAP6 stay open. (b) The core's contract must include a whole-result
-  validation entry that accepts untrusted, already-decoded parts, so a host
-  that runs analysis in a worker can re-establish validated evidence on its own
-  side. (c) The codec, sealing, and transport across that worker boundary
-  remain the host's. Rationale: Diapason's merged design runs analysis itself
-  in restricted workers, and design §7.2 says a worker payload is untrusted and
-  that deserialization alone cannot construct validated evidence. A purely
-  in-process answer would leave that host unable to validate. Netsuke has no
-  transport need. Rejected alternatives: committing a wire format now (no
-  consumer has stated one) and declaring serialization entirely out of the
-  core's concern (contradicts §7.2). Date/Author: 2026-12-24, planning agent;
-  revised after review; the maintainer decides.
+- D6. Decision: acceptance needs only the maintainer's instruction, which may
+  be given in conversation. `EP-M4` revises the ADR with status `Proposed` and
+  the implementing agent reports it. On the maintainer's instruction, `EP-M5`
+  sets the status to `Accepted` with the date and a one-paragraph summary, and
+  records the instruction and its date in this log. No pull-request comment,
+  review approval, or other ceremony is required, here or for the approval of
+  this plan. Rationale: the maintainer ruled so on 2026-12-24; a comment
+  written to satisfy a procedure adds no evidence the instruction lacks.
+  Superseded alternative: the first draft required an explicit pull-request
+  comment naming the ADR. Date/Author: 2026-12-24, maintainer's decision.
+- D7. Decision: track `Cargo.lock` from `EP-M2`, and never let a check of the
+  compiler promise depend on it (`D14`). Rationale: the design asks for a
+  locked verification fixture, gates that resolve development dependencies are
+  otherwise not reproducible, and `make audit` then audits a known set. A
+  dependent ignores a library's lockfile, so the lockfile must not be the only
+  resolution that is ever built. Date/Author: 2026-12-24, maintainer's decision.
+- D8. Decision: the serialized-boundary question has a three-part answer,
+  accepted by the maintainer. (a) No public or persisted serialized format is
+  committed; Q4 and GAP6 stay open on that point. (b) The core's contract must
+  include a whole-result validation entry that accepts untrusted,
+  already-decoded parts, so a host that runs analysis in a worker can
+  re-establish validated evidence on its own side. (c) The codec, sealing, and
+  transport across that worker boundary remain the host's. Rationale:
+  Diapason's merged design runs analysis itself in restricted workers, and
+  design §7.2 says a worker payload is untrusted and that deserialization alone
+  cannot construct validated evidence. A purely in-process answer would leave
+  that host unable to validate. Netsuke has no transport need. Rejected
+  alternatives: committing a wire format now (no consumer has stated one) and
+  declaring serialization entirely out of the core's concern (contradicts
+  §7.2). Date/Author: 2026-12-24, planning agent after review; accepted by the
+  maintainer the same day.
 - D9. Decision: no Verus proof and no Kani harness is part of this step.
   Rationale: see `Formal verification decision`. Date/Author: 2026-12-24,
   planning agent.
@@ -408,18 +459,78 @@ separately from passes.
   `contrast`, which made Kumadori the judge of a consumer's behaviour. A
   relation states a fact a consumer maintainer can confirm. Rejected
   alternative: omitting such cases, which would hide the boundary the step
-  exists to establish. Date/Author: 2026-12-24, planning agent, after review.
+  exists to establish. `D15` adds a fourth relation. Date/Author: 2026-12-24,
+  planning agent, after review.
 - D12. Decision: each case names a `dialect`, and coverage is counted for the
   initial POSIX and Bash profile separately from PowerShell. Rationale: design
   §12 defers PowerShell from the initial qualified implementation. A
-  requirement witnessed only by a PowerShell case has no witness in the profile
-  that step 1.2 will qualify. Date/Author: 2026-12-24, planning agent, after
-  review.
+  requirement witnessed only by a PowerShell case has no consumer behaviour in
+  the profile that step 1.2 will qualify; `D15` says how that is recorded.
+  Date/Author: 2026-12-24, planning agent, after review.
 - D13. Decision: each case names two owners: a `case_owner` in Kumadori and a
   `behaviour_owner` in the consumer, with a tracker reference where one exists.
   Rationale: the roadmap asks for an owner per mapping; the party that keeps
   the case current and the party that owns the behaviour are different.
   Date/Author: 2026-12-24, planning agent, after review.
+
+- D14. Decision: add a fresh-resolution check, `make msrv`, adapted from
+  `scripts/msrv_check.py` in `leynos/pg-embed-setup-unpriv`. It moves the
+  committed `Cargo.lock` aside, resolves a new lockfile with Cargo's
+  `rust-version`-aware fallback resolver, builds every target and feature with
+  the chosen compiler, and restores the committed file byte for byte, pass or
+  fail. The compiler is the declared `package.rust-version` when one exists.
+  Kumadori declares none, so until task 1.2.1 does, the script uses the channel
+  pinned in `rust-toolchain.toml`, keeps the repository's compiler flags, and
+  prints that it is building a fresh resolution on the pinned channel and not
+  testing a declared minimum. The target is not part of `make all`, because it
+  needs the registry; a separate, non-required CI job runs it, as in the
+  reference. Rationale: the maintainer directed that the lockfile be tracked
+  and that MSRV tests run without it. Building now, before a `rust-version`
+  exists, already tells a dependent's story: the newest compatible dependencies
+  build on the only compiler Kumadori currently supports. Rejected
+  alternatives: declaring a `rust-version` here (that is the compiler promise
+  task 1.2.1 owns) and deferring the whole check to 1.2.1 (the lockfile would
+  then hide resolution drift in the meantime). Date/Author: 2026-12-24,
+  planning agent, on the maintainer's direction.
+- D15. Decision: add the relation `gap-addressed-by-kumadori`. A case with
+  this relation states a need the consumer demonstrably has, cites the
+  consumer's nearest analogous source, carries a non-empty `gap` statement
+  saying what the consumer lacks in the case's dialect, and counts towards
+  coverage in the initial profile. Its evidence state describes the cited
+  source, as for every case. The first use is Netsuke's R3: lexical state is
+  carried between entries of a shared list for PowerShell only, and the POSIX
+  and Bash case records that Kumadori supplies the missing analysis. Rationale:
+  the maintainer ruled that this is a gap Kumadori addresses, not a waiver and
+  not a finding against roadmap idea 1. Superseded alternative: the first draft
+  required a waiver or a report to the maintainer. Date/Author: 2026-12-24,
+  maintainer's decision.
+- D16. Decision: record, and do not act on, the maintainer's direction that
+  Diapason moves to a nightly compiler under the df12 standards: an application
+  needs no MSRV unless it also exposes a library surface. The compiler mismatch
+  is therefore not an obstacle to a Polonius-dependent core, and it stops being
+  an open input to task 1.2.1. What stays open for task 1.2.1 is Kumadori's own
+  `rust-version`, because Kumadori is a library. Diapason's move is work in
+  `leynos/vtcode`, outside this plan, and is a prerequisite of the Diapason
+  harness in task 1.2.3. Date/Author: 2026-12-24, maintainer's decision.
+- D17. Decision: Netsuke's needs are demonstrated first by its merged
+  deterministic fixes, which are `implemented` evidence, and only then by RFC
+  0036 text, which is `proposed`. Each fix in the `Surprises & discoveries`
+  list supplies at least one case citing the fixed code at the refreshed pin.
+  Rationale: the maintainer confirmed that these fixes were made as the
+  precursor to adopting a parser. Each marks a place where handwritten scanning
+  had to be corrected, which is the need a parser-backed analysis serves.
+  Superseded alternative: the first draft classed these cases as `draft-stack`
+  from stale tracker text. Date/Author: 2026-12-24, maintainer's decision and
+  planning agent's correction.
+- D18. Decision: the maintainer confirms the consumer cases, and a case is
+  considered made unless the implementing agent has an argued objection.
+  `EP-M3` requests no reply from anyone. The implementing agent raises a
+  specific case with the maintainer only when it can state why the cited source
+  does not support it, and records the outcome here. Date/Author: 2026-12-24,
+  maintainer's decision.
+- D19. Decision: pull request #22 carries the implementation, and a separate
+  implementing agent does the work. Date/Author: 2026-12-24, maintainer's
+  decision.
 
 ## Outcomes & retrospective
 
@@ -479,15 +590,15 @@ sequences; other subagents do not run them.
 These observations were made on 2026-12-24 from the commits named. They are
 inputs to the plan; `EP-M1` re-verifies each before recording it.
 
-| Source                   | Commit read                                | Evidence state | Facts relevant to this step                                                                                                                                |
-| ------------------------ | ------------------------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Netsuke default branch   | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | implemented    | Edition 2024, `nightly-2026-11-10`, no shell parser dependency; uses `shlex` and `shell-quote`. Entries are re-quoted into an `eval` payload.              |
-| Netsuke RFC 0036         | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | proposed       | Status `Proposed`. Defines provenance, admission, encoding, and replacement contracts, marker neutralization (§4.1), and work items SP-01–SP-09.           |
-| Netsuke ADR 0043         | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | proposed       | Status `Accepted`; integration planned. Keeps direct argument-vector templates separate from shell mode.                                                   |
-| Netsuke tracker #1104    | read 2026-12-24                            | proposed       | Programme open; SP-01–SP-03 and the parser and proof-policy decision issues are open; no named defect has a merged fix.                                    |
-| Diapason default branch  | `4a6c3d0a733ad801d7c624a6af9151d5dd93188c` | implemented    | Stable Rust `1.93.0`. `ShellSnapshot` records shell path, kind, environment, and configuration fingerprints, captured by a login shell.                    |
-| Diapason design and RFC  | `4a6c3d0a733ad801d7c624a6af9151d5dd93188c` | proposed       | Design status "Draft target architecture; no implementation claim". Analysis runs in restricted workers; analyser returns no authority; host owns Regorus. |
-| Diapason prototype, #372 | `32a7ee70e764c5b6ef6338644ea320af995ff565` | draft-stack    | Open draft. Depends on `brush-parser =0.5.0`, `regorus =0.13.0`, and `rustix`. Syntax graph v2 with byte spans, bound to the parser's syntax-tree types.   |
+| Source                   | Commit read                                | Evidence state | Facts relevant to this step                                                                                                                                                            |
+| ------------------------ | ------------------------------------------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Netsuke default branch   | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | implemented    | Edition 2024, `nightly-2026-11-10`, no shell parser dependency; uses `shlex` and `shell-quote`. Entries are re-quoted into an `eval` payload. Contains six merged deterministic fixes. |
+| Netsuke RFC 0036         | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | proposed       | Status `Proposed`. Defines provenance, admission, encoding, and replacement contracts, marker neutralization (§4.1), and work items SP-01–SP-09.                                       |
+| Netsuke ADR 0043         | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | proposed       | Status `Accepted`; integration planned. Keeps direct argument-vector templates separate from shell mode.                                                                               |
+| Netsuke tracker #1104    | read 2026-12-24                            | proposed       | Programme open; SP-01–SP-03 and the parser and proof-policy decision issues are open. The body lags the pull requests.                                                                 |
+| Diapason default branch  | `4a6c3d0a733ad801d7c624a6af9151d5dd93188c` | implemented    | Stable Rust `1.93.0`. `ShellSnapshot` records shell path, kind, environment, and configuration fingerprints, captured by a login shell.                                                |
+| Diapason design and RFC  | `4a6c3d0a733ad801d7c624a6af9151d5dd93188c` | proposed       | Design status "Draft target architecture; no implementation claim". Analysis runs in restricted workers; analyser returns no authority; host owns Regorus.                             |
+| Diapason prototype, #372 | `32a7ee70e764c5b6ef6338644ea320af995ff565` | draft-stack    | Open draft. Depends on `brush-parser =0.5.0`, `regorus =0.13.0`, and `rustix`. Syntax graph v2 with byte spans, bound to the parser's syntax-tree types.                               |
 
 _Table 1: Planning-time consumer evidence and its state._
 
@@ -547,6 +658,8 @@ Named requirements derived for this plan:
 - `REQ-NO-AUTHORITY`: the core requires neither Regorus, Diapason runtime
   services, nor Ninja, and returns no authority. From roadmap 1.1.2, terms of
   reference C1, and the ADR.
+- `REQ-RESOLVE`: the tracked lockfile is never the only dependency resolution
+  that is built. From the maintainer's decisions `D7` and `D14`.
 
 Observed gaps:
 
@@ -555,8 +668,12 @@ Observed gaps:
 - `GAP-NO-GATE`: nothing fails when an excluded dependency enters the closure.
 - `GAP-ADR-PROPOSED`: the boundary decision lists no reuse inventory and does
   not answer the serialized-boundary question.
-- `GAP-COMPILER-EVIDENCE`: the open compiler decision does not yet record that
-  one consumer builds on stable Rust and the other on a nightly.
+- `GAP-COMPILER-EVIDENCE`: the open compiler decision does not yet record
+  that Diapason builds on stable Rust today, that the maintainer has directed
+  it to move to a nightly (`D16`), and that only Kumadori's own `rust-version`
+  remains to be chosen.
+- `GAP-NO-FRESH-BUILD`: no check builds Kumadori against a resolution other
+  than the one on the developer's machine.
 
 Trace links:
 
@@ -568,6 +685,7 @@ V1,V8 -> REQ-FIDELITY -> EP-M3 -> corpus_contract input and witness tests
 C1,GAP1 -> REQ-BOUNDARY -> GAP-ADR-PROPOSED -> EP-M4,EP-M5 -> ADR 0001 sections
 C1,Q4,GAP6 -> REQ-NO-AUTHORITY -> GAP-NO-GATE -> EP-M4 -> make check-boundary
 A2,Q1,GAP2 -> GAP-COMPILER-EVIDENCE -> EP-M4 -> ADR 0001 outstanding decisions (input to 1.2.1)
+D7,D14 -> REQ-RESOLVE -> GAP-NO-FRESH-BUILD -> EP-M2 -> make msrv and its script tests
 ```
 
 ## Verification plan
@@ -592,7 +710,9 @@ document's status line verbatim, required for `document`.
 A case is a record with `id`, `consumer`, `dialect`, a non-empty
 `requirements ⊆ Req`, `baseline`, `evidence_state`, `relation`, `citation`,
 `input`, `observation = (kind, statement)`, `case_owner`, and
-`behaviour_owner`. A waiver is `(consumer, requirement, reason, citation)`.
+`behaviour_owner`. A case whose relation is `gap-addressed-by-kumadori` also
+carries a non-empty `gap` statement. A waiver is
+`(consumer, requirement, reason, citation)`.
 
 A manifest is `(register, cases, waivers)`. Validation is a total function from
 a manifest and an in-memory listing of input files to either `Ok` or a
@@ -636,7 +756,9 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
 - `INV-1` (coverage): for every `(c, r) ∈ Consumer × Req` there is either a
   case for `c` with `r ∈ requirements`, whose dialect is `posix`, `bash`, or
   `structured-invocation`, and whose relation is not `consumer-owned-surface`;
-  or exactly one waiver for `(c, r)`; never both. Establishes `REQ-TRACE`.
+  or exactly one waiver for `(c, r)`; never both. A case with the relation
+  `gap-addressed-by-kumadori` counts as such a case (`D15`). Establishes
+  `REQ-TRACE`.
 - `INV-2` (case completeness): `id`, `observation.statement`, `case_owner`,
   and `behaviour_owner` are non-empty; both owners are registered; `id` is
   unique; every requirement in `requirements` is permitted for the observation
@@ -645,7 +767,9 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
   entry whose `consumer` equals the case's. Establishes `REQ-BASELINE`.
 - `INV-4` (state rule): `evidence_state` equals the state Table 3 derives, and
   a pairing Table 3 does not list is a fault. A `diverges-from-cited-contract`
-  case carries a second citation of class `document`. Establishes `REQ-STATE`.
+  case carries a second citation of class `document`. A
+  `gap-addressed-by-kumadori` case carries a non-empty `gap` statement, and no
+  other relation may carry one. Establishes `REQ-STATE`.
 - `INV-5` (input integrity): every case input exists in the listing; every
   file in `tests/corpus/cases/` is referenced by exactly one case; the file's
   byte length equals the declared length; a `shell-source` input declared
@@ -671,6 +795,11 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
 - `INV-9` (register well-formedness): baseline identifiers are unique; commit
   pins are 40 lowercase hexadecimal digits; inspection dates parse; every
   citation has `a ≤ b`. Establishes `REQ-BASELINE`.
+- `INV-10` (fresh resolution): `make msrv` builds every target and feature
+  against a lockfile resolved without the committed one, reports which compiler
+  it used and whether a `rust-version` was declared, and leaves the committed
+  `Cargo.lock` byte-identical whether the build passes, fails, or the resolver
+  fails. Establishes `REQ-RESOLVE`.
 - `L-1` (fault detection is exact): for a manifest admissible by construction,
   validation returns `Ok`. For each mutation class, validation of the mutated
   manifest returns exactly the fault set the generator predicted for that
@@ -733,8 +862,10 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
   (stays admissible); blank each required field; retarget to a missing
   baseline; retarget to the other consumer's baseline; retarget to a baseline
   of another kind; flip the state; duplicate an identifier; add a waiver that
-  conflicts with a case; use a requirement the kind does not permit; permute
-  the cases. Artefact: `tests/corpus_contract/mutation_property.rs`. Evidence:
+  conflicts with a case; use a requirement the kind does not permit; blank the
+  `gap` statement of a gap case; add a `gap` statement to a case of another
+  relation; permute the cases. Artefact:
+  `tests/corpus_contract/mutation_property.rs`. Evidence:
   `make test TEST_FLAGS='--all-features --test corpus_contract'`. Non-vacuity:
   the oracle is the generator's own prediction, computed from the model without
   calling `validate`. Equality of fault sets, not containment, rejects a
@@ -766,6 +897,20 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
   rejecting controls, so a missing tool or a manifest error cannot pass as a
   rejection. The development-only control shows the exclusion of development
   dependencies is in effect.
+
+- Obligation: `INV-10`.
+  Method: `pytest` tables over the script with a stand-in for `cargo`, plus the
+  real `make msrv` run on the host and in CI. Rationale: restoration on every
+  exit path is a finite set of cases, and a test must not reach the registry.
+  Domain: build passes; build fails; resolver fails; no `Cargo.lock` to begin
+  with; `rust-version` declared; `rust-version` absent. Artefact:
+  `scripts/msrv_check.py`, `scripts/tests/test_msrv_check.py`, and a
+  `make test-scripts` target that `make all` includes. Evidence: red, a script
+  that does not restore the lockfile fails the failing-build row; green, every
+  row leaves the committed bytes in place. Non-vacuity: the stand-in overwrites
+  `Cargo.lock` with different bytes on every call, so a script that never moved
+  the file aside cannot pass; the stand-in records the compiler it was asked
+  for, so the fallback to the pinned channel is asserted, not assumed.
 
 ### Formal verification decision
 
@@ -838,28 +983,40 @@ Feature: The shared conformance corpus accounts for every requirement
     When the corpus contract is validated
     Then validation fails with an uncovered-requirement fault for netsuke R3
 
+    Scenario: A recorded gap that Kumadori addresses covers the requirement
+    Given a manifest whose only initial-profile Netsuke case for R3 is a gap
+    And the case states what Netsuke lacks for that dialect
+    When the corpus contract is validated
+    Then validation succeeds
+
+  Scenario: A gap case must state the gap
+    Given a manifest in which a gap case has an empty gap statement
+    When the corpus contract is validated
+    Then validation fails with a missing-gap fault naming that case
+
   Scenario: An authority-bearing observation is refused
     Given a manifest whose case observes the kind "allow"
     When the manifest is loaded
     Then loading fails and names the unknown observation kind
 ```
 
-Links: scenario 1 to `INV-1` and `EP-M3`; scenarios 2 to 6 to `INV-2`, `INV-4`,
-`INV-1`, `INV-1`, and `INV-6` respectively, all in `EP-M2`.
+Links: scenario 1 to `INV-1` and `EP-M3`; scenarios 2 to 8 to `INV-2`, `INV-4`,
+`INV-1`, `INV-1`, `INV-1`, `INV-4`, and `INV-6` respectively, all in `EP-M2`.
 
 ## Plan of work
 
 ### Delivery protocol
 
-All implementation happens on this branch, in the pull request that carries
-this plan. When implementation starts, retitle the pull request to drop the
-`Plan:` prefix. Commit after each coherent change, with the gates relevant to
-that change passing, and push after every commit. Checkpoint commit messages
-end with `[skip ci]`; the commit that completes a milestone omits it and is
-pushed only after the full gate sequence in `Concrete steps` passes. Because CI
-runs on `pull_request` events, the pull request must stay open. If the
-maintainer declines the ADR in `EP-M5`, the pull request may still merge with
-the ADR `Proposed`, task 1.1.1 ticked, and task 1.1.2 open.
+All implementation happens on this branch, in pull request #22, which carries
+this plan (`D19`). A separate implementing agent does the work and starts on
+the maintainer's instruction. When implementation starts, retitle the pull
+request to drop the `Plan:` prefix. Commit after each coherent change, with the
+gates relevant to that change passing, and push after every commit. Checkpoint
+commit messages end with `[skip ci]`; the commit that completes a milestone
+omits it and is pushed only after the full gate sequence in `Concrete steps`
+passes. Because CI runs on `pull_request` events, the pull request must stay
+open. If the maintainer declines the ADR in `EP-M5`, the pull request may still
+merge with the ADR `Proposed`, task 1.1.1 ticked, and task 1.1.2 open.
 
 ### `EP-M0` Planning probe (completed, not repeated)
 
@@ -884,11 +1041,15 @@ the start of this milestone, inspection date, baseline kind, and licence.
 Section 2 records each cited programme item: the status line of RFC 0036 and of
 ADR 0043 verbatim, the state of tracker #1104 and its child issues, the state
 and head of pull request #372, and each registered defect with its fix pull
-request and merge state. It records the conflict between the tracker and the
-shared-list code without resolving it. Section 3 records the drift between the
-two pin sets for every path the design cites. Section 4 records the compilers:
-each consumer's `rust-toolchain.toml` verbatim. Section 5 is the refresh
-procedure with the commands in `Concrete steps`.
+request, merge commit, and whether that commit is an ancestor of the refreshed
+pin. Read these from the pull requests, not from the tracker body, which is
+stale. For each merged fix, locate the fixed code at the refreshed pin, so that
+`EP-M3` can cite it (`D17`). Where the tracker and the code disagree, record
+both and say which the pull requests support. Section 3 records the drift
+between the two pin sets for every path the design cites. Section 4 records the
+compilers: each consumer's `rust-toolchain.toml` verbatim, and the maintainer's
+direction in `D16`. Section 5 is the refresh procedure with the commands in
+`Concrete steps`.
 
 Read the prototype module that declares `graph` and `legacy`, and the callers of
 `ShellSnapshot`, and record whether each is wired.
@@ -904,8 +1065,8 @@ host-only citation check and the Markdown gates.
 
 ### `EP-M2` Corpus contract validator
 
-Assigned: `REQ-TRACE`, `REQ-STATE`, `REQ-NO-AUTHORITY`, `GAP-NO-CORPUS`,
-`D2`–`D4`, `D7`, `D10`–`D13`.
+Assigned: `REQ-TRACE`, `REQ-STATE`, `REQ-NO-AUTHORITY`, `REQ-RESOLVE`,
+`GAP-NO-CORPUS`, `GAP-NO-FRESH-BUILD`, `D2`–`D4`, `D7`, `D10`–`D15`.
 
 Add the authorized development dependencies to `Cargo.toml`. Create the
 integration test target `tests/corpus_contract/main.rs` with these modules,
@@ -923,18 +1084,31 @@ Work test-first. Write `validate` as a stub returning `Ok(())`, write
 at a time. Add the ablation table, the mutation properties, the rendering tests
 on the admissible manifest, and the `insta` snapshots. Add
 `tests/features/conformance_corpus.feature` and its step definitions in
-`behaviour.rs`, driving scenarios 2 to 6.
+`behaviour.rs`, driving scenarios 2 to 8.
 
 Add `.gitattributes` with `tests/corpus/cases/** -text`. Add
 `tests/corpus/cases/` and `tests/**/snapshots/` to the file exclusions in
 `typos.local.toml`, run `make spelling`, and commit the regenerated
-`typos.toml`. Delete `tests/stub.rs`. Track `Cargo.lock` if `D7` is confirmed.
+`typos.toml`. Delete `tests/stub.rs`. Track `Cargo.lock` (`D7`).
 
-Document in `docs/developers-guide.md` the corpus layout, the schema, the state
-rule, and the reuse policy: test-support modules are private to their target,
-and a second target that needs the loader triggers promotion under the
-`AGENTS.md` abstraction policy instead of a copy. Add `tests/corpus/`,
-`tests/corpus_contract/`, and `tests/features/` to `docs/repository-layout.md`.
+Add the fresh-resolution check (`D14`). Adapt `scripts/msrv_check.py` and
+`scripts/tests/test_msrv_check.py` from `leynos/pg-embed-setup-unpriv`, adding
+the fallback to the channel in `rust-toolchain.toml` and the report of which
+compiler was used and why. Work test-first: write the restoration rows against
+a stand-in for `cargo` and watch the failing-build row fail before the script
+restores the lockfile. Add the Makefile targets `msrv`
+(`uv run --no-project --python 3.13 scripts/msrv_check.py`) and `test-scripts`,
+and add `test-scripts` to `all`. In `.github/workflows/ci.yml`, add a separate
+`msrv` job that installs the toolchain and runs `make msrv`; it is not a
+required check. Do not add `rust-version` to `Cargo.toml`.
+
+Document in `docs/developers-guide.md` the lockfile policy, `make msrv` and
+what it does and does not show before a `rust-version` exists, the corpus
+layout, the schema, the state rule, and the reuse policy: test-support modules
+are private to their target, and a second target that needs the loader triggers
+promotion under the `AGENTS.md` abstraction policy instead of a copy. Add
+`tests/corpus/`, `tests/corpus_contract/`, and `tests/features/` to
+`docs/repository-layout.md`.
 
 ### `EP-M3` Populate the shared corpus
 
@@ -947,49 +1121,62 @@ shape had at the planning-time pins. Each row becomes one or more cases; each
 citation is re-verified against the refreshed baseline, and a shape whose state
 cannot be confirmed is recorded as the weaker state.
 
-| Req | Consumer | Case shape                                                                                            | State at planning time                 |
-| --- | -------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| R1  | Netsuke  | Authored, marker-neutralized, and emitted stages; length-changing neutralization; one map per marker. | proposed (RFC 0036 §4.1)               |
-| R1  | Netsuke  | Entry text analysed differs from the `eval`-requoted text that runs.                                  | implemented (command-list renderer)    |
-| R1  | Netsuke  | Script bytes preserved through the `printf` transport (#967).                                         | implemented, to confirm at refresh     |
-| R1  | Netsuke  | Direct argument-vector template kept apart from shell mode.                                           | proposed (ADR 0043, status `Accepted`) |
-| R1  | Diapason | Structured arguments with an empty argument and a non-UTF-8 argument.                                 | proposed (design)                      |
-| R1  | Diapason | Redirection operand kept distinct from the command and its quote context.                             | proposed (design)                      |
-| R2  | Netsuke  | Dynamic `eval` payload reported as an unresolved region.                                              | implemented (command-list renderer)    |
-| R2  | Netsuke  | `#` inside a word is not a comment.                                                                   | implemented (advisory scanner)         |
-| R2  | Diapason | And-list and or-list after a command of unknown status keep both successors.                          | proposed (design)                      |
-| R2  | Diapason | Uncalled function body is syntax without reachable effect.                                            | draft-stack (prototype graph)          |
-| R3  | Netsuke  | Lexical state carried between entries of a shared list.                                               | implemented for PowerShell only        |
-| R3  | Diapason | Absent and denied observations are distinct; a file created after capture.                            | diverges: design against snapshot code |
-| R3  | Diapason | Context fields the snapshot does not record stay explicitly unknown.                                  | proposed (design)                      |
-| R4  | Netsuke  | Nesting cap on `eval` analysis.                                                                       | implemented (command-list renderer)    |
-| R4  | Netsuke  | Manifest-time `shell()` and `grep()` run commands.                                                    | consumer-owned surface                 |
-| R4  | Diapason | Nested substitution is analysed without creating anything.                                            | proposed (design)                      |
-| R4  | Diapason | Oversize input yields explicit exhaustion; the prototype faults the whole probe.                      | proposed; draft-stack diverges         |
-| R4  | Diapason | State capture by login shell.                                                                         | consumer-owned surface                 |
-| R5  | Netsuke  | Failure output names attribution and entry index only.                                                | implemented (command-list renderer)    |
-| R5  | Diapason | Incomplete input is a failure, not an empty result; canary withheld from diagnostics.                 | proposed, citation to confirm          |
-| R6  | Netsuke  | Ordered non-overlapping replacement; adjacent, empty, and length-changing edits.                      | proposed (RFC 0036 §5.2)               |
-| R6  | Netsuke  | Marker in a heredoc delimiter is refused.                                                             | proposed; fix pull request is draft    |
-| R6  | Diapason | Waiver: automatic rewriting is a stated non-goal.                                                     | proposed (RFC 0001)                    |
-| R7  | Netsuke  | Advisory lint is not an emission authority; programme ownership in tracker #1104.                     | proposed (RFC 0036 and tracker)        |
-| R7  | Diapason | Analysis crate owns the parser; policy crate owns Regorus.                                            | proposed; prototype diverges           |
+| Req | Consumer | Case shape                                                                                                  | State at planning time                                 |
+| --- | -------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| R1  | Netsuke  | Authored, marker-neutralized, and emitted stages; length-changing neutralization; one map per marker.       | proposed (RFC 0036 §4.1)                               |
+| R1  | Netsuke  | Entry text analysed differs from the `eval`-requoted text that runs.                                        | implemented (command-list renderer)                    |
+| R1  | Netsuke  | Script bytes preserved through the `printf` transport (#967, pull request #1049).                           | implemented (merged fix)                               |
+| R1  | Netsuke  | Literal backslashes preserved in glob result paths (#990, pull request #1076).                              | implemented (merged fix)                               |
+| R1  | Netsuke  | A backslash before a path placeholder decides whether the placeholder is active (#984, pull request #1075). | implemented (merged fix)                               |
+| R1  | Netsuke  | Direct argument-vector template kept apart from shell mode.                                                 | proposed (ADR 0043, status `Accepted`)                 |
+| R1  | Diapason | Structured arguments with an empty argument and a non-UTF-8 argument.                                       | proposed (design)                                      |
+| R1  | Diapason | Redirection operand kept distinct from the command and its quote context.                                   | proposed (design)                                      |
+| R2  | Netsuke  | Dynamic `eval` payload reported as an unresolved region.                                                    | implemented (command-list renderer)                    |
+| R2  | Netsuke  | `#` inside a word is not a comment.                                                                         | implemented (advisory scanner)                         |
+| R2  | Netsuke  | A heredoc delimiter ends at a POSIX word boundary (#998, pull request #1081).                               | implemented (merged fix)                               |
+| R2  | Diapason | And-list and or-list after a command of unknown status keep both successors.                                | proposed (design)                                      |
+| R2  | Diapason | Uncalled function body is syntax without reachable effect.                                                  | draft-stack (prototype graph)                          |
+| R3  | Netsuke  | Lexical state carried between entries of a shared PowerShell list.                                          | implemented (PowerShell dialect)                       |
+| R3  | Netsuke  | POSIX and Bash lists carry no lexical state between entries; Kumadori supplies it.                          | gap addressed by Kumadori; cites the PowerShell code   |
+| R3  | Netsuke  | Windows recipe interpreters are bound to trusted absolute paths (#980, pull request #1082).                 | implemented; consumer-owned surface                    |
+| R3  | Diapason | Absent and denied observations are distinct; a file created after capture.                                  | diverges: design against snapshot code                 |
+| R3  | Diapason | Context fields the snapshot does not record stay explicitly unknown.                                        | proposed (design)                                      |
+| R4  | Netsuke  | Nesting cap on `eval` analysis.                                                                             | implemented (command-list renderer)                    |
+| R4  | Netsuke  | Manifest-time `shell()` and `grep()` run commands.                                                          | consumer-owned surface                                 |
+| R4  | Diapason | Nested substitution is analysed without creating anything.                                                  | proposed (design)                                      |
+| R4  | Diapason | Oversize input yields explicit exhaustion; the prototype faults the whole probe.                            | proposed; draft-stack diverges                         |
+| R4  | Diapason | State capture by login shell.                                                                               | consumer-owned surface                                 |
+| R5  | Netsuke  | Failure output names attribution and entry index only.                                                      | implemented (command-list renderer)                    |
+| R5  | Netsuke  | A glob filename containing a PowerShell comma is rejected (#1017, pull request #1130).                      | implemented (PowerShell dialect)                       |
+| R5  | Diapason | Incomplete input is a failure, not an empty result; canary withheld from diagnostics.                       | proposed, citation to confirm                          |
+| R6  | Netsuke  | Ordered non-overlapping replacement; adjacent, empty, and length-changing edits.                            | proposed (RFC 0036 §5.2)                               |
+| R6  | Netsuke  | Marker in a heredoc delimiter is refused.                                                                   | proposed (RFC 0036); check against the merged #998 fix |
+| R6  | Diapason | Waiver: automatic rewriting is a stated non-goal.                                                           | proposed (RFC 0001)                                    |
+| R7  | Netsuke  | Advisory lint is not an emission authority; programme ownership in tracker #1104.                           | proposed (RFC 0036 and tracker)                        |
+| R7  | Diapason | Analysis crate owns the parser; policy crate owns Regorus.                                                  | proposed; prototype diverges                           |
 
 _Table 5: Starting case inventory with planning-time evidence states._
 
-Table 5 shows that Netsuke's R3 has, at planning time, an implemented witness
-only for PowerShell. If the refreshed baseline offers no POSIX or Bash witness,
-record a cited waiver or a `proposed` case and report the finding to the
-maintainer; do not stretch a PowerShell case to cover it.
+The rows marked "merged fix" come first (`D17`). They are places where
+Netsuke's handwritten scanning had to be corrected before a parser was adopted,
+so each shows a need directly. Cite the fixed code at the refreshed pin,
+located in `EP-M1`.
+
+Netsuke's R3 has an implemented witness only for PowerShell. Record the POSIX
+and Bash case with the relation `gap-addressed-by-kumadori` (`D15`): cite the
+PowerShell implementation, and state in `gap` that Netsuke carries no such
+state for POSIX or Bash lists. Do not stretch the PowerShell case to cover the
+initial profile, and do not write a waiver.
 
 Add the witness inputs `INV-8` requires. Add scenario 1 to the behaviour tests.
 Write the register and matrix tables into `docs/consumer-baselines.md` between
 marker comments and add the `L-2` test.
 
-Request confirmation from the consumer maintainers that their cases, states,
-and behaviour owners are right, through the pull request, and link their
-replies. Task 1.1.1 is ticked only with that confirmation, unless the
-maintainer waives it under `Owner decisions`.
+The maintainer confirms the consumer cases, and a case is considered made
+unless there is an argued objection (`D18`). Request no reply. If a cited
+source does not support a case, say why to the maintainer, record the outcome in
+`Decision log`, and use the weaker state meanwhile. When the milestone's
+evidence is complete, tick roadmap task 1.1.1.
 
 ### `EP-M4` Boundary decision package and dependency gate
 
@@ -1014,18 +1201,22 @@ not code to copy.
 
 _Table 6: Planning-time reuse classification for the decision record._
 
-Add a "Serialized boundary" section stating the three-part recommendation in
-`D8`, and the evidence that would reopen part (a): a concrete Diapason worker
-adapter requirement or an existing persisted-record obligation. Add the ban
-list as normative text between marker comments, with a statement of what a
-name-based ban cannot express. Add to "Outstanding decisions", under the
-existing compiler item, the evidence that Diapason builds on stable Rust 1.93.0
-and Kumadori and Netsuke on Polonius nightlies, and that `docs/polonius.md` and
-`AGENTS.md` assume Polonius; select nothing.
+Add a "Serialized boundary" section stating the three-part answer in `D8` as
+decided by the maintainer on 2026-12-24, and the evidence that would reopen
+part (a): a concrete Diapason worker adapter requirement or an existing
+persisted-record obligation. Add the ban list as normative text between marker
+comments, with a statement of what a name-based ban cannot express. Revise the
+compiler item under "Outstanding decisions" (`D16`): Diapason builds on stable
+Rust 1.93.0 at its pin; the maintainer has directed it to move to a nightly,
+because an application needs no MSRV unless it exposes a library surface; that
+move is a prerequisite of the Diapason harness in task 1.2.3; and Kumadori's own
+`rust-version`, as a library, remains for task 1.2.1. Select no compiler range.
 
 Update `docs/kumadori-design.md` §3 and the GAP1 and GAP6 rows of §12, and Q4 in
-`docs/terms-of-reference.md`, to cite the ADR's recommendation as pending
-ratification. Do not mark any gap or question closed.
+`docs/terms-of-reference.md`, to cite the ADR's serialized-boundary answer as
+decided by the maintainer and recorded in an ADR that is still `Proposed`. Part
+(a) leaves Q4 and GAP6 open on the format itself; do not mark any gap or
+question closed.
 
 Add `deny.toml`:
 
@@ -1069,12 +1260,15 @@ gate list in `AGENTS.md`; add `deny.toml` and the controls to
 
 Assigned: `REQ-BOUNDARY`, `D6`.
 
-Runs only after the maintainer's explicit acceptance comment. Set the ADR
-status to `Accepted` with the date and a one-paragraph summary of what was
-decided, and incorporate any changes the maintainer required. Update the word
-"proposed" in `docs/contents.md`, `docs/developers-guide.md`, and
-`docs/roadmap.md` line 13 where it describes this ADR. Tick roadmap tasks 1.1.1
-and 1.1.2. Search for stale claims with
+Runs only on the maintainer's instruction to accept the ADR, which may be given
+in conversation (`D6`). Report the `EP-M4` package and ask once; do not ask for
+a comment or an approval. Record the instruction and its date in
+`Decision log`. Set the ADR status to `Accepted` with the date and a
+one-paragraph summary of what was decided, and incorporate any changes the
+maintainer required. Update the word "proposed" in `docs/contents.md`,
+`docs/developers-guide.md`, and `docs/roadmap.md` line 13 where it describes
+this ADR. Tick roadmap task 1.1.2, and task 1.1.1 if `EP-M3` left it unticked.
+Search for stale claims with
 `grep -rn "proposed" docs --include='*.md' | grep -i "adr\|boundary"`, ignoring
 `docs/execplans/`. Complete `Outcomes & retrospective`.
 
@@ -1097,11 +1291,15 @@ If the maintainer declines or defers, leave the ADR `Proposed`, leave task
   Recovery: documentation only; revert the milestone commit. Remaining gaps: no
   corpus, no gate, ADR unchanged. Compatibility decision: none.
 - `EP-M2`: the validator returns exactly the predicted faults.
-  Requirements and gaps: `REQ-TRACE`, `REQ-STATE`, `GAP-NO-CORPUS` (partly).
-  Acceptance evidence: `EV-M2-validator`. `make all` and `make audit` pass; the
-  fault tables, ablation table, mutation properties, and scenarios 2 to 6 pass;
-  the red transcript from the stub is recorded. Conformance check:
-  - `INV-1` to `INV-6`, `INV-9`, `L-1`, and `L-3` hold on derived manifests.
+  Requirements and gaps: `REQ-TRACE`, `REQ-STATE`, `REQ-RESOLVE`,
+  `GAP-NO-CORPUS` (partly), `GAP-NO-FRESH-BUILD`. Acceptance evidence:
+  `EV-M2-validator`. `make all`, `make audit`, and `make msrv` pass, and
+  `git status` shows `Cargo.lock` unchanged after `make msrv`; the fault
+  tables, ablation table, mutation properties, and scenarios 2 to 8 pass; the
+  red transcript from the stub is recorded. Conformance check:
+  - `INV-1` to `INV-6`, `INV-9`, `L-1`, and `L-3` hold on derived manifests,
+    and `INV-10` holds against the stand-in and the real tool.
+  - `Cargo.lock` is tracked and `Cargo.toml` declares no `rust-version`.
   - `src/` is unchanged; only authorized development dependencies were added.
   - No normal dependency exists.
   - No persisted or wire format was introduced; the manifest is test data.
@@ -1111,11 +1309,12 @@ If the maintainer declines or defers, leave the ADR `Proposed`, leave task
 - `EP-M3`: both consumers' cases cover R1–R7 and the document agrees.
   Requirements and gaps: `REQ-TRACE`, `REQ-FIDELITY`, `GAP-NO-CORPUS`.
   Acceptance evidence: `EV-M3-corpus`. `make all` passes; scenario 1 passes;
-  the document tables agree; the citation check prints `ok` for every case;
-  consumer confirmations are linked, or the waiver is recorded. Conformance
-  check:
-  - Every consumer and requirement pair has a case in the initial profile or a
-    cited waiver.
+  the document tables agree; the citation check prints `ok` for every case; no
+  argued objection to a case is outstanding (`D18`); roadmap task 1.1.1 is
+  ticked. Conformance check:
+  - Every consumer and requirement pair has a case in the initial profile, a
+    recorded gap that Kumadori addresses, or a cited waiver.
+  - Every merged Netsuke fix in `D17` supplies an `implemented` case.
   - Nothing was copied verbatim from a consumer repository.
   - No case needed discarded provenance or invented state; otherwise the
     architecture tolerance was raised.
@@ -1130,8 +1329,8 @@ If the maintainer declines or defers, leave the ADR `Proposed`, leave task
   controls and both accepting runs; `make all`, `make markdownlint`, and
   `make nixie` pass; the ADR is `Proposed` with the new sections. Conformance
   check:
-  - The ADR lists reuse candidates, exclusions, and the three-part
-    serialized-boundary recommendation, each with a baseline and state.
+  - The ADR lists reuse candidates and exclusions, each with a baseline and
+    state, and the three-part serialized-boundary answer as decided.
   - The ban list in `deny.toml` equals the list in the ADR.
   - No gap or open question was marked closed.
   - The ADR status was not changed.
@@ -1140,9 +1339,11 @@ If the maintainer declines or defers, leave the ADR `Proposed`, leave task
   gaps: acceptance. Compatibility decision: none.
 - `EP-M5`: acceptance is recorded and the roadmap reflects it.
   Requirements and gaps: `REQ-BOUNDARY`. Acceptance evidence: `EV-M5-accepted`.
-  A link to the maintainer's comment; the ADR reads `Accepted` with date and
-  summary; both roadmap tasks are ticked; all gates pass. Conformance check:
-  - The acceptance is the maintainer's own statement.
+  The maintainer's instruction and its date are in `Decision log`; the ADR reads
+  `Accepted` with date and summary; both roadmap tasks are ticked; all gates
+  pass. Conformance check:
+  - The acceptance is the maintainer's own instruction, not an agent's
+    inference.
   - Required changes from the maintainer are incorporated.
   - Upstream documents and trace links are reconciled.
 
@@ -1193,6 +1394,17 @@ Snap:  cargo insta test --test corpus_contract --check --unreferenced=reject
           if absent, INSTA_UPDATE=no under make test gives the same check)
 ```
 
+Fresh-resolution check for `EP-M2`. It needs the registry, so it is not part of
+`make all`:
+
+```plaintext
+make msrv 2>&1 | tee "/tmp/msrv-$P-$BR.out"
+       -> names the compiler used and whether a rust-version was declared;
+          builds every target against a newly resolved lockfile
+git status --short Cargo.lock
+       -> prints nothing: the committed lockfile is back, byte for byte
+```
+
 Focused command for `EP-M4`:
 
 ```plaintext
@@ -1212,6 +1424,7 @@ make fmt
 git status --short            # stage new files by explicit path, then:
 make all 2>&1 | tee "/tmp/all-$P-$BR.out"
 make audit 2>&1 | tee "/tmp/audit-$P-$BR.out"            # from EP-M2
+make msrv 2>&1 | tee "/tmp/msrv-$P-$BR.out"              # from EP-M2
 make markdownlint 2>&1 | tee "/tmp/markdownlint-$P-$BR.out"
 make nixie 2>&1 | tee "/tmp/nixie-$P-$BR.out"
 ```
@@ -1244,6 +1457,11 @@ Acceptance is behaviour a reviewer can observe:
 - Editing one cell of a marked table in `docs/consumer-baselines.md` fails the
   document-agreement test with a cell-level diff.
 - Adding `regorus` as a normal dependency fails `make check-boundary`.
+- Replacing the only initial-profile Netsuke case for R3 with a PowerShell
+  case fails the same way; restoring it as a gap case with a `gap` statement
+  passes.
+- Running `make msrv` builds without the committed `Cargo.lock`, says which
+  compiler it used, and leaves `Cargo.lock` unchanged.
 - The ADR shows a reuse inventory, a ban list, and a serialized-boundary
   section, and its status changes only in `EP-M5`.
 
@@ -1251,7 +1469,7 @@ Quality criteria:
 
 - Tests: `make all` passes; each new test failed against the stub before its
   implementation; the placeholder test is gone.
-- Verification: `INV-1` to `INV-9` and `L-1` to `L-3` are discharged as
+- Verification: `INV-1` to `INV-10` and `L-1` to `L-3` are discharged as
   planned, each with its negative control recorded in `Artefacts and notes`.
 - Lint and format: `make check-fmt`, `make lint`, `make markdownlint`, and
   `make nixie` pass with no suppression added.
@@ -1263,35 +1481,40 @@ Quality criteria:
 
 Proof and host-only checks are separate from repository gates. There is no
 proof check in this step. The host-only checks are the citation check and
-consumer confirmation of the cases.
+`make msrv`, which CI also runs as a non-required job.
 
 ## Owner decisions
 
-The maintainer alone must decide or do the following.
+The maintainer settled these on 2026-12-24. Each is recorded in `Decision log`.
 
-1. Approve this plan. Action: reply with explicit approval or requested
-   changes. Result: status becomes `APPROVED` and `EP-M1` may start.
-2. Confirm `D7`. Action: state whether `Cargo.lock` is to be tracked. Result:
-   `EP-M2` tracks it, or leaves it untracked and records the reproducibility
-   limit.
-3. Confirm `D6`. Action: state that an explicit pull-request comment naming
-   the ADR constitutes its acceptance. Result: `EP-M5` has a defined trigger.
-4. Decide the serialized-boundary question (`D8`, Q4, GAP6). Action: accept,
-   amend, or reject the three-part recommendation in the pull request. Result:
-   the ADR records the decision.
-5. Name the consumer reviewers who confirm the Netsuke and Diapason cases, or
-   waive that confirmation in writing. Result: task 1.1.1 can be ticked.
-6. Note the compiler evidence. No decision is requested in this step; it is
-   an input to task 1.2.1.
-7. Rule on any request to copy consumer material verbatim. Result: a licence
+1. `Cargo.lock` is tracked, and MSRV tests run without it (`D7`, `D14`).
+2. Acceptance needs only a conversational instruction (`D6`).
+3. Diapason moves to a nightly compiler; an application needs no MSRV unless
+   it exposes a library surface (`D16`).
+4. Netsuke's merged deterministic fixes demonstrate its needs (`D17`).
+5. The PowerShell-only R3 witness is a gap that Kumadori addresses (`D15`).
+6. The three-part serialized-boundary answer is accepted (`D8`).
+7. The maintainer confirms the consumer cases, which are considered made
+   unless there is an argued objection (`D18`).
+8. Pull request #22 carries the implementation, done by a separate
+   implementing agent (`D19`).
+
+The maintainer alone must still decide or do the following.
+
+1. Instruct the implementing agent to start. Result: status becomes
+   `APPROVED` and `EP-M1` may start.
+2. Instruct acceptance of ADR 0001 once `EP-M4` is reported, or require
+   changes. Result: `EP-M5` runs, or the plan records why it did not.
+3. Rule on any request to copy consumer material verbatim. Result: a licence
    decision recorded before any copy.
-8. Decide whether this plan's pull request is merged before implementation or
-   carries the implementation. The plan assumes the latter.
+4. Move Diapason to a nightly compiler in `leynos/vtcode`. This is outside
+   the plan and does not block step 1.1.
 
 ## Out of scope
 
 - Selecting, adding, or qualifying a parser, its features, or a compiler
-  range (task 1.2.1).
+  range, and declaring `rust-version` (task 1.2.1).
+- Moving Diapason to a nightly compiler (`leynos/vtcode`'s own work).
 - Source stages, coordinate mapping, or any library code (task 1.2.2).
 - Building either consumer against Kumadori, and confirming the dependency
   boundary against those builds (task 1.2.3).
@@ -1310,8 +1533,10 @@ blanket accept. Each milestone is one or more commits that can be reverted as a
 unit without affecting an earlier plateau. Negative controls are committed
 fixtures or test parameters, so no temporary defect is ever applied to the
 working tree. `scripts/check-boundary.sh` leaves only ignored lockfiles behind.
-If a gate fails midway, fix the cause and re-run that gate, then the remainder
-in order.
+`make msrv` restores the committed `Cargo.lock` on every exit path; if it is
+interrupted by a signal, `git checkout -- Cargo.lock` recovers the file. If a
+gate fails midway, fix the cause and re-run that gate, then the remainder in
+order.
 
 ## Artefacts and notes
 
@@ -1343,7 +1568,12 @@ pub(crate) enum Dialect { Posix, Bash, PowerShell, StructuredInvocation }
 pub(crate) enum BaselineKind { DefaultBranch, OpenPullRequest, Tracker }
 pub(crate) enum CitationClass { Code, Document, Tracker }
 pub(crate) enum EvidenceState { Implemented, Proposed, DraftStack }
-pub(crate) enum Relation { Mirrors, DivergesFromCitedContract, ConsumerOwnedSurface }
+pub(crate) enum Relation {
+    Mirrors,
+    DivergesFromCitedContract,
+    ConsumerOwnedSurface,
+    GapAddressedByKumadori,
+}
 pub(crate) struct Manifest { /* register, cases, waivers */ }
 
 // tests/corpus_contract/load.rs
@@ -1386,7 +1616,9 @@ versions in `Decision log`.
 _Table 7: Authorized development dependencies and their justification._
 
 No normal dependency is authorized. `cargo-deny` is a build tool, not a crate
-dependency.
+dependency. The fresh-resolution script is Python run through `uv`, which the
+Makefile already uses; its tests need `pytest`, supplied the way the reference
+repository's `test-scripts` target supplies it.
 
 Reuse policy: `tests/corpus/` is the single home of consumer cases. Later tasks
 add cases there and do not keep parallel fixture sets. The validator is owned
@@ -1411,3 +1643,17 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   spelling and line-ending protection for the corpus, corrected budgets and
   counting commands, and a single-pass gate sequence. Milestone order is
   unchanged; the scope of `EP-M2` and `EP-M4` grew within the stated budgets.
+- 2026-12-24: Revised to apply the maintainer's decisions. `Cargo.lock` is
+  tracked and a fresh-resolution check, `make msrv`, builds without it (`D7`,
+  `D14`, `INV-10`). Acceptance and approval need only a conversational
+  instruction (`D6`). The serialized-boundary answer is recorded as accepted
+  (`D8`). Diapason's move to a nightly compiler removes the compiler mismatch
+  as an obstacle and leaves Kumadori's own `rust-version` to task 1.2.1
+  (`D16`). A fourth relation records a gap that Kumadori addresses, first used
+  for Netsuke's R3 (`D15`). The maintainer confirms consumer cases by default
+  (`D18`), and pull request #22 carries the implementation (`D19`). Correction:
+  the earlier drafts said no registered Netsuke defect fix had merged, taken
+  from a stale tracker body. All six are merged and are ancestors of the design
+  pin; they are now the first, `implemented` demonstration of Netsuke's needs
+  (`D17`). Budgets rose for the added script, tests, and CI job; `EP-M2` grew
+  and milestone order is unchanged.
