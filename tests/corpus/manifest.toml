@@ -1,0 +1,591 @@
+# Shared conformance corpus for Kumadori's two first consumers.
+# Schema and rules: docs/developers-guide.md, section "Shared conformance corpus".
+# Baselines live in tests/corpus/baselines.toml; inputs in tests/corpus/cases/.
+
+[[owner]]
+id = "kumadori-maintainers"
+side = "kumadori"
+
+[[owner]]
+id = "netsuke-maintainers"
+side = "consumer"
+
+[[owner]]
+id = "diapason-maintainers"
+side = "consumer"
+
+[[case]]
+id = "netsuke-r1-stages"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R1"]
+baseline = "netsuke-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "document", path = "docs/rfcs/rfc-0036-shell-parsing-and-verified-transformations.md", lines = [163, 203], document_status = "Proposed" }
+input = { kind = "shell-source", file = "cases/netsuke-r1-stages.sh", length = 85, encoding = "utf-8" }
+observation = { kind = "occurrence-provenance-recorded", statement = "Authored, marker-neutralized, and emitted stages are reported separately; each placeholder occurrence has its own map entry, and a length-changing neutralization is converted through the length-difference table." }
+
+[[case]]
+id = "netsuke-r1-command-list-eval"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R1"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ninja_gen/command_list/mod.rs", lines = [155, 170] }
+input = { kind = "shell-source", file = "cases/netsuke-r1-command-list-eval.sh", length = 27, encoding = "utf-8" }
+observation = { kind = "syntactic-role-reported", statement = "The entry text that is analysed differs from the requoted text the rendered command passes to eval, so roles are reported against the authored entry." }
+
+[[case]]
+id = "netsuke-r1-transport-bytes"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R1"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ninja_gen/recipe_shell/transport.rs", lines = [122, 184] }
+input = { kind = "shell-source", file = "cases/netsuke-r1-transport-bytes.sh", length = 24, encoding = "utf-8" }
+observation = { kind = "source-bytes-preserved", statement = "Script bytes cross the three-layer printf transport and reach the final interpreter unchanged." }
+
+[[case]]
+id = "netsuke-r1-glob-backslash"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R1"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/manifest/glob/normalize.rs", lines = [163, 191] }
+input = { kind = "shell-source", file = "cases/netsuke-r1-glob-backslash.sh", length = 34, encoding = "utf-8" }
+observation = { kind = "source-bytes-preserved", statement = "A literal backslash in a glob result path is preserved unchanged on Unix rather than rewritten as a separator." }
+
+[[case]]
+id = "netsuke-r1-active-backslash-marker"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R1"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ir/cmd_interpolate/posix_lexical/mod.rs", lines = [88, 107] }
+input = { kind = "shell-source", file = "cases/netsuke-r1-active-backslash-marker.sh", length = 43, encoding = "utf-8" }
+observation = { kind = "source-bytes-preserved", statement = "A backslash directly before a placeholder token is reported as an active escape that decides whether the placeholder is lowered." }
+
+[[case]]
+id = "netsuke-r1-direct-argv"
+consumer = "netsuke"
+dialect = "structured-invocation"
+requirements = ["R1"]
+baseline = "netsuke-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "document", path = "docs/rfcs/rfc-0001-structured-command-blocks-and-argv-templates.md", lines = [19, 37], document_status = "Proposed" }
+input = { kind = "structured-invocation", file = "cases/netsuke-r1-direct-argv.toml", length = 148, encoding = "utf-8", argument_count = 3 }
+observation = { kind = "argument-boundaries-preserved", statement = "A direct argument-vector invocation is reported as a structured invocation with no shell source spans, kept apart from any shell-mode analysis." }
+
+[[case]]
+id = "netsuke-r2-dynamic-eval"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R2"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ninja_gen/command_list/mod.rs", lines = [50, 63] }
+input = { kind = "shell-source", file = "cases/netsuke-r2-dynamic-eval.sh", length = 23, encoding = "utf-8" }
+observation = { kind = "unresolved-region-reported", statement = "A dynamic eval payload is reported as an unresolved region rather than guessed at." }
+
+[[case]]
+id = "netsuke-r2-hash-in-word"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R2"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/lint/rules/shellscan/mod.rs", lines = [122, 159] }
+input = { kind = "shell-source", file = "cases/netsuke-r2-hash-in-word.sh", length = 18, encoding = "utf-8" }
+observation = { kind = "syntactic-role-reported", statement = "A hash sign inside a word is reported as ordinary word text, not as the start of a comment." }
+
+[[case]]
+id = "netsuke-r2-heredoc-delimiter"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R2"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ir/cmd_interpolate/posix_lexical/delimiter.rs", lines = [45, 73] }
+input = { kind = "shell-source", file = "cases/netsuke-r2-heredoc-delimiter.sh", length = 26, encoding = "utf-8" }
+observation = { kind = "syntactic-role-reported", statement = "A heredoc delimiter word ends only at a POSIX word boundary, and Unicode whitespace stays inside the delimiter word." }
+
+[[case]]
+id = "netsuke-r3-powershell-list"
+consumer = "netsuke"
+dialect = "powershell"
+requirements = ["R3"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ir/from_manifest/support/command_resolution.rs", lines = [43, 69] }
+input = { kind = "shell-source", file = "cases/netsuke-r3-powershell-list.ps1", length = 43, encoding = "utf-8" }
+observation = { kind = "context-field-unknown-retained", statement = "Each entry of a shared PowerShell list is analysed in the lexical boundary its predecessors left, and an entry that leaves a region open is rejected." }
+
+
+[[case]]
+id = "netsuke-r3-posix-list-gap"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R3"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "gap-addressed-by-kumadori"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+gap = "Netsuke carries lexical state between list entries only for shared PowerShell lists; POSIX and Bash list entries are lowered independently, so Kumadori supplies the cross-entry analysis."
+citation = { class = "code", path = "src/ir/from_manifest/support/command_resolution.rs", lines = [43, 69] }
+input = { kind = "shell-source", file = "cases/netsuke-r3-posix-list-gap.sh", length = 42, encoding = "utf-8" }
+observation = { kind = "context-field-unknown-retained", statement = "Lexical state is reported across entries of a shared PowerShell list only; POSIX and Bash list entries carry none, and Kumadori supplies the missing cross-entry analysis." }
+
+[[case]]
+id = "netsuke-r3-windows-interpreter"
+consumer = "netsuke"
+dialect = "powershell"
+requirements = ["R3"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "consumer-owned-surface"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/recipe_shell/mod.rs", lines = [18, 69] }
+input = { kind = "shell-source", file = "cases/netsuke-r3-windows-interpreter.ps1", length = 100, encoding = "utf-8" }
+observation = { kind = "dependency-identity-reported", statement = "The interpreter that will receive a recipe is bound to a trusted absolute executable path; the surface is owned by the consumer and not analysed by Kumadori." }
+
+[[case]]
+id = "netsuke-r4-eval-nesting"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R4"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ninja_gen/command_list/mod.rs", lines = [280, 311] }
+input = { kind = "shell-source", file = "cases/netsuke-r4-eval-nesting.sh", length = 27, encoding = "utf-8" }
+observation = { kind = "limit-exhaustion-reported", statement = "Nested eval analysis stops at a fixed depth and reports the limit as an unanalysable eval rather than executing anything." }
+
+[[case]]
+id = "netsuke-r4-manifest-shell"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R4"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "consumer-owned-surface"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/stdlib/command/filters.rs", lines = [20, 48] }
+input = { kind = "shell-source", file = "cases/netsuke-r4-manifest-shell.sh", length = 28, encoding = "utf-8" }
+observation = { kind = "no-subject-execution", statement = "The manifest-time shell and grep filters run commands during manifest evaluation; the surface is consumer-owned and Kumadori executes nothing." }
+
+[[case]]
+id = "netsuke-r5-failure-attribution"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R5"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ninja_gen/command_list/mod.rs", lines = [95, 141] }
+input = { kind = "shell-source", file = "cases/netsuke-r5-failure-attribution.sh", length = 30, encoding = "utf-8" }
+observation = { kind = "protected-content-withheld", statement = "A failing list entry is reported by action identity and entry index only, with no command content in the diagnostic." }
+
+[[case]]
+id = "netsuke-r5-glob-comma"
+consumer = "netsuke"
+dialect = "powershell"
+requirements = ["R5"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/manifest/glob/mod.rs", lines = [228, 243] }
+input = { kind = "shell-source", file = "cases/netsuke-r5-glob-comma.ps1", length = 27, encoding = "utf-8" }
+observation = { kind = "invalid-input-rejected", statement = "A glob result path containing a PowerShell comma is rejected rather than admitted as one unquoted shell word." }
+
+# Conditions recorded for this case by the behaviour owner (V5): Netsuke's SP-07,
+# SP-08, and proof-policy prerequisites gate any production transfer of edit kernels.
+[[case]]
+id = "netsuke-r6-ordered-replacement"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R6"]
+baseline = "netsuke-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "document", path = "docs/rfcs/rfc-0036-shell-parsing-and-verified-transformations.md", lines = [350, 372], document_status = "Proposed" }
+input = { kind = "shell-source", file = "cases/netsuke-r6-ordered-replacement.sh", length = 112, encoding = "utf-8" }
+observation = { kind = "untouched-bytes-preserved", statement = "Ordered non-overlapping edits replace adjacent spans, allow an empty replacement, and preserve every untouched byte, converting offsets through the cumulative length difference." }
+
+[[case]]
+id = "netsuke-r6-heredoc-marker"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R6"]
+baseline = "netsuke-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "document", path = "docs/rfcs/rfc-0036-shell-parsing-and-verified-transformations.md", lines = [205, 224], document_status = "Proposed" }
+input = { kind = "shell-source", file = "cases/netsuke-r6-heredoc-marker.sh", length = 67, encoding = "utf-8" }
+observation = { kind = "edit-refused", statement = "A placeholder in a heredoc delimiter word is refused, because substituting the binding would let the terminator follow the binding value." }
+
+[[case]]
+id = "netsuke-r7-advisory-lint"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R7"]
+baseline = "netsuke-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "document", path = "docs/rfcs/rfc-0036-shell-parsing-and-verified-transformations.md", lines = [76, 83], document_status = "Proposed" }
+input = { kind = "shell-source", file = "cases/netsuke-r7-advisory-lint.sh", length = 21, encoding = "utf-8" }
+observation = { kind = "ownership-separated", statement = "The advisory shell scanner is not an emission authority; admission of executable recipes stays with Netsuke's shell-parsing programme." }
+
+[[case]]
+id = "netsuke-r7-programme-tracker"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R7"]
+baseline = "netsuke-tracker-1104"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "tracker", reference = "leynos/netsuke#1104" }
+input = { kind = "shell-source", file = "cases/netsuke-r7-programme-tracker.sh", length = 24, encoding = "utf-8" }
+observation = { kind = "ownership-separated", statement = "The programme's owner, child work items, and open decisions are recorded in tracker #1104; RFC acceptance starts follow-up work without completing it." }
+
+[[case]]
+id = "netsuke-r1-composed-fragments"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R1"]
+baseline = "netsuke-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "document", path = "docs/rfcs/rfc-0036-shell-parsing-and-verified-transformations.md", lines = [335, 339], document_status = "Proposed" }
+input = { kind = "shell-source", file = "cases/netsuke-r1-composed-fragments.sh", length = 123, encoding = "utf-8" }
+observation = { kind = "occurrence-provenance-recorded", statement = "A composed unit of two source fragments, one whole-argument occurrence and one prefix-suffix occurrence of the same placeholder spelling, keeps one map entry per occurrence." }
+
+[[case]]
+id = "netsuke-r2-comment-boundary"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R2"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ir/cmd_interpolate/posix_lexical/mod.rs", lines = [352, 378] }
+input = { kind = "shell-source", file = "cases/netsuke-r2-comment-boundary.sh", length = 39, encoding = "utf-8" }
+observation = { kind = "syntactic-role-reported", statement = "A hash sign after the closing parenthesis of a command substitution stays word data, because a comment starts only where a POSIX token may begin." }
+
+[[case]]
+id = "netsuke-r2-pending-heredoc"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R2"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ir/cmd_interpolate/posix_lexical/mod.rs", lines = [309, 337] }
+input = { kind = "shell-source", file = "cases/netsuke-r2-pending-heredoc.sh", length = 48, encoding = "utf-8" }
+observation = { kind = "syntactic-role-reported", statement = "A pending heredoc body starts only at the real command-line newline, not inside a quoted or nested region." }
+
+[[case]]
+id = "netsuke-r2-ansi-c-string"
+consumer = "netsuke"
+dialect = "bash"
+requirements = ["R2"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ir/cmd_interpolate/posix_lexical/ansi_c.rs", lines = [66, 89] }
+input = { kind = "shell-source", file = "cases/netsuke-r2-ansi-c-string.sh", length = 55, encoding = "utf-8" }
+observation = { kind = "syntactic-role-reported", statement = "A Bash dollar-single-quoted string is reported with ANSI-C quoting rules, where a backslash escapes the next character." }
+
+[[case]]
+id = "netsuke-r2-case-pattern"
+consumer = "netsuke"
+dialect = "bash"
+requirements = ["R2"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ir/cmd_interpolate/case_nesting/mod.rs", lines = [76, 199] }
+input = { kind = "shell-source", file = "cases/netsuke-r2-case-pattern.sh", length = 61, encoding = "utf-8" }
+observation = { kind = "syntactic-role-reported", statement = "A parenthesis that terminates a case pattern is told apart from the parenthesis that closes the surrounding command substitution." }
+
+[[case]]
+id = "netsuke-r2-backtick-quote"
+consumer = "netsuke"
+dialect = "bash"
+requirements = ["R2"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ir/cmd_interpolate/script_substitution/backticks.rs", lines = [18, 50] }
+input = { kind = "shell-source", file = "cases/netsuke-r2-backtick-quote.sh", length = 39, encoding = "utf-8" }
+observation = { kind = "syntactic-role-reported", statement = "The quote state of a backtick substitution body is restored to its owning shell region when the closing backtick is reached." }
+
+[[case]]
+id = "netsuke-r6-heredoc-active-backslash"
+consumer = "netsuke"
+dialect = "posix"
+requirements = ["R6"]
+baseline = "netsuke-main"
+evidence_state = "implemented"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "netsuke-maintainers"
+citation = { class = "code", path = "src/ir/cmd_interpolate/posix_lexical/delimiter.rs", lines = [204, 244] }
+input = { kind = "shell-source", file = "cases/netsuke-r6-heredoc-active-backslash.sh", length = 40, encoding = "utf-8" }
+observation = { kind = "edit-refused", statement = "An active backslash directly before a placeholder inside a heredoc delimiter word is refused, so a marker is never lowered into text the shell still holds as heredoc data." }
+
+[[case]]
+id = "diapason-r1-empty-argument"
+consumer = "diapason"
+dialect = "structured-invocation"
+requirements = ["R1"]
+baseline = "diapason-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [195, 200], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "structured-invocation", file = "cases/diapason-r1-empty-argument.toml", length = 139, encoding = "utf-8", argument_count = 3 }
+observation = { kind = "argument-boundaries-preserved", statement = "Three arguments are reported in order; the empty second argument is retained and has no shell source span." }
+
+[[case]]
+id = "diapason-r1-non-utf-8-argument"
+consumer = "diapason"
+dialect = "structured-invocation"
+requirements = ["R1"]
+baseline = "diapason-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [195, 200], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "structured-invocation", file = "cases/diapason-r1-non-utf-8-argument.toml", length = 143, encoding = "utf-8", argument_count = 3 }
+observation = { kind = "argument-boundaries-preserved", statement = "A non-UTF-8 argument is retained with its explicit encoding tag and has no shell source span." }
+
+[[case]]
+id = "diapason-r1-redirection"
+consumer = "diapason"
+dialect = "bash"
+requirements = ["R1"]
+baseline = "diapason-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [268, 272], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "shell-source", file = "cases/diapason-r1-redirection.sh", length = 36, encoding = "utf-8" }
+observation = { kind = "syntactic-role-reported", statement = "The redirection operand is reported as its own attempted file opening with its quote context, distinct from the command and even when the command is unresolved." }
+
+[[case]]
+id = "diapason-r2-unknown-status"
+consumer = "diapason"
+dialect = "bash"
+requirements = ["R2"]
+baseline = "diapason-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [269, 271], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "shell-source", file = "cases/diapason-r2-unknown-status.sh", length = 50, encoding = "utf-8" }
+observation = { kind = "possible-effect-retained", statement = "After a command of unknown exit status, both successors of the and-list and the or-list remain possible effects." }
+
+[[case]]
+id = "diapason-r2-uncalled-function"
+consumer = "diapason"
+dialect = "bash"
+requirements = ["R2"]
+baseline = "diapason-prototype"
+evidence_state = "draft-stack"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "code", path = "crates/codegen/diapason-policy/src/graph.rs", lines = [128, 162] }
+input = { kind = "shell-source", file = "cases/diapason-r2-uncalled-function.sh", length = 32, encoding = "utf-8" }
+observation = { kind = "syntactic-role-reported", statement = "A defined but uncalled function body is recorded as syntax only; no node is claimed invoked and no branch is claimed taken." }
+
+
+[[case]]
+id = "diapason-r3-snapshot-divergence"
+consumer = "diapason"
+dialect = "posix"
+requirements = ["R3"]
+baseline = "diapason-main"
+evidence_state = "implemented"
+relation = "diverges-from-cited-contract"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "code", path = "crates/codegen/diapason-core/src/tools/shell_snapshot.rs", lines = [143, 159] }
+contract_citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [147, 152], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "shell-source", file = "cases/diapason-r3-snapshot-divergence.sh", length = 47, encoding = "utf-8" }
+observation = { kind = "context-field-unknown-retained", statement = "A denied path and an absent path produce the same snapshot fingerprint, and a file created after capture compares as changed, while the design asks for provenance and explicit unknowns for filesystem observations." }
+
+[[case]]
+id = "diapason-r3-unknown-context"
+consumer = "diapason"
+dialect = "bash"
+requirements = ["R3"]
+baseline = "diapason-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [141, 152], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "shell-source", file = "cases/diapason-r3-unknown-context.sh", length = 45, encoding = "utf-8" }
+observation = { kind = "context-field-unknown-retained", statement = "Context fields the snapshot does not record, including dialect version, invocation flags, working directory, options, aliases, functions, and traps, are reported as explicitly unknown." }
+
+[[case]]
+id = "diapason-r4-nested-substitution"
+consumer = "diapason"
+dialect = "bash"
+requirements = ["R4"]
+baseline = "diapason-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [276, 282], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "shell-source", file = "cases/diapason-r4-nested-substitution.sh", length = 46, encoding = "utf-8" }
+observation = { kind = "no-subject-execution", statement = "A nested command substitution produces nested effects and an abstract output without launching any command to discover its value." }
+
+
+[[case]]
+id = "diapason-r4-oversize-prototype"
+consumer = "diapason"
+dialect = "posix"
+requirements = ["R4"]
+baseline = "diapason-prototype"
+evidence_state = "draft-stack"
+relation = "diverges-from-cited-contract"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "code", path = "crates/codegen/diapason-policy/src/worker.rs", lines = [56, 79] }
+contract_citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [284, 290], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "shell-source", file = "cases/diapason-r4-oversize-prototype.sh", length = 109, encoding = "utf-8" }
+observation = { kind = "limit-exhaustion-reported", statement = "An input nested past the analysis depth cap is reported with an explicit exhaustion reason, while the prototype probe faults the whole analysis instead of naming the exhausted limit." }
+
+[[case]]
+id = "diapason-r4-login-shell"
+consumer = "diapason"
+dialect = "bash"
+requirements = ["R4"]
+baseline = "diapason-main"
+evidence_state = "implemented"
+relation = "consumer-owned-surface"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "code", path = "crates/codegen/diapason-core/src/tools/shell_snapshot.rs", lines = [352, 371] }
+input = { kind = "shell-source", file = "cases/diapason-r4-login-shell.sh", length = 20, encoding = "utf-8" }
+observation = { kind = "no-subject-execution", statement = "Shell state is captured by running a login shell during host execution; the surface belongs to the host and Kumadori analyses none of it." }
+
+[[case]]
+id = "diapason-r5-incomplete-input"
+consumer = "diapason"
+dialect = "posix"
+requirements = ["R5"]
+baseline = "diapason-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [418, 421], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "shell-source", file = "cases/diapason-r5-incomplete-input.sh", length = 28, encoding = "utf-8" }
+observation = { kind = "invalid-input-rejected", statement = "An input the analyser cannot parse is reported as an explicit failure, not as an empty result; the empty graph is valid only for a proven no-effect request." }
+
+[[case]]
+id = "diapason-r5-canary-withheld"
+consumer = "diapason"
+dialect = "posix"
+requirements = ["R5"]
+baseline = "diapason-main"
+evidence_state = "proposed"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [757, 769], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "shell-source", file = "cases/diapason-r5-canary-withheld.sh", length = 51, encoding = "utf-8" }
+observation = { kind = "protected-content-withheld", statement = "A benign canary value in the source is withheld from diagnostics and persisted artefacts." }
+
+
+[[case]]
+id = "diapason-r7-prototype-crate"
+consumer = "diapason"
+dialect = "bash"
+requirements = ["R7"]
+baseline = "diapason-prototype"
+evidence_state = "draft-stack"
+relation = "diverges-from-cited-contract"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+citation = { class = "code", path = "crates/codegen/diapason-policy/src/worker.rs", lines = [1, 6] }
+contract_citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [119, 126], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "shell-source", file = "cases/diapason-r7-prototype-crate.sh", length = 21, encoding = "utf-8" }
+observation = { kind = "ownership-separated", statement = "The draft prototype links the parser and the policy engine into one crate, where the design assigns parser adapters to an analysis crate and Regorus to a policy crate." }
+
+[[waiver]]
+consumer = "diapason"
+requirement = "R6"
+reason = "Diapason's first release does not automatically rewrite commands (RFC 0001 section 3.2), so there is no R6 consumer behaviour to witness."
+citation = { class = "document", path = "docs/rfcs/rfc-0001-diapason-shell-policy.md", lines = [101, 111], document_status = "Proposed" }

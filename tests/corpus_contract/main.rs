@@ -8,6 +8,7 @@
 
 mod behaviour;
 mod checks;
+mod corpus_tests;
 mod document_tests;
 mod fault_class;
 mod faults;

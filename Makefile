@@ -199,7 +199,7 @@ lint-shell: ## Lint tracked shell scripts
 	  echo "shellcheck is required to lint shell scripts; install it using your OS package manager" >&2; \
 	  exit 1; \
 	fi
-	@set -o pipefail; git ls-files -z '*.sh' | xargs -0 -r $(SHELLCHECK)
+	@set -o pipefail; git ls-files -z '*.sh' ':(exclude)tests/corpus/cases/**' | xargs -0 -r $(SHELLCHECK)
 
 lint: check-build-tools lint-yaml lint-actions lint-shell ## Run Clippy with warnings denied
 	PATH="$(BUILD_TOOLS_PATH)" RUSTDOCFLAGS="$(RUSTDOC_FLAGS)" RUSTFLAGS="$(DEV_RUST_FLAGS)" $(CARGO) doc --no-deps

@@ -54,7 +54,9 @@ compact and omits build output such as `target/`.
 │   └── lib.rs
 ├── tests/
 │   ├── corpus/
-│   │   └── cases/
+│   │   ├── cases/
+│   │   ├── baselines.toml
+│   │   └── manifest.toml
 │   ├── corpus_contract/
 │   │   └── ...
 │   └── features/
@@ -144,8 +146,8 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
 - `tests/`: Holds integration and behavioural tests that exercise public
   behaviour.
 - `tests/corpus/`: The shared consumer conformance corpus: byte-exact inputs
-  under `cases/` and, from roadmap step 1.1's corpus milestone, the baseline
-  register and manifest.
+  under `cases/`, the baseline register `baselines.toml`, and the case and
+  waiver manifest `manifest.toml`.
 - `tests/corpus_contract/`: The integration test target that validates the
   corpus and owns its private model, loader, validator, renderer, and test
   support.
@@ -163,7 +165,8 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
   builds without it.
 - `Cargo.toml`: Defines package metadata, dependencies, lint policy, and Cargo
   configuration.
-- `.gitattributes`: Marks corpus inputs `-text` so their bytes are preserved.
+- `.gitattributes`: Marks corpus inputs `-text` so their bytes are preserved;
+  `make lint-shell` skips them because they are data, not scripts.
 - `LICENSE`: Records the project licence text.
 - `Makefile`: Provides the public build, lint, test, coverage, and
   documentation validation commands.

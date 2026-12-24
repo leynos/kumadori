@@ -1,4 +1,10 @@
 Feature: The shared conformance corpus accounts for every requirement
+  Scenario: Every requirement has a consumer case or a cited waiver
+    Given the committed corpus manifest
+    When the corpus contract is validated
+    Then validation succeeds
+    And each consumer has a case or a waiver for each of R1 to R7
+
   Scenario: A case without a behaviour owner is rejected
     Given a manifest in which one case has an empty behaviour owner
     When the corpus contract is validated

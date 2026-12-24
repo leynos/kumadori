@@ -8,15 +8,28 @@
 
 use camino::{Utf8Path, Utf8PathBuf};
 use cap_std::{ambient_authority, fs_utf8::Dir};
+use serde::Deserialize;
 use thiserror::Error;
 
-use crate::records::{InputListing, Manifest};
+use crate::records::{Baseline, InputListing, Manifest};
 
 /// The file name of the manifest inside the corpus directory.
 pub(crate) const MANIFEST_FILE: &str = "manifest.toml";
 
+/// The file name of the baseline register inside the corpus directory.
+pub(crate) const BASELINES_FILE: &str = "baselines.toml";
+
 /// The directory name holding corpus input files.
 pub(crate) const CASES_DIR: &str = "cases";
+
+/// The baseline register file: a top-level array of baseline records.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BaselineRegister {
+    /// Registered baselines, spelled `[[baseline]]` in the document.
+    #[serde(default, rename = "baseline")]
+    baselines: Vec<Baseline>,
+}
 
 /// Why a manifest could not be loaded. A variant names the file and, where the
 /// failure has a position in the document, the line and column; none carries
@@ -97,6 +110,36 @@ pub(crate) fn parse_manifest(text: &str, path: &Utf8Path) -> Result<Manifest, Lo
         return Err(syntax_error(text, path, &err));
     }
     toml::from_str::<Manifest>(text).map_err(|err| shape_error(text, path, &err))
+}
+
+/// Load the baseline register `baselines.toml` from the corpus directory.
+pub(crate) fn load_baselines(dir: &Dir) -> Result<Vec<Baseline>, LoadError> {
+    let path = Utf8PathBuf::from(BASELINES_FILE);
+    let text = dir.read_to_string(&path).map_err(|err| LoadError::Read {
+        path: path.to_string(),
+        reason: err.to_string(),
+    })?;
+    parse_baselines(&text, &path)
+}
+
+/// Parse baseline register text; same strictness and redaction as the manifest.
+pub(crate) fn parse_baselines(text: &str, path: &Utf8Path) -> Result<Vec<Baseline>, LoadError> {
+    if let Err(err) = toml::from_str::<toml::Value>(text) {
+        return Err(syntax_error(text, path, &err));
+    }
+    toml::from_str::<BaselineRegister>(text)
+        .map(|register| register.baselines)
+        .map_err(|err| shape_error(text, path, &err))
+}
+
+/// Load the corpus from `dir`: the baseline register, the manifest, and the
+/// input listing. Baselines from `baselines.toml` join any the manifest
+/// declares, so a duplicate identifier is still caught by validation.
+pub(crate) fn load_corpus(dir: &Dir) -> Result<(Manifest, InputListing), LoadError> {
+    let mut manifest = load_manifest(dir)?;
+    manifest.baselines.extend(load_baselines(dir)?);
+    let inputs = load_inputs(dir)?;
+    Ok((manifest, inputs))
 }
 
 /// Classify a TOML grammar error without echoing the source line.

@@ -179,6 +179,15 @@ pub(crate) fn case_states_gap(built: &Built, case_id: &str) -> bool {
         .is_some_and(|gap| !gap.trim().is_empty())
 }
 
+/// Load the committed corpus from the repository root as a `Built`.
+pub(crate) fn committed_built() -> Result<Built, String> {
+    let root = crate::test_paths::repository_root().join("tests/corpus");
+    let dir = crate::load::open_corpus(&root).map_err(|err| format!("open corpus: {err}"))?;
+    let (manifest, inputs) =
+        crate::load::load_corpus(&dir).map_err(|err| format!("load corpus: {err}"))?;
+    Ok(Built { manifest, inputs })
+}
+
 /// The text of a manifest whose only observation kind is the authority-bearing
 /// `allow`.
 pub(crate) fn allow_observation_text() -> String {

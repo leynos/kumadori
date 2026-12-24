@@ -1,8 +1,8 @@
-//! Behaviour scenarios 2 to 8 for the conformance corpus contract.
+//! Behaviour scenarios 1 to 8 for the conformance corpus contract.
 //!
 //! The Gherkin text lives in `tests/features/conformance_corpus.feature`; these
-//! step definitions drive the validator and loader. Scenario 1, over the
-//! committed corpus, is added in `EP-M3`.
+//! step definitions drive the validator and loader. Scenario 1 runs over the
+//! committed corpus in `tests/corpus/`.
 
 use camino::Utf8Path;
 use rstest_bdd_macros::{given, scenario, then, when};
@@ -46,6 +46,13 @@ fn validated_outcome(
         Some(Outcome::Loaded(_)) => Err("expected a validation outcome, found a load".to_owned()),
         None => Err("no manifest has been validated in this scenario".to_owned()),
     }
+}
+
+#[given("the committed corpus manifest")]
+fn committed_manifest(corpus_state: &CorpusState) -> StepResult {
+    let built = crate::support_scenarios::committed_built()?;
+    validate_built(corpus_state, built);
+    Ok(())
 }
 
 #[given("a manifest in which one case has an empty behaviour owner")]
@@ -144,6 +151,20 @@ fn validation_succeeds(corpus_state: &CorpusState) -> StepResult {
         Err(faults) => Err(format!(
             "validation should succeed, got: {}",
             crate::render::render_faults(&faults)
+        )),
+    }
+}
+
+#[then("each consumer has a case or a waiver for each of R1 to R7")]
+fn each_requirement_covered(corpus_state: &CorpusState) -> StepResult {
+    let Some(built) = corpus_state.built.get() else {
+        return Err("no manifest was loaded in this scenario".to_owned());
+    };
+    match crate::corpus_tests::missing_coverage(&built.manifest) {
+        None => Ok(()),
+        Some((consumer, requirement)) => Err(format!(
+            "no initial-profile case or waiver for {} {requirement}",
+            consumer.as_str()
         )),
     }
 }
@@ -260,6 +281,12 @@ fn expect_failed(corpus_state: &CorpusState) -> Result<Vec<Fault>, String> {
         Ok(()) => Err("validation should have failed but succeeded".to_owned()),
     }
 }
+
+#[scenario(
+    path = "tests/features/conformance_corpus.feature",
+    name = "Every requirement has a consumer case or a cited waiver"
+)]
+fn every_requirement_covered(corpus_state: CorpusState) { let _ = &corpus_state; }
 
 #[scenario(
     path = "tests/features/conformance_corpus.feature",

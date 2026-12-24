@@ -1,0 +1,35 @@
+# Consumer baselines for the shared conformance corpus.
+# Mirrors section 1.1 of docs/consumer-baselines.md; inspected 2026-12-24.
+
+[[baseline]]
+id = "netsuke-main"
+consumer = "netsuke"
+repository = "leynos/netsuke"
+kind = "default-branch"
+pin = "707f8514710884918cbcc45b35799c61ea7da370"
+inspected = "2026-12-24"
+
+[[baseline]]
+id = "diapason-main"
+consumer = "diapason"
+repository = "leynos/vtcode"
+kind = "default-branch"
+pin = "a37de93a0ce319632f2090d45f39459f1c16cbd7"
+inspected = "2026-12-24"
+
+[[baseline]]
+id = "diapason-prototype"
+consumer = "diapason"
+repository = "leynos/vtcode"
+kind = "open-pull-request"
+pin = "32a7ee70e764c5b6ef6338644ea320af995ff565"
+inspected = "2026-12-24"
+
+[[baseline]]
+id = "netsuke-tracker-1104"
+consumer = "netsuke"
+repository = "leynos/netsuke"
+kind = "tracker"
+issue = 1104
+retrieved = "2026-12-24T19:25:53Z"
+inspected = "2026-12-24"

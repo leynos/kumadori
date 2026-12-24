@@ -16,18 +16,20 @@ workflow contracts. `make lint` runs the strict YAML gate, actionlint with
 shellcheck over rendered workflows, shellcheck over tracked scripts, rustdoc,
 Clippy, and Whitaker. `make lint-yaml` checks every tracked YAML file with
 strict yamllint, `make lint-actions` lints rendered GitHub Actions workflows,
-and `make lint-shell` checks the scripts under `scripts/`. `make test` prefers
-`cargo nextest run` and falls back to `cargo test` when cargo-nextest is not
-available. `.config/nextest.toml` bounds every run with a slow-test and global
-timeout and serializes compiler-spawning tests in a `nested-cargo` group.
-`make test-ui` runs compile-time contract targets named `tests/compile_*.rs`
-and reports an intentional no-op when the project has none; `make all` includes
-the lane. The default run excludes those targets when they exist, because each
-one builds a nested Cargo project that only the UI lane should run; nextest
-rejects a filter that names no binary, so the exclusion is added only when a
-target is discovered. Without nextest, `cargo test` cannot express the filter,
-so `make test` and `make coverage` run the compile-time targets as ordinary
-tests. With nextest, `make coverage` passes the same filter to
+and `make lint-shell` checks the tracked shell scripts outside
+`tests/corpus/cases/`; corpus inputs are deliberately partial or malformed
+shell text and are data, not scripts. `make test` prefers `cargo nextest run`
+and falls back to `cargo test` when cargo-nextest is not available.
+`.config/nextest.toml` bounds every run with a slow-test and global timeout and
+serializes compiler-spawning tests in a `nested-cargo` group. `make test-ui`
+runs compile-time contract targets named `tests/compile_*.rs` and reports an
+intentional no-op when the project has none; `make all` includes the lane. The
+default run excludes those targets when they exist, because each one builds a
+nested Cargo project that only the UI lane should run; nextest rejects a filter
+that names no binary, so the exclusion is added only when a target is
+discovered. Without nextest, `cargo test` cannot express the filter, so
+`make test` and `make coverage` run the compile-time targets as ordinary tests.
+With nextest, `make coverage` passes the same filter to
 `cargo llvm-cov nextest`. The shared CI coverage action accepts no test filter,
 so its caller runs the UI lane first and then has
 `scripts/exclude-ui-targets.sh` add the same filter to the project's nextest
@@ -90,13 +92,17 @@ second target that needs the loader triggers promotion under the abstraction
 policy in `AGENTS.md` instead of a copy.
 
 The corpus holds byte-exact inputs under `tests/corpus/cases/`, a
-`baselines.toml` register, and a `manifest.toml` whose `[[baseline]]`,
+`baselines.toml` register of `[[baseline]]` records, and a `manifest.toml` whose
 `[[owner]]`, `[[case]]`, and `[[waiver]]` records map every design requirement
 R1–R7 to consumer cases. Unknown keys and unknown enumeration values are
-rejected when the manifest loads. The closed set of observation kinds and the
-requirements each may witness are recorded in section 1.4 of
+rejected when the corpus loads; the register is read as strictly as the
+manifest. The closed set of observation kinds and the requirements each may
+witness are recorded in section 1.4 of
 [consumer baselines](consumer-baselines.md); the loader's enumeration must
-equal that table.
+equal that table. Section 1.5 of that document renders the register and a
+traceability matrix from the corpus between marker comments, and
+`tests/corpus_contract/corpus_tests.rs` compares the parsed cells with the
+rendered ones, so a corpus edit must regenerate both tables.
 
 Every case declares an `evidence_state` derived from its baseline's `kind` and
 its citation's `class`: a `default-branch` code citation is `implemented`, a

@@ -125,7 +125,7 @@ fn check_structured_invocation(case: &CaseRecord, spec: &InputSpec, bytes: &[u8]
 
 /// A fault while decoding the structured-invocation file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum InvocationFault {
+pub(crate) enum InvocationFault {
     /// The file is not the expected TOML array of argument tables.
     Malformed,
     /// An argument has no encoding tag.
@@ -135,7 +135,7 @@ enum InvocationFault {
 }
 
 /// Decode the argument-vector file into raw argument bytes.
-fn parse_invocation(text: &str) -> Result<Vec<Vec<u8>>, InvocationFault> {
+pub(crate) fn parse_invocation(text: &str) -> Result<Vec<Vec<u8>>, InvocationFault> {
     let value: toml::Value = toml::from_str(text).map_err(|_| InvocationFault::Malformed)?;
     let array = value
         .get("argument")

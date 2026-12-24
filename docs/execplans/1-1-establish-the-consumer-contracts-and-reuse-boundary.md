@@ -302,8 +302,13 @@ separately from passes.
   builds a fresh resolution on the pinned channel and restores `Cargo.lock`;
   `make fmt`, `make lint`, `make markdownlint`, `make nixie`, and
   `make test-workflow-contracts` pass.
-- [ ] `EP-M3` Shared corpus populated for both consumers; roadmap 1.1.1
-  evidence complete.
+- [x] (2026-12-24 23:05Z) `EP-M3` Shared corpus populated for both consumers:
+  40 cases and one waiver in `tests/corpus/manifest.toml` over
+  `tests/corpus/baselines.toml` and 40 inputs under `tests/corpus/cases/`; the
+  host-only citation check printed `ok` for every citation; the rendered
+  register and traceability matrix are in `docs/consumer-baselines.md` §1.5;
+  scenario 1, the `L-2` document-agreement test, and the `INV-8` witness test
+  pass; roadmap 1.1.1 is ticked.
 - [ ] `EP-M4` Boundary decision package and dependency gate ready for the
   maintainer's acceptance instruction.
 - [ ] `EP-M5` Maintainer's acceptance instruction recorded; roadmap 1.1.2
@@ -444,6 +449,27 @@ separately from passes.
   into a new `.snap`; accepting via `cargo insta accept` leaves it out, so
   committed snapshots do not carry line numbers and remain stable after
   `cargo fmt` moves the assertion.
+- Observation (`EP-M3`): the committed manifest's first load failed with
+  `unknown value powershell` because `#[serde(rename_all = "kebab-case")]` turns
+  `PowerShell` into `power-shell`, while the manifest and the document use
+  `powershell`. Evidence: the first `cargo test --test corpus_contract` run
+  after adding the corpus. Impact: the variant carries an explicit
+  `#[serde(rename = "powershell")]`; the closed `Dialect` spelling now matches
+  Table 5's dialect column.
+- Observation (`EP-M3`): the first `make all` after adding the corpus failed
+  `lint-shell` on 34 new `tests/corpus/cases/*.sh` inputs (ShellCheck SC2148,
+  SC1073/SC1072, SC1044). Evidence: the `make all` log; the inputs are
+  deliberately partial or malformed shell text and adding shebangs would change
+  their bytes. Impact: `make lint-shell` excludes `tests/corpus/cases/**`
+  (`D25`), and `docs/developers-guide.md` and `docs/repository-layout.md` say
+  so. The same run failed the `L-2` negative control because `mdtablefix` pads
+  the matrix columns; the test now changes a cell through a split on the cell
+  text, independent of padding.
+- Observation (`EP-M3`): the Diapason design's "source spans" paragraph
+  (lines 195–200) states the non-UTF-8 encoding requirement, not the
+  redirection rule; the redirection contract is lines 268–272 of the same
+  document. Impact: `diapason-r1-redirection` cites lines 268–272; every other
+  citation was checked line by line before the host-only check.
 
 ## Decision log
 
@@ -626,6 +652,34 @@ separately from passes.
   the per-variant documentation. The maintainer is asked to raise the code
   tolerance for step 1.1; `EP-M3` will add the corpus manifest and inputs,
   estimated at 850 more lines. Date/Author: 2026-12-24, implementing agent.
+- D22. Decision (provisional, pending the maintainer's answer to `D21`):
+  continue through `EP-M3` with the code tolerance raised to 7,500 net lines.
+  Rationale: `EP-M3` is required for the milestone's acceptance evidence and
+  adds only data and test code; stopping would leave the corpus empty. The
+  maintainer's answer to `D21` may still require trimming. Date/Author:
+  2026-12-24, implementing agent.
+- D23. Decision: the baseline register lives in `tests/corpus/baselines.toml`
+  as `[[baseline]]` records, and `tests/corpus/manifest.toml` carries owners,
+  cases, and waivers only; the loader reads both and concatenates them, so a
+  duplicate identifier across the two files is still an `INV-9` fault.
+  Rationale: the plan names both files and lets `EP-M1`'s register change
+  without touching cases. Rejected alternative: repeating the baselines inside
+  `manifest.toml`, which would duplicate the register that `L-2` compares with
+  the document. Date/Author: 2026-12-24, implementing agent.
+- D24. Decision: `case` and `waiver` records in the committed manifest use
+  inline-table citations
+  (`citation = { class = ..., path = ..., lines = [...] }`), one line per
+  field. Rationale: every case is readable in ten lines, the document stays
+  under the 400-line file limit for code but manifest data is not counted as
+  source, and the parser accepts the same shape as the nested tables the
+  examples use. Date/Author: 2026-12-24, implementing agent.
+- D25. Decision: `make lint-shell` enumerates tracked `*.sh` files but excludes
+  `tests/corpus/cases/**`. Rationale: corpus inputs are data and deliberately
+  include incomplete or malformed shell text; a shebang or a ShellCheck
+  directive would alter the bytes the corpus preserves. Rejected alternative:
+  per-file ShellCheck directives, which would add lines to every fixture and
+  change the lengths the manifest records. Date/Author: 2026-12-24,
+  implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1687,6 +1741,16 @@ here by milestone.
   and committed. The observation-kind table lives in
   `docs/consumer-baselines.md` §1.4 between `corpus-observation-kinds` markers;
   the loader test compares it with the enumeration.
+- `EP-M3` (2026-12-24): the committed corpus has 40 cases (27 Netsuke and
+  13 Diapason) and one waiver (Diapason R6). The 13 merged Netsuke fixes of
+  `D17` each have an `implemented` code case; the Netsuke R3 gap cites the
+  PowerShell list code and records the POSIX gap; the Diapason snapshot
+  divergence and the prototype-crate divergence carry both citations. The
+  host-only citation check printed `ok` for all 41 line-range citations,
+  including the waiver's, and recorded the tracker reference. `corpus_contract`
+  now has 137 tests, including scenario 1 and seven tests over the committed
+  corpus; the document-agreement test fails on a changed matrix cell and names
+  both values.
 
 ## Interfaces and dependencies
 

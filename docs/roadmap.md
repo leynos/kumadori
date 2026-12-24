@@ -53,7 +53,7 @@ components should supply it. Its result constrains parser qualification and
 prevents extraction from silently moving authorization into Kumadori. See
 [design](kumadori-design.md) §§1–3 and 9.
 
-- [ ] 1.1.1. Record pinned consumer baselines and a shared conformance corpus.
+- [x] 1.1.1. Record pinned consumer baselines and a shared conformance corpus.
   - See [design](kumadori-design.md) §§1, 2, 9, and 11 (V1 and V8).
   - Success: every R1–R7 requirement maps to a consumer case, source revision,
     expected observation, and owner; implemented, proposed, and draft-stack

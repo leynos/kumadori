@@ -117,6 +117,38 @@ witness._
 
 <!-- corpus-observation-kinds: end -->
 
+### 1.5. Corpus register and traceability matrix
+
+These two tables are rendered from the corpus at `tests/corpus/baselines.toml`
+and `tests/corpus/manifest.toml` and compared cell by cell with this document
+by the corpus contract tests (`L-2`). Edit the corpus, not these tables, and
+regenerate them from the validated manifest.
+
+<!-- corpus-rendered-register: start -->
+
+| ID                     | Consumer | Repository       | Kind              | Pin                                           | Inspected  |
+| ---------------------- | -------- | ---------------- | ----------------- | --------------------------------------------- | ---------- |
+| `netsuke-main`         | netsuke  | `leynos/netsuke` | default-branch    | `707f8514710884918cbcc45b35799c61ea7da370`    | 2026-12-24 |
+| `diapason-main`        | diapason | `leynos/vtcode`  | default-branch    | `a37de93a0ce319632f2090d45f39459f1c16cbd7`    | 2026-12-24 |
+| `diapason-prototype`   | diapason | `leynos/vtcode`  | open-pull-request | `32a7ee70e764c5b6ef6338644ea320af995ff565`    | 2026-12-24 |
+| `netsuke-tracker-1104` | netsuke  | `leynos/netsuke` | tracker           | `issue #1104, retrieved 2026-12-24T19:25:53Z` | 2026-12-24 |
+
+_Table 8: Corpus baseline register rendered from `baselines.toml`._
+
+<!-- corpus-rendered-register: end -->
+
+<!-- corpus-traceability-matrix: start -->
+
+| Consumer | R1                                                                                                                                                                                                | R2                                                                                                                                                                                                                    | R3                                                           | R4                                                              | R5                                                        | R6                                                                                             | R7                                                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| netsuke  | netsuke-r1-active-backslash-marker, netsuke-r1-command-list-eval, netsuke-r1-composed-fragments, netsuke-r1-direct-argv, netsuke-r1-glob-backslash, netsuke-r1-stages, netsuke-r1-transport-bytes | netsuke-r2-ansi-c-string, netsuke-r2-backtick-quote, netsuke-r2-case-pattern, netsuke-r2-comment-boundary, netsuke-r2-dynamic-eval, netsuke-r2-hash-in-word, netsuke-r2-heredoc-delimiter, netsuke-r2-pending-heredoc | netsuke-r3-posix-list-gap                                    | netsuke-r4-eval-nesting                                         | netsuke-r5-failure-attribution                            | netsuke-r6-heredoc-active-backslash, netsuke-r6-heredoc-marker, netsuke-r6-ordered-replacement | netsuke-r7-advisory-lint, netsuke-r7-programme-tracker |
+| diapason | diapason-r1-empty-argument, diapason-r1-non-utf-8-argument, diapason-r1-redirection                                                                                                               | diapason-r2-uncalled-function, diapason-r2-unknown-status                                                                                                                                                             | diapason-r3-snapshot-divergence, diapason-r3-unknown-context | diapason-r4-nested-substitution, diapason-r4-oversize-prototype | diapason-r5-canary-withheld, diapason-r5-incomplete-input | waiver                                                                                         | diapason-r7-prototype-crate                            |
+
+_Table 9: Traceability matrix of counting cases and waivers per consumer and
+requirement._
+
+<!-- corpus-traceability-matrix: end -->
+
 ## 2. Cited programme items
 
 ### 2.1. Netsuke RFC 0036 and ADR 0043

@@ -89,6 +89,7 @@ pub(crate) enum Dialect {
     /// Bash extensions beyond POSIX.
     Bash,
     /// PowerShell syntax, deferred from the initial profile.
+    #[serde(rename = "powershell")]
     PowerShell,
     /// An argument vector that never passes through shell parsing.
     StructuredInvocation,
