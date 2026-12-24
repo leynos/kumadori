@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (expert review in progress; not yet ready for approval)
+Status: DRAFT (expert review applied; awaiting maintainer approval)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -28,45 +28,54 @@ the implementation, which must stay out, and where does the library's
 responsibility end?
 
 Today those answers exist only as draft prose in `docs/kumadori-design.md` and a
-`Proposed` decision record. A reviewer cannot run anything to learn whether
-requirement R4 has a Diapason witness, whether a cited consumer revision still
-exists, or whether a dependency that carries authorization logic has entered
-the library.
+`Proposed` architectural decision record (ADR). A reviewer cannot run anything
+to learn whether requirement R4 has a Diapason witness, whether a cited
+consumer revision still exists, or whether a dependency that carries
+authorization logic has entered the library.
 
 After this plan is implemented, a maintainer can observe three things:
 
 1. `docs/consumer-baselines.md` lists every consumer source the design relies
    on, with a full commit identifier, the date inspected, and one of three
-   evidence states: `implemented` (code on the consumer's default branch),
-   `proposed` (merged document text only), or `draft-stack` (an open, unmerged
-   pull request).
+   evidence states: `implemented` (wired code on the consumer's default branch),
+   `proposed` (merged document or tracker text only), or `draft-stack` (an
+   open, unmerged pull request).
 2. `tests/corpus/` holds a shared conformance corpus: byte-exact inputs and a
    manifest in which every design requirement R1–R7 maps to at least one
-   consumer case with a baseline, an expected observation, and an owner. Running
-   `make test` validates that mapping and fails, with a named reason, when a
-   case loses its revision, owner, observation, or requirement link.
+   consumer case with a baseline, an expected observation, and its owners.
+   Running `make test` validates that mapping and fails, with a named reason,
+   when a case loses its revision, owner, observation, or requirement link.
 3. `docs/adrs/adr-0001-analysis-policy-boundary.md` records the reuse
-   candidates, the exclusions, and whether a serialized boundary is needed.
-   Running `make check-boundary` fails if the library's normal dependency
-   closure gains Regorus, a shell execution engine, or either consumer.
+   candidates, the exclusions, and the answer to whether a serialized boundary
+   is needed. Running `make check-boundary` fails if the library's normal
+   dependency closure gains a named excluded package such as Regorus.
 
 A small example of the second observation. The corpus manifest will contain an
-entry of this shape, and the validator will reject it if any field is missing
-or names an unknown baseline:
+entry of this shape, and the validator will reject it if a field is missing,
+names an unknown baseline, or uses an observation kind outside the closed set:
 
 ```toml
 [[case]]
 id = "diapason-r1-empty-argument"
 consumer = "diapason"
+dialect = "structured-invocation"
 requirements = ["R1"]
 baseline = "diapason-main"
 evidence_state = "proposed"
-citation = "docs/design/diapason-shell-policy-design.md#L197-L200"
-owner = "diapason-maintainers"
+relation = "mirrors"
+case_owner = "kumadori-maintainers"
+behaviour_owner = "diapason-maintainers"
+
+[case.citation]
+class = "document"
+path = "docs/design/diapason-shell-policy-design.md"
+lines = [197, 200]
+document_status = "Draft target architecture; no implementation claim."
 
 [case.input]
 kind = "structured-invocation"
 file = "cases/diapason-r1-empty-argument.toml"
+argument_count = 3
 
 [case.observation]
 kind = "argument-boundaries-preserved"
@@ -76,9 +85,9 @@ and has no shell source span."""
 ```
 
 No shell analysis behaviour is added. The existing `greet()` function and the
-public API are unchanged. The work closes the roadmap decision "whether a
+public API are unchanged. The work answers the roadmap question "whether a
 serialized boundary is needed" as a recommendation for the maintainer to
-ratify; it does not select a parser, a compiler promise, or a wire format.
+ratify. It does not select a parser, a compiler promise, or a wire format.
 
 ## Constraints
 
@@ -91,6 +100,9 @@ ratify; it does not select a parser, a compiler promise, or a wire format.
 - Evidence and corpus observations never express permission. No corpus field,
   observation kind, or document introduced here may carry a grant, denial,
   approval token, or `is_safe` meaning.
+- The corpus records what a consumer's sources say and do. It does not judge a
+  consumer. An observation is stated as evidence Kumadori would report, never
+  as a verdict on the consumer's admission or policy.
 - `src/lib.rs` and the public API do not change. No parser dependency
   (`brush-parser` or any other) is added; parser qualification is roadmap task
   1.2.1.
@@ -103,16 +115,16 @@ ratify; it does not select a parser, a compiler promise, or a wire format.
 - `implemented`, `proposed`, and `draft-stack` evidence stay distinguishable in
   every artefact. Draft-stack behaviour is never described as merged
   capability, and a merged document is never described as implemented code.
-- Corpus inputs are authored for Kumadori. Copying a fixture verbatim from a
-  consumer repository is not authorized: Kumadori and Netsuke are ISC, while
+- Nothing is copied verbatim from a consumer repository: no fixture, code,
+  schema, or test table. Kumadori and Netsuke are ISC-licensed, while
   `leynos/vtcode` is Apache-2.0. A verbatim copy needs an explicit maintainer
-  licence decision first.
+  licence decision first. Corpus inputs are authored for Kumadori.
 - Tests run no subject shell source, spawn no process, read no ambient
   environment variable, and use no network. A check that needs GitHub is a
   host-only check listed outside the repository gates.
 - Repository rules in `AGENTS.md` apply: every module starts with a `//!`
   comment; no file exceeds 400 lines; every `assert!` family macro carries a
-  message; no `unwrap` or `expect` outside tests; lints are not silenced;
+  message; no `unwrap` or `expect` in helpers; lints are not silenced;
   filesystem access uses `cap_std` and `camino`; comments and prose use
   en-GB-oxendict spelling.
 - `docs/execplans/establish-design-foundations.md` is a completed historical
@@ -134,38 +146,44 @@ The comparison base is `origin/main` at
 `7f367dab99ea1618703ec357bbddfd6374bde795`. All limits measure net lines
 (additions minus deletions) and are enforced independently. This ExecPlan file
 is excluded from every count. `Cargo.lock`, `typos.toml`, and `insta` snapshot
-files (`*.snap`) are generated and excluded.
+files (`*.snap`) are generated and excluded. A binary input, which `git`
+reports as `-`, counts as one line.
 
-Classification rules: files under `tests/` (including corpus data and feature
-files), `scripts/`, and Makefile recipe lines are code. `Cargo.toml`,
-`deny.toml`, `.config/`, and `.github/` are configuration. Files under `docs/`
-other than `docs/execplans/`, plus `README.md`, are documentation.
+Classification rules, applied to whole files: everything under `tests/` and
+`scripts/`, and the `Makefile`, is code. `Cargo.toml`, `deny.toml`,
+`.gitattributes`, `.gitignore`, `typos.local.toml`, `.config/`, and `.github/`
+are configuration. Files under `docs/` other than `docs/execplans/`, plus
+`README.md` and `AGENTS.md`, are documentation.
 
-Counting commands, run from the repository root:
+Counting commands, run from the repository root. Each prints one net total:
 
 ```sh
+sum() { awk '{ a += ($1 == "-" ? 1 : $1); d += ($2 == "-" ? 0 : $2) }
+  END { print a - d }'; }
 git diff --numstat origin/main...HEAD -- tests scripts Makefile \
-  ':(exclude)*.snap'
-git diff --numstat origin/main...HEAD -- Cargo.toml deny.toml .config .github
-git diff --numstat origin/main...HEAD -- docs README.md \
-  ':(exclude)docs/execplans'
+  ':(exclude)*.snap' | sum
+git diff --numstat origin/main...HEAD -- Cargo.toml deny.toml .gitattributes \
+  .gitignore typos.local.toml .config .github | sum
+git diff --numstat origin/main...HEAD -- docs README.md AGENTS.md \
+  ':(exclude)docs/execplans' | sum
 git diff --name-only origin/main...HEAD -- . ':(exclude)docs/execplans' \
   ':(exclude)Cargo.lock' ':(exclude)typos.toml' ':(exclude)*.snap' | wc -l
 ```
 
-- Files: more than 60 non-ExecPlan files changed, stop and escalate. The
-  estimate is about 12 test-support and test modules, about 28 corpus input
-  files, 2 corpus data files, 1 feature file, 4 configuration files, and 9
-  documents.
-- Code: more than 2,000 net lines, stop and escalate. The estimate is 900
-  lines of validator, rendering, and tests, and 700 lines of corpus manifest
+- Files: more than 85 non-ExecPlan files changed, stop and escalate. The
+  estimate is 14 test modules, about 32 corpus input files, 2 corpus data
+  files, 1 feature file, 6 dependency-control fixture files, 7 configuration
+  files, and 9 documents: 71, with 20% contingency. Fault fixtures are derived
+  in code from one admissible manifest and add no files.
+- Code: more than 2,400 net lines, stop and escalate. The estimate is 1,100
+  lines of validator, rendering, and tests, and 800 lines of corpus manifest
   and inputs, with 25% contingency.
 - Configuration: more than 150 net lines, stop and escalate. The estimate is
-  20 lines of development dependencies, 40 of `deny.toml`, 15 of workflow, and
-  10 of nextest overrides.
+  25 lines of development dependencies, 30 of `deny.toml`, 20 of workflow, and
+  15 across the remaining files.
 - Documentation: more than 800 net lines, stop and escalate. The estimate is
-  350 lines for `docs/consumer-baselines.md`, 150 for the ADR, and 150 across
-  the design, terms of reference, guides, layout, and index.
+  350 lines for `docs/consumer-baselines.md`, 150 for the ADR, and 180 across
+  the design, terms of reference, guides, layout, index, and `AGENTS.md`.
 - Interface: any change to `src/` or the public API, stop and escalate.
 - Dependencies: any dependency outside the authorized list, or any normal
   dependency at all, stop and escalate.
@@ -173,11 +191,11 @@ git diff --name-only origin/main...HEAD -- . ':(exclude)docs/execplans' \
   material provenance, inventing complete state, or importing the other
   consumer's runtime, stop. That is the stated failure condition of roadmap
   idea 1 and needs a maintainer decision, not a schema workaround.
-- Workflow: if wiring `cargo-deny` into `.github/workflows/ci.yml` needs a
-  third-party action the repository does not already use, stop and escalate.
-- Iterations: if a focused test still fails after 3 attempts at a fix, stop
-  and escalate.
-- Time: if one milestone exceeds 6 working hours, stop and escalate.
+- Workflow: if wiring `cargo-deny` into `.github/workflows/ci.yml` needs
+  anything other than a `cargo binstall` step of the kind the workflow already
+  uses, stop and escalate.
+- Iterations: if a focused test still fails after 3 attempted fixes, or a
+  milestone needs more than 4 full gate runs, stop and escalate.
 - Ambiguity: if a consumer source can be read as either `implemented` or
   `proposed` and the choice changes a requirement's coverage, record the case
   as the weaker state and escalate.
@@ -185,8 +203,8 @@ git diff --name-only origin/main...HEAD -- . ':(exclude)docs/execplans' \
 Budget evidence: the only comparable history is
 `docs/execplans/establish-design-foundations.md`. It set no size budget, so
 there is no record of budget increases to learn from. Its recorded lessons do
-inform this plan: the spelling gate reads tracked files, so new Markdown must
-be staged before `make spelling` sees it, and gate limitations must be reported
+inform this plan: the spelling gate reads tracked files, so new files must be
+staged before `make spelling` sees them, and gate limitations must be reported
 separately from passes.
 
 ## Risks
@@ -198,47 +216,55 @@ separately from passes.
   never a branch name.
 - Risk: the observation vocabulary becomes a speculative API that later tasks
   must honour. Severity: medium. Likelihood: medium. Mitigation: the vocabulary
-  is test-support data, changed atomically with its only caller; `D4` records
-  that it is not a public contract and 1.2.x may revise it.
+  is test-support data, changed atomically with its only caller. `D4` records
+  that it is provisional and not binding on tasks 1.2.x.
+- Risk: the corpus is read as Kumadori judging a consumer.
+  Severity: medium. Likelihood: medium. Mitigation: `D11` replaces any
+  good-or-bad marking with a factual `relation`; a divergence must cite the
+  consumer's own document.
 - Risk: the dependency gate passes vacuously because the library has no
   dependencies yet. Severity: high. Likelihood: certain without a control.
-  Mitigation: `INV-7` requires a negative-control fixture that the same
-  configuration must reject.
+  Mitigation: `INV-7` requires three committed controls, and the planning probe
+  in `Artefacts and notes` shows the tool rejects and accepts them as required.
+- Risk: the spelling gate and the Markdown formatter fight the corpus.
+  `make spelling` reads every tracked file and `make fmt` re-aligns tables.
+  Severity: medium. Likelihood: high without mitigation. Mitigation: `EP-M2`
+  excludes `tests/corpus/cases/` from spelling, marks inputs `-text` in
+  `.gitattributes`, and `L-2` compares parsed cells, not bytes.
 - Risk: Diapason builds with stable Rust 1.93.0, while Kumadori and Netsuke pin
-  Polonius-enabled nightly compilers, and `docs/polonius.md` asks for code that
-  relies on Polonius. A core that only compiles under Polonius cannot be
-  consumed by Diapason. Severity: high. Likelihood: medium. Mitigation: this
-  plan adds no library code. `EP-M4` records the conflict as an outstanding
-  decision in the ADR and as an input to roadmap task 1.2.1; it does not
-  resolve it.
+  Polonius-enabled nightly compilers, and `docs/polonius.md` and `AGENTS.md`
+  ask for code that relies on Polonius. A core that only compiles under
+  Polonius cannot be consumed by Diapason. Severity: high. Likelihood: medium.
+  Mitigation: this plan adds no library code. The ADR and design §12 (GAP2)
+  already hold compiler choice open for task 1.2.1; `EP-M4` adds this evidence
+  to that open item and selects nothing.
 - Risk: the maintainer does not accept the boundary decision, or accepts it
   with changes. Severity: medium. Likelihood: medium. Mitigation: `EP-M4` ends
   in a coherent state with the ADR still `Proposed`; `EP-M5` is a separate,
   small milestone.
 - Risk: a requirement has no honest witness in one consumer. Diapason's
-  documents name automatic rewriting as a non-goal, so R6 has no Diapason case.
-  Severity: low. Likelihood: certain. Mitigation: `INV-1` admits an explicit
-  recorded waiver with a citation; it never admits a fabricated case.
-- Risk: corpus cases that mirror a consumer's present defects (for example
-  lossy environment decoding in Diapason's snapshot) are read as desired
-  behaviour. Severity: medium. Likelihood: medium. Mitigation: each case
-  carries a `stance` of `preserve` or `contrast`, and the rendered matrix shows
-  it.
-- Risk: `cargo-deny` or its advisory database needs network access in a gate.
-  Severity: low. Likelihood: low. Mitigation: only the `bans` check runs; it
-  reads Cargo metadata and needs no advisory database.
+  documents name automatic rewriting as a non-goal, so R6 has no Diapason case;
+  several Netsuke witnesses exist today only for PowerShell, which the design
+  defers. Severity: medium. Likelihood: certain. Mitigation: `INV-1` admits an
+  explicit cited waiver and never a fabricated case; a missing POSIX or Bash
+  witness is a reported finding against roadmap idea 1, not something to paper
+  over.
+- Risk: name-based bans cannot express "Ninja" or "Diapason runtime services",
+  and a renamed crate evades them. Severity: low. Likelihood: medium.
+  Mitigation: the ADR states the gate's limits; task 1.2.3 owns confirmation
+  against real consumer builds.
 
 ## Progress
 
-- [x] (2026-12-24 18:10Z) Branch, base, and task confirmed; consumer heads and
-  tracker state inspected.
-- [x] (2026-12-24 18:40Z) Wyvern reconnaissance of the scaffold, both consumer
-  baselines, and the draft prototype completed.
-- [x] (2026-12-24 19:30Z) Initial draft written.
-- [ ] Community-of-experts review applied.
+- [x] (2026-12-24 17:49Z) Branch, base, and task confirmed; reconnaissance of
+  the scaffold, both consumer baselines, and the draft prototype completed;
+  initial draft committed as `1df6ccd`.
+- [x] (2026-12-24 18:00Z) Community-of-experts review (verification,
+  consumer-boundary, and delivery lenses) applied; see `Revision note`.
 - [ ] Plan approved by the maintainer.
 - [ ] `EP-M1` Consumer baselines refreshed and recorded.
-- [ ] `EP-M2` Corpus contract validator proven against fixture manifests.
+- [ ] `EP-M2` Corpus contract validator proven against derived fault
+  manifests.
 - [ ] `EP-M3` Shared corpus populated for both consumers; roadmap 1.1.1
   evidence complete.
 - [ ] `EP-M4` Boundary decision package and dependency gate ready for
@@ -253,38 +279,46 @@ separately from passes.
   and `leynos/vtcode` at `63dc3a68bfc50ed0da355d4bd93fd8406bc8609e`, 9 commits
   past. Of the files the design cites, only Netsuke's `Cargo.toml` changed.
   Impact: `EP-M1` must re-pin, and can expect citations to survive.
-- Observation: the design says tracker #1104 "records acceptance" of Netsuke's
-  RFC 0036 programme. The tracker body says the RFC was merged to `main` as
-  `bf7f9e8ccd0188ebb69ed6e282f4d8639866e769` and that "RFC acceptance
-  establishes follow-up work"; the RFC's own status line still reads `Proposed`
-  at both the pinned and the current head. Evidence:
-  `gh issue view 1104 -R leynos/netsuke`; RFC line 6. Impact: every Netsuke
-  case that cites RFC text is `proposed`. `EP-M1` records the wording precisely
-  and does not upgrade it.
+- Observation: the design says tracker #1104 "records acceptance" of the
+  programme in Netsuke's Request for Comments (RFC) 0036. The tracker body says
+  the RFC was merged to `main` as `bf7f9e8ccd0188ebb69ed6e282f4d8639866e769`;
+  the RFC's own status line still reads `Proposed` at both the pinned and the
+  current head. Evidence: `gh issue view 1104 -R leynos/netsuke`; RFC line 6.
+  Impact: every Netsuke case that cites RFC text is `proposed`. `EP-M1` quotes
+  both wordings and does not upgrade either.
 - Observation: none of the five defects named in the tracker's harmonization
-  register has a merged fix; four have open pull requests and one has none.
-  Evidence: tracker register, read 2026-12-24. Impact: cases derived from those
-  fixes are `draft-stack`, not `implemented`.
+  register has a merged fix; four have open pull requests and one has none. A
+  sixth entry, #967, is closed with a merged fix. Evidence: tracker register,
+  read 2026-12-24. Impact: cases derived from the open fixes are `draft-stack`;
+  #967 can supply an `implemented` byte-preservation case.
+- Observation: Netsuke's shared PowerShell list code rejects an entry that
+  leaves a quoted region open, while the tracker lists the corresponding fix as
+  not yet raised. Evidence:
+  `src/ir/from_manifest/support/command_resolution.rs` lines 45–48 at
+  `5ab9ea9c`; tracker register. Impact: `EP-M1` records the conflict in the
+  register without resolving it.
 - Observation: Diapason's documents cite `brush-parser` 0.4.0 as researched and
   not selected, while the draft prototype pins `=0.5.0`. The crate's current
-  release is 0.5.0, MIT-licensed, edition 2024, with a declared minimum Rust
-  version of 1.88.0. Evidence: `crates.io` record read 2026-12-24; prototype
-  `Cargo.toml`. Impact: recorded in the baseline register as an input to task
-  1.2.1 only.
+  release is 0.5.0, MIT-licensed, with a declared minimum Rust version of
+  1.88.0. Evidence: `crates.io` record read 2026-12-24; prototype `Cargo.toml`.
+  Impact: evidence for task 1.2.1 only.
+- Observation: the draft prototype puts the parser and Regorus in one crate,
+  which differs from the split the merged Diapason design proposes. Evidence:
+  prototype `Cargo.toml` lines 10 and 15; design lines 119–122. Impact:
+  recorded as a `draft-stack` divergence in the reuse inventory.
 - Observation: the documentation style guide defines ADR status values and an
   amendment banner, but no procedure for promoting `Proposed` to `Accepted`.
   Evidence: `docs/documentation-style-guide.md` lines 717–752. Impact: `D6`
-  defines the procedure this plan uses and names it as an assumption for the
-  maintainer to confirm.
+  defines the procedure this plan uses.
 - Observation: `Cargo.lock` is neither tracked nor ignored.
-  Evidence: `git ls-files` and `.gitignore` at the base. Impact: adding
-  development dependencies makes the lockfile matter; `D7` proposes tracking it.
+  Evidence: `git ls-files` and `.gitignore` at the base. Impact: `D7` proposes
+  tracking it.
 - Observation: the prototype's `graph.rs` and `legacy.rs` are not declared in
-  its `lib.rs`, and its Diapason design does not mention the sealed memory-file
-  handoff the Kumadori design attributes to the prototype. Evidence: prototype
+  its `lib.rs`, and the merged Diapason design does not mention the sealed
+  memory-file handoff that the prototype's guide describes. Evidence: prototype
   `src/lib.rs` at `32a7ee70`; searches of the merged design for `seal`,
   `memfd`, and `handoff` find nothing. Impact: the handoff is `draft-stack`
-  evidence only. `EP-M1` must fetch the parent module before classifying those
+  evidence only. `EP-M1` must read the parent module before classifying those
   files.
 
 ## Decision log
@@ -293,9 +327,8 @@ separately from passes.
   baseline set and add a refreshed set captured at the start of `EP-M1`.
   Rationale: the design's footnotes cite the earlier commits and must remain
   resolvable; the corpus must describe consumers as they are when it is
-  written. Rewriting the design's Table 1 in place would erase which evidence
-  the draft actually used. Rejected alternative: silently re-pinning.
-  Date/Author: 2026-12-24, planning agent.
+  written. Rejected alternative: silently re-pinning, which would erase which
+  evidence the draft actually used. Date/Author: 2026-12-24, planning agent.
 - D2. Decision: the corpus and its validator are test-support assets under
   `tests/`, not library API and not a separate crate. Rationale: the corpus is
   evidence about consumers, not a product feature; `docs/kumadori-design.md`
@@ -304,55 +337,89 @@ separately from passes.
   public surface with no consumer. Promotion path: when task 1.2.1 or 1.2.3
   needs the loader from another test target, promote it under the `AGENTS.md`
   abstraction policy. Date/Author: 2026-12-24, planning agent.
-- D3. Decision: three evidence states, each derived from a mechanical rule.
-  `implemented` requires a baseline of kind `default-branch` and a citation
-  path outside `docs/`. `proposed` requires a baseline of kind `default-branch`
-  and a citation path under `docs/`, or a tracker reference. `draft-stack`
-  requires a baseline of kind `open-pull-request`. Rationale: a rule a test can
-  check keeps the three states from drifting into judgement. Rejected
-  alternative: a free-text status field. Date/Author: 2026-12-24, planning
+- D3. Decision: three evidence states, each derived from two explicit fields:
+  the baseline's kind and the citation's class. Table 3 is the complete rule. A
+  citation of a document also records that document's own status line verbatim,
+  so an accepted ADR and a proposed RFC stay distinguishable inside the
+  `proposed` state. Rationale: a path prefix cannot tell a wired function from
+  a README, or an accepted record from a proposal; explicit fields can, and a
+  test can check them. Whether a `code` citation is truly wired remains a
+  reviewed claim (`AXIOM-CONSUMER`), not something the validator can know.
+  Rejected alternative: deriving the state from the path. Date/Author:
+  2026-12-24, planning agent; revised after review.
+- D4. Decision: expected observations use the closed set of kinds in Table 4
+  plus a one-sentence statement, and each kind lists the requirements it may
+  witness. The set is provisional. Rationale: a closed set lets the validator
+  reject a misspelt or authority-bearing kind, and the kind-to-requirement
+  relation stops one case from claiming all seven requirements. No analyser
+  exists, so observations use the vocabulary of `docs/context.md`, not API
+  values. Rejected alternative: prose only, which cannot be checked.
+  Date/Author: 2026-12-24, planning agent; revised after review.
+- D5. Decision: seed the dependency boundary with `cargo-deny`'s `bans` check
+  over the normal dependency closure, with committed controls. Rationale: it is
+  the established tool, it separates normal from development dependencies, and
+  the planning probe confirmed its behaviour offline. Rejected alternatives: a
+  test that parses `Cargo.toml` (misses transitive dependencies) and a test
+  that runs `cargo metadata` (a test that spawns Cargo). This is a seed, not
+  the confirmation: roadmap task 1.2.3 owns "dependency checks confirm the
+  agreed boundary" against consumer builds. Date/Author: 2026-12-24, planning
   agent.
-- D4. Decision: expected observations use a small closed set of kinds plus a
-  one-sentence statement, and the set is explicitly provisional. Rationale: a
-  closed set lets the validator reject an authority-bearing or misspelt kind; a
-  statement keeps each case readable. No analyser exists, so observations are
-  stated in the vocabulary of `docs/context.md`, not as API values. Rejected
-  alternative: prose only, which cannot be checked. Date/Author: 2026-12-24,
-  planning agent.
-- D5. Decision: enforce the dependency boundary with `cargo-deny`'s `bans`
-  check over the normal dependency closure, with a committed negative control.
-  Rationale: it is the established tool for this rule, it distinguishes normal
-  from development dependencies, and the host already has it. Rejected
-  alternatives: a test that parses `Cargo.toml` (misses transitive
-  dependencies) and a test that runs `cargo metadata` (a test that spawns
-  Cargo). Roadmap task 1.2.3 extends the same gate to the consumer harness.
-  Date/Author: 2026-12-24, planning agent.
-- D6. Decision: ratification is a two-step procedure. `EP-M4` revises the ADR
-  with status `Proposed`. The maintainer accepts by an approving review or an
-  explicit comment on the pull request. Only then does `EP-M5` set the status to
-  `Accepted` with the date and a one-paragraph summary. Rationale: the style
-  guide names the statuses but no promotion procedure, and acceptance is the
-  maintainer's decision. Rejected alternative: setting `Accepted` in the same
-  commit as the content. Date/Author: 2026-12-24, planning agent; the
-  maintainer must confirm.
+- D6. Decision: ratification is a two-step procedure inside one pull request.
+  `EP-M4` revises the ADR with status `Proposed`. The maintainer accepts by an
+  explicit comment on the pull request that names the ADR. Only then does
+  `EP-M5` set the status to `Accepted` with the date and a one-paragraph
+  summary. Rationale: the style guide names the statuses but no promotion
+  procedure; acceptance is the maintainer's decision; and GitHub does not let
+  an author approve their own pull request, so a comment is the workable
+  record. Rejected alternative: setting `Accepted` in the same commit as the
+  content. Date/Author: 2026-12-24, planning agent; the maintainer must confirm.
 - D7. Decision: propose tracking `Cargo.lock` from `EP-M2`.
   Rationale: the design asks for a locked verification fixture; gates that
-  resolve development dependencies are otherwise not reproducible. This is a
-  repository policy choice the maintainer owns; see `Owner decisions`.
-  Date/Author: 2026-12-24, planning agent; the maintainer must confirm.
-- D8. Decision: recommend that the core needs no serialized boundary now.
-  Rationale: the prototype's serialized schemas exist to isolate Regorus and a
-  worker process, both of which are excluded from the core; Netsuke has no
-  transport need; Diapason's merged design implies serialization at worker
-  boundaries but mandates no format. The recommendation keeps Q4 and GAP6 open
-  for a public format and names the evidence that would reopen it. Date/Author:
-  2026-12-24, planning agent; the maintainer decides.
+  resolve development dependencies are otherwise not reproducible, and
+  `make audit` then audits a known set. This is a repository policy choice the
+  maintainer owns. Date/Author: 2026-12-24, planning agent; the maintainer must
+  confirm.
+- D8. Decision: recommend a three-part answer to the serialized-boundary
+  question. (a) No public or persisted serialized format is committed; Q4 and
+  GAP6 stay open. (b) The core's contract must include a whole-result
+  validation entry that accepts untrusted, already-decoded parts, so a host
+  that runs analysis in a worker can re-establish validated evidence on its own
+  side. (c) The codec, sealing, and transport across that worker boundary
+  remain the host's. Rationale: Diapason's merged design runs analysis itself
+  in restricted workers, and design §7.2 says a worker payload is untrusted and
+  that deserialization alone cannot construct validated evidence. A purely
+  in-process answer would leave that host unable to validate. Netsuke has no
+  transport need. Rejected alternatives: committing a wire format now (no
+  consumer has stated one) and declaring serialization entirely out of the
+  core's concern (contradicts §7.2). Date/Author: 2026-12-24, planning agent;
+  revised after review; the maintainer decides.
 - D9. Decision: no Verus proof and no Kani harness is part of this step.
   Rationale: see `Formal verification decision`. Date/Author: 2026-12-24,
   planning agent.
 - D10. Decision: delete `tests/stub.rs` in `EP-M2`.
   Rationale: the file's own comment requires deletion once real tests exist.
   Date/Author: 2026-12-24, planning agent.
+- D11. Decision: each case carries a factual `relation` to the consumer's
+  cited source: `mirrors` (the observation restates what the source says or
+  does), `diverges-from-cited-contract` (the consumer's code differs from the
+  consumer's own cited document; both are cited), or `consumer-owned-surface`
+  (the behaviour belongs to a surface Kumadori does not analyse, recorded to
+  mark the boundary). Rationale: the first draft used `preserve` and
+  `contrast`, which made Kumadori the judge of a consumer's behaviour. A
+  relation states a fact a consumer maintainer can confirm. Rejected
+  alternative: omitting such cases, which would hide the boundary the step
+  exists to establish. Date/Author: 2026-12-24, planning agent, after review.
+- D12. Decision: each case names a `dialect`, and coverage is counted for the
+  initial POSIX and Bash profile separately from PowerShell. Rationale: design
+  §12 defers PowerShell from the initial qualified implementation. A
+  requirement witnessed only by a PowerShell case has no witness in the profile
+  that step 1.2 will qualify. Date/Author: 2026-12-24, planning agent, after
+  review.
+- D13. Decision: each case names two owners: a `case_owner` in Kumadori and a
+  `behaviour_owner` in the consumer, with a tracker reference where one exists.
+  Rationale: the roadmap asks for an owner per mapping; the party that keeps
+  the case current and the party that owns the behaviour are different.
+  Date/Author: 2026-12-24, planning agent, after review.
 
 ## Outcomes & retrospective
 
@@ -370,9 +437,10 @@ The inspected base is `origin/main` at
 
 - `src/lib.rs` exports `greet()` and nothing else. `tests/stub.rs` holds one
   placeholder test. `Cargo.toml` declares edition 2024, the ISC licence, an
-  empty `[dependencies]` table, and a strict lint set (for example
-  `unwrap_used`, `expect_used`, `indexing_slicing`, `missing_assert_message`,
-  and `self_named_module_files` are denied).
+  empty `[dependencies]` table, and a strict lint set. `unwrap_used`,
+  `expect_used`, `indexing_slicing`, `panic_in_result_fn`,
+  `missing_assert_message`, and `self_named_module_files` are denied;
+  `clippy.toml` relaxes only `expect` inside tests.
 - `rust-toolchain.toml` pins `nightly-2026-12-10`.
 - No test library is present: `rstest`, `rstest-bdd`, `insta`, `proptest`,
   `googletest`, and `pretty_assertions` are all absent.
@@ -380,8 +448,10 @@ The inspected base is `origin/main` at
   Makefile target and no `tools/kani` or `tools/verus` directory. The host has
   `prover-tools` installed, which is a host fact and not repository
   configuration.
-- No `deny.toml` exists. The host has `cargo-deny`; the repository does not
-  configure it.
+- No `deny.toml` exists. The host has `cargo-deny` 0.22.1; the repository does
+  not configure it.
+- No `.gitattributes` exists. `typos.local.toml` has an empty file exclusion
+  list.
 - `docs/repository-layout.md` places tests under `tests/` and documents under
   `docs/`; it prescribes no fixture or corpus location.
 
@@ -393,56 +463,58 @@ The inspected base is `origin/main` at
 diagrams. `make check-fmt` includes `mdtablefix --check`, which fails on
 unwrapped prose or unaligned tables, so run `make fmt` after editing Markdown.
 `make spelling` enumerates files with `git ls-files`, so a new file must be
-staged before the gate checks it.
+staged before the gate checks it. `make audit` runs `cargo audit`.
 
-Continuous integration (`.github/workflows/ci.yml`) has one job, `build-test`,
-with no path filter: a documentation-only pull request runs the full job. It
-installs tools with `cargo binstall`. It does not run `make nixie`.
+Continuous integration (CI), in `.github/workflows/ci.yml`, has one job,
+`build-test`, triggered only by `pull_request` events and with no path filter:
+a documentation-only pull request runs the full job, and a push runs CI only
+while a pull request is open. It installs tools with `cargo binstall`. It does
+not run `make nixie`.
+
+On this host, the `scrutineer` subagent is the designated runner for full gate
+sequences; other subagents do not run them.
 
 ### Consumer evidence gathered during planning
 
 These observations were made on 2026-12-24 from the commits named. They are
 inputs to the plan; `EP-M1` re-verifies each before recording it.
 
-| Source                   | Commit read                                | Evidence state | Facts relevant to this step                                                                                                                          |
-| ------------------------ | ------------------------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Netsuke default branch   | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | implemented    | Edition 2024, `nightly-2026-11-10`, no shell parser dependency; uses `shlex` and `shell-quote`. Shared PowerShell lists carry lexical state.         |
-| Netsuke RFC 0036         | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | proposed       | Status `Proposed`. Defines provenance, admission, encoding, and replacement contracts, marker neutralization (§4.1), and work items SP-01–SP-09.     |
-| Netsuke tracker #1104    | read 2026-12-24                            | proposed       | Programme open; SP-01–SP-03 and the parser and proof-policy decision issues are open; no named defect has a merged fix.                              |
-| Diapason default branch  | `4a6c3d0a733ad801d7c624a6af9151d5dd93188c` | implemented    | Stable Rust `1.93.0`. `ShellSnapshot` captures shell path, kind, environment, and configuration fingerprints by spawning a login shell.              |
-| Diapason design and RFC  | `4a6c3d0a733ad801d7c624a6af9151d5dd93188c` | proposed       | Design status "Draft target architecture; no implementation claim". Analyser returns graph, taints, coverage, diagnostics; host owns Regorus.        |
-| Diapason prototype, #372 | `32a7ee70e764c5b6ef6338644ea320af995ff565` | draft-stack    | Open draft. Depends on `brush-parser =0.5.0`, `regorus =0.13.0`, and `rustix`. Syntax graph v2 with byte spans; serialized schemas at worker bounds. |
+| Source                   | Commit read                                | Evidence state | Facts relevant to this step                                                                                                                                |
+| ------------------------ | ------------------------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Netsuke default branch   | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | implemented    | Edition 2024, `nightly-2026-11-10`, no shell parser dependency; uses `shlex` and `shell-quote`. Entries are re-quoted into an `eval` payload.              |
+| Netsuke RFC 0036         | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | proposed       | Status `Proposed`. Defines provenance, admission, encoding, and replacement contracts, marker neutralization (§4.1), and work items SP-01–SP-09.           |
+| Netsuke ADR 0043         | `5ab9ea9c2345952b8efe1c3bf17d2caed54d4c38` | proposed       | Status `Accepted`; integration planned. Keeps direct argument-vector templates separate from shell mode.                                                   |
+| Netsuke tracker #1104    | read 2026-12-24                            | proposed       | Programme open; SP-01–SP-03 and the parser and proof-policy decision issues are open; no named defect has a merged fix.                                    |
+| Diapason default branch  | `4a6c3d0a733ad801d7c624a6af9151d5dd93188c` | implemented    | Stable Rust `1.93.0`. `ShellSnapshot` records shell path, kind, environment, and configuration fingerprints, captured by a login shell.                    |
+| Diapason design and RFC  | `4a6c3d0a733ad801d7c624a6af9151d5dd93188c` | proposed       | Design status "Draft target architecture; no implementation claim". Analysis runs in restricted workers; analyser returns no authority; host owns Regorus. |
+| Diapason prototype, #372 | `32a7ee70e764c5b6ef6338644ea320af995ff565` | draft-stack    | Open draft. Depends on `brush-parser =0.5.0`, `regorus =0.13.0`, and `rustix`. Syntax graph v2 with byte spans, bound to the parser's syntax-tree types.   |
 
 _Table 1: Planning-time consumer evidence and its state._
 
-The snapshot of `ShellSnapshot` does not capture dialect version, invocation
-flags, working directory, options, aliases, functions, traps, or
-command-resolution state. A Diapason adapter therefore cannot supply those
-fields; the shared contract must let them remain explicitly unknown.
-
-Netsuke's command-list renderer re-quotes each entry into an `eval` payload, so
-the text analysed is not the text executed. That is a provenance hazard the
-corpus must witness, not hide.
+`ShellSnapshot` does not record dialect version, invocation flags, working
+directory, options, aliases, functions, traps, or command-resolution state. A
+Diapason adapter therefore cannot supply those fields; the shared contract must
+let them remain explicitly unknown.
 
 ### Signposts
 
-Documents: `docs/terms-of-reference.md` (goals G1–G5, constraints C1–C5,
-assumptions A1–A3, questions Q1–Q5), `docs/context.md` (vocabulary),
-`docs/kumadori-design.md` (requirements R1–R7 in §2, verification obligations
-V1–V8 in §11, gaps GAP1–GAP7 in §12),
+Documents: `docs/terms-of-reference.md` (goals G1–G5, success criteria S1–S5,
+constraints C1–C5, assumptions A1–A3, questions Q1–Q5), `docs/context.md`
+(vocabulary), `docs/kumadori-design.md` (requirements R1–R7 in §2, verification
+obligations V1–V8 in §11, gaps GAP1–GAP7 in §12),
 `docs/adrs/adr-0001-analysis-policy-boundary.md`, `docs/developers-guide.md`,
 `docs/polonius.md`, `docs/reliable-testing-in-rust-via-dependency-injection.md`,
 `docs/rust-testing-with-rstest-fixtures.md`, `docs/rust-doctest-dry-guide.md`,
 and `docs/documentation-style-guide.md`.
 
 Skills to load when implementing: `rust-router` first, then `rust-unit-testing`
-for fixtures and assertions, `proptest` for the mutation property, `nextest` if
-a per-test override is needed, `arch-decision-records` for the ADR revision,
-`arch-supply-chain` for `cargo-deny`, `en-gb-oxendict-style` for prose, and
-`execplans` to keep this plan current. The `kani` and `verus` skills were
-loaded during planning and are not needed for implementation; see
-`Formal verification decision`. Use `codegraph-mcp` for code exploration and
-`firecrawl-mcp` for web lookups.
+for fixtures and assertions, `proptest` for the mutation properties, `nextest`
+if a per-test override is needed, `arch-decision-records` for the ADR revision,
+`arch-supply-chain` for `cargo-deny`, `en-gb-oxendict-style` for prose,
+`pr-creation` for the pull request, and `execplans` to keep this plan current.
+The `kani` and `verus` skills were loaded during planning and are not needed
+for implementation; see `Formal verification decision`. Use `codegraph-mcp` for
+code exploration and `firecrawl-mcp` for web lookups.
 
 ## Conformance basis
 
@@ -462,10 +534,10 @@ and records where it found them stale.
 Named requirements derived for this plan:
 
 - `REQ-BASELINE`: every consumer source the design or corpus cites is recorded
-  with a full commit identifier, inspection date, and evidence state. From
-  roadmap 1.1.1 and design §1.1.
+  with a full commit identifier or tracker retrieval time, an inspection date,
+  and an evidence state. From roadmap 1.1.1 and design §1.1.
 - `REQ-TRACE`: every R1–R7 requirement maps to a consumer case with a baseline,
-  expected observation, and owner. From roadmap 1.1.1.
+  expected observation, and owners. From roadmap 1.1.1.
 - `REQ-STATE`: implemented, proposed, and draft-stack behaviour remain
   distinguishable. From roadmap 1.1.1 and terms of reference C3.
 - `REQ-FIDELITY`: corpus inputs are byte-exact and include the witnesses that
@@ -483,218 +555,270 @@ Observed gaps:
 - `GAP-NO-GATE`: nothing fails when an excluded dependency enters the closure.
 - `GAP-ADR-PROPOSED`: the boundary decision lists no reuse inventory and does
   not answer the serialized-boundary question.
-- `GAP-COMPILER`: the consumers' compilers differ in kind (stable and nightly),
-  which the boundary record does not yet mention.
+- `GAP-COMPILER-EVIDENCE`: the open compiler decision does not yet record that
+  one consumer builds on stable Rust and the other on a nightly.
 
 Trace links:
 
 ```plaintext
-G1,S1 -> R7 -> REQ-BASELINE -> GAP-STALE-PINS -> EP-M1 -> docs/consumer-baselines.md register
-G2,G3 -> R1..R6 -> REQ-TRACE -> GAP-NO-CORPUS -> EP-M2,EP-M3 -> corpus_contract::coverage_*
-C3 -> REQ-STATE -> EP-M2,EP-M3 -> corpus_contract::state_rules_*
-V1,V8 -> REQ-FIDELITY -> EP-M3 -> corpus_contract::input_integrity_*
+G1,S1 -> R7 -> REQ-BASELINE -> GAP-STALE-PINS -> EP-M1 -> register in docs/consumer-baselines.md
+G2,G3 -> R1..R6 -> REQ-TRACE -> GAP-NO-CORPUS -> EP-M2,EP-M3 -> corpus_contract coverage tests
+C3 -> REQ-STATE -> EP-M2,EP-M3 -> corpus_contract state-rule tests
+V1,V8 -> REQ-FIDELITY -> EP-M3 -> corpus_contract input and witness tests
 C1,GAP1 -> REQ-BOUNDARY -> GAP-ADR-PROPOSED -> EP-M4,EP-M5 -> ADR 0001 sections
 C1,Q4,GAP6 -> REQ-NO-AUTHORITY -> GAP-NO-GATE -> EP-M4 -> make check-boundary
-A2,Q1,GAP2 -> GAP-COMPILER -> EP-M4 -> ADR 0001 outstanding decisions (input to 1.2.1)
+A2,Q1,GAP2 -> GAP-COMPILER-EVIDENCE -> EP-M4 -> ADR 0001 outstanding decisions (input to 1.2.1)
 ```
 
 ## Verification plan
 
 ### Abstract model
 
-The model is deliberately small. Let `Req = {R1, …, R7}` and
-`Consumer = {netsuke, diapason}`.
+The model is deliberately small. Let `Req = {R1, …, R7}`,
+`Consumer = {netsuke, diapason}`, and
+`Dialect = {posix, bash, powershell, structured-invocation}`.
 
-A baseline is a record `(id, repository, commit, kind, inspected)` where
-`kind ∈ {default-branch, open-pull-request}` and `commit` is 40 lowercase
-hexadecimal digits. A register is a finite set of baselines with unique `id`.
+A baseline is a record `(id, consumer, repository, kind, pin, inspected)`.
+`kind ∈ {default-branch, open-pull-request, tracker}`. For the first two kinds,
+`pin` is a commit of 40 lowercase hexadecimal digits. For `tracker`, `pin` is
+the issue number and the time its body was retrieved. A register is a finite
+set of baselines with unique `id`.
 
-A case is a record
-`(id, consumer, requirements, baseline, state, citation,
-input, observation, stance, owner)`
-where `requirements ⊆ Req` is non-empty,
-`state ∈ {implemented, proposed, draft-stack}`,
-`stance ∈ {preserve, contrast}`, and `observation = (kind, statement)` with
-`kind` drawn from a closed set.
+A citation is `(class, path or reference, lines, document_status)` with
+`class ∈ {code, document, tracker}`. `lines` is a pair `(a, b)` with
+`1 ≤ a ≤ b`, required for `code` and `document`. `document_status` is the cited
+document's status line verbatim, required for `document`.
 
-A waiver is a record `(consumer, requirement, reason, citation)`.
+A case is a record with `id`, `consumer`, `dialect`, a non-empty
+`requirements ⊆ Req`, `baseline`, `evidence_state`, `relation`, `citation`,
+`input`, `observation = (kind, statement)`, `case_owner`, and
+`behaviour_owner`. A waiver is `(consumer, requirement, reason, citation)`.
 
-A manifest is `(register, cases, waivers)`. It is admissible when all of the
-invariants below hold. Validation is a total function from a manifest and a
-directory listing to either `Ok` or a non-empty, ordered list of typed faults.
+A manifest is `(register, cases, waivers)`. Validation is a total function from
+a manifest and an in-memory listing of input files to either `Ok` or a
+non-empty list of typed faults, sorted by case identifier and then fault kind.
 Malformed TOML, an unknown field, or an unknown enumeration value is a load
 fault, reported before validation and never treated as an empty manifest.
 
+| Baseline kind       | Citation class       | Derived evidence state |
+| ------------------- | -------------------- | ---------------------- |
+| `default-branch`    | `code`               | `implemented`          |
+| `default-branch`    | `document`           | `proposed`             |
+| `tracker`           | `tracker`            | `proposed`             |
+| `open-pull-request` | `code` or `document` | `draft-stack`          |
+| any other pairing   | any                  | fault                  |
+
+_Table 3: The complete evidence-state rule (decision D3)._
+
+| Observation kind                 | May witness |
+| -------------------------------- | ----------- |
+| `source-bytes-preserved`         | R1, R6      |
+| `argument-boundaries-preserved`  | R1          |
+| `occurrence-provenance-recorded` | R1          |
+| `syntactic-role-reported`        | R1, R2      |
+| `unresolved-region-reported`     | R2, R5      |
+| `possible-effect-retained`       | R2          |
+| `context-field-unknown-retained` | R3          |
+| `dependency-identity-reported`   | R3          |
+| `no-subject-execution`           | R4          |
+| `limit-exhaustion-reported`      | R4, R5      |
+| `invalid-input-rejected`         | R5          |
+| `protected-content-withheld`     | R5          |
+| `edit-refused`                   | R6          |
+| `untouched-bytes-preserved`      | R6          |
+| `ownership-separated`            | R7          |
+| `dependency-closure-excludes`    | R7          |
+
+_Table 4: The provisional closed set of observation kinds (decision D4)._
+
 ### Invariants and lemmas
 
-- `INV-1` (coverage): for every `r ∈ Req` there is at least one case with
-  `r ∈ requirements`; and for every `(c, r) ∈ Consumer × Req` there is either a
-  case for `c` containing `r` or exactly one waiver for `(c, r)`, never both.
-  Establishes `REQ-TRACE`.
-- `INV-2` (completeness of a case): `id`, `citation`, `observation.statement`,
-  and `owner` are non-empty; `owner` is one of the registered owners; `id` is
-  unique. Establishes `REQ-TRACE`.
+- `INV-1` (coverage): for every `(c, r) ∈ Consumer × Req` there is either a
+  case for `c` with `r ∈ requirements`, whose dialect is `posix`, `bash`, or
+  `structured-invocation`, and whose relation is not `consumer-owned-surface`;
+  or exactly one waiver for `(c, r)`; never both. Establishes `REQ-TRACE`.
+- `INV-2` (case completeness): `id`, `observation.statement`, `case_owner`,
+  and `behaviour_owner` are non-empty; both owners are registered; `id` is
+  unique; every requirement in `requirements` is permitted for the observation
+  kind by Table 4. Establishes `REQ-TRACE`.
 - `INV-3` (baseline resolution): every case's `baseline` names a register
-  entry whose `repository` belongs to the case's `consumer`. Establishes
-  `REQ-BASELINE`.
-- `INV-4` (state rule): the case's `state` equals the state derived from its
-  baseline kind and citation path by the rule in `D3`. Establishes `REQ-STATE`.
-- `INV-5` (input integrity): every case input file exists under
-  `tests/corpus/cases/`, every file there is referenced by exactly one case, a
-  `shell-source` input declared `utf-8` decodes as UTF-8, and a
-  `structured-invocation` input preserves argument count and order with each
-  argument carrying an encoding tag. Establishes `REQ-FIDELITY`.
-- `INV-6` (no authority vocabulary): the closed observation-kind set contains
-  no kind that expresses permission, and the loader rejects any kind outside
-  the set. Establishes `REQ-NO-AUTHORITY` for corpus content.
-- `INV-7` (dependency boundary): the normal dependency closure of the
-  `kumadori` package contains no package on the exclusion list, and the same
-  configuration rejects a fixture whose closure contains one. Establishes
-  `REQ-NO-AUTHORITY` for the build.
-- `INV-8` (witness presence): the corpus contains at least one multibyte
-  UTF-8 input, one input with an empty argument, one non-UTF-8 argument, one
-  composed multi-fragment input, and one benign secret canary. Establishes
+  entry whose `consumer` equals the case's. Establishes `REQ-BASELINE`.
+- `INV-4` (state rule): `evidence_state` equals the state Table 3 derives, and
+  a pairing Table 3 does not list is a fault. A `diverges-from-cited-contract`
+  case carries a second citation of class `document`. Establishes `REQ-STATE`.
+- `INV-5` (input integrity): every case input exists in the listing; every
+  file in `tests/corpus/cases/` is referenced by exactly one case; the file's
+  byte length equals the declared length; a `shell-source` input declared
+  `utf-8` decodes; a `structured-invocation` input decodes to exactly
+  `argument_count` arguments, each with an encoding tag, with non-UTF-8
+  arguments stored as hexadecimal. Establishes `REQ-FIDELITY`.
+- `INV-6` (closed vocabulary): loading rejects any observation kind, relation,
+  dialect, state, or class outside its enumeration, and the set of kinds equals
+  Table 4. Whether a kind "expresses permission" is a review judgement on Table
+  4, not a machine check. Establishes part of `REQ-NO-AUTHORITY`.
+- `INV-7` (dependency boundary): `cargo deny check bans` accepts the
+  `kumadori` package; rejects a control that depends on a banned package
+  directly, and one that reaches it transitively, each with a diagnostic naming
+  that package; and accepts a control that uses it only as a development
+  dependency. The ban list in `deny.toml` equals the list in the ADR.
+  Establishes part of `REQ-NO-AUTHORITY`.
+- `INV-8` (witness presence, checked against bytes): the corpus contains an
+  input with a multibyte UTF-8 sequence, an invocation with an empty argument,
+  an invocation with a non-UTF-8 argument, a composed input of more than one
+  fragment, two placeholders of identical spelling, an and-list or or-list
+  after a command of unknown status, and a benign canary value. Establishes
   `REQ-FIDELITY`.
-- `L-1` (single-fault detection): for an admissible manifest `m` and any
-  single mutation from the fault catalogue, validation of the mutated manifest
-  returns a list containing the fault that names that mutation. Connects
-  `INV-1` to `INV-5` to the claim that the gate can fail.
-- `L-2` (document agreement): the traceability matrix in
-  `docs/consumer-baselines.md` equals the rendering of the validated manifest.
-  Connects the corpus to what a reviewer reads.
+- `INV-9` (register well-formedness): baseline identifiers are unique; commit
+  pins are 40 lowercase hexadecimal digits; inspection dates parse; every
+  citation has `a ≤ b`. Establishes `REQ-BASELINE`.
+- `L-1` (fault detection is exact): for a manifest admissible by construction,
+  validation returns `Ok`. For each mutation class, validation of the mutated
+  manifest returns exactly the fault set the generator predicted for that
+  mutation, and every fault names the mutated site. A mutation predicted to
+  leave the manifest admissible must return `Ok`.
+- `L-2` (document agreement): the cells of the register and traceability
+  tables in `docs/consumer-baselines.md` equal the cells rendered from the
+  validated manifest.
+- `L-3` (order independence): permuting the cases of a manifest does not
+  change the validation result.
 
 ### Axioms (trusted, not verified here)
 
-- `AXIOM-GIT`: a 40-digit commit identifier names immutable content on GitHub.
-  Source: Git's object model. Depends on it: the baseline register.
+- `AXIOM-GIT`: a 40-digit commit identifier names immutable content. Tracker
+  bodies are mutable, which is why a tracker pin records a retrieval time.
 - `AXIOM-TOML`: the `toml` crate rejects malformed documents and, with
-  `deny_unknown_fields`, unknown keys. Source: crate documentation. Exercised
-  by the load-fault tests against the real crate.
+  `deny_unknown_fields`, unknown keys. Exercised by load tests on the real
+  crate.
 - `AXIOM-DENY`: `cargo deny check bans` with `[graph] exclude-dev = true`
-  evaluates the normal dependency closure. Source: `cargo-deny` documentation.
-  Exercised by the negative control against the real tool.
-- `AXIOM-CONSUMER`: a consumer document or source file at a pinned commit says
-  what the case's citation claims. Not machine-verified; checked by the
-  host-only citation check and by consumer review.
+  evaluates the normal dependency closure by package name. Exercised by the
+  three controls on the real tool; observed during planning.
+- `AXIOM-CONSUMER`: a cited source at its pin says what the case claims, and a
+  `code` citation points at wired, executable code. Not machine-verified;
+  checked by the host-only citation check and by consumer review.
 
 ### Methods per obligation
 
-- Obligation: `INV-1`, `INV-2`, `INV-3`, `INV-4`.
-  Method: parameterized `rstest` tables over fixture manifests, plus the `L-1`
-  property. Rationale: each invariant is a finite partition with named boundary
-  cases. Domain: one admissible fixture and one fixture per fault class.
-  Artefact: `tests/corpus_contract/validate_tests.rs` and
-  `tests/corpus_contract/fixtures/*.toml`. Evidence:
-  `cargo nextest run --test corpus_contract validate` fails before
-  `validate.rs` exists (unresolved import), then passes. Non-vacuity: the
-  admissible fixture is itself a witness that the preconditions are
-  satisfiable; each fault fixture must produce exactly its named fault and no
-  other.
-- Obligation: `INV-5` and `INV-8`.
-  Method: `rstest` tables over a temporary directory built with `cap_std`, and
-  a test over the real corpus. Rationale: finite classes of file fault. Domain:
-  missing file, orphan file, invalid UTF-8 under a `utf-8` declaration,
-  argument-count mismatch, missing encoding tag. Artefact:
-  `tests/corpus_contract/input_tests.rs`. Evidence: red on an unimplemented
-  check, green after. Non-vacuity: the real corpus must contain each witness
-  class by name; the test asserts presence, so deleting the multibyte case
-  fails the gate.
+- Obligation: `INV-1` to `INV-4`, `INV-9`.
+  Method: `rstest` tables, one row per fault class, over manifests derived in
+  code from a single admissible manifest; plus `L-1`. Rationale: each invariant
+  is a finite partition with named boundaries; Table 3 is enumerated
+  exhaustively, including every unlisted pairing. Artefact:
+  `tests/corpus_contract/validate_tests.rs`. Evidence: red, `validate` is a
+  stub returning `Ok(())`, so every fault row fails its assertion; green, each
+  row returns exactly its fault. Non-vacuity: the admissible manifest is the
+  witness that the preconditions are satisfiable. An ablation table runs
+  `validate` with each check disabled through a test-only parameter and asserts
+  that exactly that check's faults disappear, so no check is dead.
+- Obligation: `INV-5`, `INV-8`.
+  Method: `rstest` tables over an in-memory `InputListing`, and one test over
+  the committed corpus. Rationale: finite classes of file fault; an in-memory
+  listing needs no temporary directory. Domain: missing file, orphan file,
+  length mismatch, invalid UTF-8, argument-count mismatch, missing encoding
+  tag, undecodable hexadecimal. Artefact:
+  `tests/corpus_contract/input_tests.rs`. Non-vacuity: witness presence is
+  computed from the bytes, not from a label, so replacing the multibyte input
+  with ASCII fails the gate.
 - Obligation: `INV-6`.
-  Method: an `rstest` table of rejected kinds (`allow`, `deny`, `approved`,
-  `is-safe`, and a misspelt valid kind) against the loader. Rationale: a closed
-  set is finite. Artefact: `tests/corpus_contract/load_tests.rs`. Non-vacuity:
-  a valid kind in the same table must load.
-- Obligation: `L-1`.
-  Method: `proptest`. A strategy builds admissible manifests by construction
-  from a small model, picks one mutation from the fault catalogue, and records
-  which fault it injected. Rationale: the claim ranges over manifests and
-  mutation sites; examples alone would sample it thinly. Domain: 1–6 baselines,
-  7–20 cases, 0–7 waivers; mutations: drop a case, blank a field, retarget a
-  baseline, flip a state, duplicate an identifier, add a conflicting waiver,
-  remove a sole witness. Artefact:
-  `tests/corpus_contract/mutation_property.rs`. Evidence:
-  `cargo nextest run --test corpus_contract mutation_property`. Non-vacuity:
-  the oracle is the generator's own record of the injected fault, which is
-  independent of the validator. The test classifies every generated mutation
-  and fails if any class is never generated in a run. No input is rejected by
-  filtering. A seeded defect (validator skips `INV-3`) must be caught; record
-  the transcript and revert it.
+  Method: an `rstest` table of rejected values (`allow`, `deny`, `approved`,
+  `is-safe`, a misspelt valid kind) with a valid kind as a positive row, and a
+  test that the enumeration equals Table 4 as committed in
+  `docs/consumer-baselines.md`. Artefact:
+  `tests/corpus_contract/load_tests.rs`. Non-vacuity: the positive row loads;
+  adding a kind in code without the document fails.
+- Obligation: `L-1`, `L-3`.
+  Method: `proptest`, one property per mutation class, selected by `rstest`
+  cases so every class runs deterministically. Rationale: the claim ranges over
+  manifests and mutation sites. Domain: 2–6 baselines, 14–24 cases, 0–7
+  waivers. Mutation classes: drop a sole-cover case; drop a redundant case
+  (stays admissible); blank each required field; retarget to a missing
+  baseline; retarget to the other consumer's baseline; retarget to a baseline
+  of another kind; flip the state; duplicate an identifier; add a waiver that
+  conflicts with a case; use a requirement the kind does not permit; permute
+  the cases. Artefact: `tests/corpus_contract/mutation_property.rs`. Evidence:
+  `make test TEST_FLAGS='--all-features --test corpus_contract'`. Non-vacuity:
+  the oracle is the generator's own prediction, computed from the model without
+  calling `validate`. Equality of fault sets, not containment, rejects a
+  validator that reports everything. Nothing is filtered. The configuration is
+  explicit in code (case count, no environment overrides, failure persistence
+  to a committed regression file).
 - Obligation: `L-2`.
-  Method: an example test that renders the matrix from the real manifest and
-  compares it with the marked section of the document, using
-  `pretty_assertions`. Artefact: `tests/corpus_contract/document_tests.rs`.
-  Non-vacuity: editing one cell in the document must fail the test.
-- Obligation: fault-report rendering is stable and free of protected content.
-  Method: `insta` snapshots of the rendered fault list for each fault class.
-  Rationale: one output format across many variants; a snapshot reviews it as a
-  whole. Paired with semantic assertions on the typed fault. Artefact:
-  `tests/corpus_contract/snapshots/`. Non-vacuity: the canary case's
-  secret-shaped value must not appear in any snapshot; a test asserts the
-  absence directly.
+  Method: a test that parses the marked tables in the document into cells and
+  compares them with the rendered cells, using `pretty_assertions`. Rationale:
+  comparing cells survives `make fmt` re-aligning the tables. Artefact:
+  `tests/corpus_contract/document_tests.rs`. Non-vacuity: changing one cell in
+  the document fails with a cell-level diff.
+- Obligation: fault and load-error reports are stable and withhold protected
+  content. Method: `insta` snapshots of the rendered reports per fault class,
+  paired with assertions on the typed values. Rationale: one output format
+  across many variants. Artefact: `tests/corpus_contract/snapshots/`.
+  Non-vacuity: `Fault` carries no input bytes by construction, so the real leak
+  path is a TOML parse error that quotes its source line. A malformed manifest
+  with the canary on the faulty line must produce a `LoadError` whose rendering
+  omits the canary; rendering the underlying error directly is the negative
+  control that does contain it.
 - Obligation: `INV-7`.
-  Method: `make check-boundary`, which runs `cargo deny check bans` on the
-  package and then on a negative-control fixture, requiring the first to pass
-  and the second to fail. Rationale: this is build configuration, verified
-  against the real tool. Artefact: `deny.toml`,
-  `tests/boundary-negative-control/`, and the Makefile target. Non-vacuity: the
-  negative control is the non-vacuity argument. The fixture is a local path
-  package named for an excluded crate, so it needs no network and no
-  compilation.
+  Method: `make check-boundary`, verified against the real tool. Artefact:
+  `deny.toml`, `tests/boundary-controls/`, `scripts/check-boundary.sh`, and
+  `tests/boundary_list.rs` for list equality. Evidence: red, with an empty ban
+  list the script fails because a control that must be rejected was accepted;
+  green, all four expectations hold. Non-vacuity: the script requires exit
+  status 2 and the text `error[banned]` naming the package for the two
+  rejecting controls, so a missing tool or a manifest error cannot pass as a
+  rejection. The development-only control shows the exclusion of development
+  dependencies is in effect.
 
 ### Formal verification decision
 
 No Verus proof and no Kani harness is warranted in this step. The executable
-logic introduced is validation of a finite, human-authored manifest. Its domain
-is small and enumerable, it has no arithmetic, no unbounded sequence property,
-and no `unsafe` code, and it is not shipped to consumers. Parameter tables and
-one mutation property give proportionate assurance. A proof would establish
-properties of test support, leaving every product boundary unverified. The
-decision is `D9`.
+logic introduced is validation of a finite, human-authored manifest. It has no
+arithmetic, no unbounded sequence property, and no `unsafe` code, and it is not
+shipped to consumers. Enumerated tables and mutation properties give
+proportionate assurance. A proof would establish properties of test support and
+leave every product boundary unverified. The decision is `D9`.
 
-This step does constrain later proofs, and the corpus schema was tested against
-them. The statements below are hypotheses about obligations that later tasks
-own. They are recorded so the corpus carries the witnesses those tasks will
-need. They are not proved here, and no `assume`, `admit`, or trusted proof body
-may be added to make them appear so.
+This step does constrain later proofs. The statements below are hypotheses
+about obligations that later tasks own, recorded so that the corpus carries the
+witnesses those tasks will need. They are not binding on those tasks, are not
+proved here, and no `assume`, `admit`, or trusted proof body may be added to
+make them appear so.
 
-- V1, owned by task 1.2.2. Model: a source is a byte sequence `s`; a span is
-  `(source, a, b)` with `0 ≤ a ≤ b ≤ |s|` and both ends on UTF-8 boundaries; a
-  source map is an ordered sequence of typed segments. Statement to show: for
-  an accepted map, the segments partition the output, and every occurrence
-  identity maps to exactly one origin span (injectivity). Consequence for this
-  step: inputs are stored as bytes, never as normalized strings; the corpus has
-  a multibyte witness and a case with two placeholders of equal spelling.
-- V5, owned by tasks under phase 4. Model: an edit set is a sequence of
-  `(a_i, b_i, r_i)` over a source `s`. Precondition: sorted and non-overlapping,
-  `b_i ≤ a_{i+1}`. Statement to show: the output equals the concatenation of
-  the untouched intervals and the replacements in order, so every byte outside
-  `⋃[a_i, b_i)` is preserved at its mapped offset. Consequence for this step:
-  the corpus has adjacent-edit and empty-edit shapes among its Netsuke R6
-  cases, and records Netsuke's SP-07, SP-08, and proof-policy prerequisites as
-  owner conditions on those cases.
-- V3, owned by phase 3. Statement to show: a join of abstract states denotes a
-  superset of the behaviours of each operand. Consequence for this step: the
-  corpus has an unknown-exit-status case across `&&` and `||` whose expected
-  observation requires both successors to remain possible.
+- V1, owned by task 1.2.2. For an accepted source map over a byte sequence,
+  show that the typed segments cover the output exactly once in order, that
+  each occurrence identity has exactly one origin span, that mapping a span out
+  and back returns it where the relation is defined, and that a map with a gap,
+  an overlap, or a boundary inside a multibyte sequence is rejected. Corpus
+  consequence: inputs are stored as bytes; `INV-8` requires a multibyte witness
+  and two placeholders of identical spelling.
+- V5, owned by phase 4. For edits `(a_i, b_i, r_i)` over a source `s` with
+  `a_i ≤ b_i ≤ a_{i+1}` and `b_n ≤ |s|`, show that each output byte is either a
+  replacement byte or the source byte at an offset given by the cumulative
+  length difference of the earlier edits; and that overlapping, unsorted,
+  out-of-range, and stale-source edit sets are refused. Corpus consequence: the
+  Netsuke R6 cases include adjacent, empty, and length-changing edits and carry
+  Netsuke's SP-07, SP-08, and proof-policy prerequisites as conditions recorded
+  by the behaviour owner.
+- V3, owned by phase 3. Show that each transfer function over-approximates the
+  concrete step it models, that join is an upper bound of its operands, and
+  that widening never removes a possible effect. Corpus consequence: the
+  unknown-status and-list case expects both successors to remain possible.
 
 ### Suggested BDD features
 
 The repository has no behaviour-driven development (BDD) runner today. This
 plan authorizes `rstest-bdd` as a development dependency, so these scenarios
-are adopted, not merely proposed. Feature file:
-`tests/features/conformance_corpus.feature`. Runner:
-`cargo nextest run --test corpus_contract behaviour`.
+are adopted. Feature file: `tests/features/conformance_corpus.feature`. They
+run within the `corpus_contract` test target under `make test`.
 
 ```gherkin
 Feature: The shared conformance corpus accounts for every requirement
-  Scenario: Every requirement has a consumer case
+  Scenario: Every requirement has a consumer case or a cited waiver
     Given the committed corpus manifest
     When the corpus contract is validated
     Then validation succeeds
-    And each of R1 to R7 has at least one case
+    And each consumer has a case or a waiver for each of R1 to R7
 
-  Scenario: A case without an owner is rejected
-    Given a manifest in which one case has an empty owner
+  Scenario: A case without a behaviour owner is rejected
+    Given a manifest in which one case has an empty behaviour owner
     When the corpus contract is validated
     Then validation fails with a missing-owner fault naming that case
 
@@ -709,75 +833,108 @@ Feature: The shared conformance corpus accounts for every requirement
     When the corpus contract is validated
     Then validation fails with an uncovered-requirement fault for diapason R6
 
+  Scenario: A PowerShell-only witness does not cover the initial profile
+    Given a manifest whose only Netsuke case for R3 has the powershell dialect
+    When the corpus contract is validated
+    Then validation fails with an uncovered-requirement fault for netsuke R3
+
   Scenario: An authority-bearing observation is refused
     Given a manifest whose case observes the kind "allow"
     When the manifest is loaded
     Then loading fails and names the unknown observation kind
 ```
 
-Links: scenario 1 to `INV-1` and `EP-M3`; scenario 2 to `INV-2` and `EP-M2`;
-scenario 3 to `INV-4` and `EP-M2`; scenario 4 to `INV-1` and `EP-M2`; scenario
-5 to `INV-6` and `EP-M2`.
+Links: scenario 1 to `INV-1` and `EP-M3`; scenarios 2 to 6 to `INV-2`, `INV-4`,
+`INV-1`, `INV-1`, and `INV-6` respectively, all in `EP-M2`.
 
 ## Plan of work
+
+### Delivery protocol
+
+All implementation happens on this branch, in the pull request that carries
+this plan. When implementation starts, retitle the pull request to drop the
+`Plan:` prefix. Commit after each coherent change, with the gates relevant to
+that change passing, and push after every commit. Checkpoint commit messages
+end with `[skip ci]`; the commit that completes a milestone omits it and is
+pushed only after the full gate sequence in `Concrete steps` passes. Because CI
+runs on `pull_request` events, the pull request must stay open. If the
+maintainer declines the ADR in `EP-M5`, the pull request may still merge with
+the ADR `Proposed`, task 1.1.1 ticked, and task 1.1.2 open.
+
+### `EP-M0` Planning probe (completed, not repeated)
+
+Question: does `cargo deny check bans` reject a banned package by name when it
+is a local path package, directly and transitively, accept it as a
+development-only dependency, and run offline? Result, recorded in
+`Artefacts and notes`: yes to all four, with exit status 2 and `error[banned]`.
+The tool writes a `Cargo.lock` beside each manifest it checks. The scratch
+files were in `/tmp` and are not retained.
+
+One probe remains for the start of `EP-M2`: confirm whether
+`panic_in_result_fn` fires on `assert!` inside a test that returns `Result`. If
+it does, such tests use `verify_that!(..)?` and `prop_assert!` only.
 
 ### `EP-M1` Refresh and record consumer baselines
 
 Assigned: `REQ-BASELINE`, `REQ-STATE`, `GAP-STALE-PINS`, `D1`.
 
 Create `docs/consumer-baselines.md`. Section 1 is the register: one row per
-source, giving the repository, the design-time commit, the refreshed commit
-read at the start of this milestone, the inspection date, the baseline kind,
-and the licence. Section 2 records the state of each cited programme item: the
-RFC 0036 status line quoted verbatim, the open or closed state of tracker #1104
-and its child issues, the state and head of pull request #372, and each named
-defect with its fix pull request and merge state. Section 3 records the drift
-between the two pin sets for every path the design cites. Section 4 records the
-compilers: each consumer's `rust-toolchain.toml` verbatim and the candidate
-parser's declared minimum Rust version. Section 5 is the refresh procedure with
-the exact commands below.
+source, giving the consumer, repository, design-time pin, refreshed pin read at
+the start of this milestone, inspection date, baseline kind, and licence.
+Section 2 records each cited programme item: the status line of RFC 0036 and of
+ADR 0043 verbatim, the state of tracker #1104 and its child issues, the state
+and head of pull request #372, and each registered defect with its fix pull
+request and merge state. It records the conflict between the tracker and the
+shared-list code without resolving it. Section 3 records the drift between the
+two pin sets for every path the design cites. Section 4 records the compilers:
+each consumer's `rust-toolchain.toml` verbatim. Section 5 is the refresh
+procedure with the commands in `Concrete steps`.
 
-Fetch the prototype's parent module that declares `graph` and `legacy`, and
-record whether those modules are part of its library or its binary.
+Read the prototype module that declares `graph` and `legacy`, and the callers of
+`ShellSnapshot`, and record whether each is wired.
 
-Add the document to `docs/contents.md` and `docs/repository-layout.md`. In
+Add the document to `docs/contents.md` and `docs/repository-layout.md`, and add
+this plan to the execution-plan entry in `docs/contents.md`. In
 `docs/kumadori-design.md` §1.1, add one sentence pointing to the register as
-the current baseline and leave Table 1 as the historical record. Correct the
-sentence about tracker #1104 only to match what the tracker says.
+the current baseline and leave its Table 1 as the historical record. Correct
+the sentence about tracker #1104 only to match what the tracker says.
 
-This milestone adds no code. There is no red test; the acceptance evidence is
-the host-only citation check and the Markdown gates.
+This milestone adds no code, so there is no red test. Its evidence is the
+host-only citation check and the Markdown gates.
 
 ### `EP-M2` Corpus contract validator
 
 Assigned: `REQ-TRACE`, `REQ-STATE`, `REQ-NO-AUTHORITY`, `GAP-NO-CORPUS`,
-`D2`–`D4`, `D7`, `D10`.
+`D2`–`D4`, `D7`, `D10`–`D13`.
 
 Add the authorized development dependencies to `Cargo.toml`. Create the
 integration test target `tests/corpus_contract/main.rs` with these modules,
-each beginning with a `//!` comment and each under 400 lines: `model.rs` (the
-record types and closed enumerations), `load.rs` (TOML loading through
-`cap_std` and `camino`, returning a typed load error), `validate.rs` (one small
-function per invariant, composed by `validate`), `render.rs` (matrix and
-fault-list rendering), and the test modules named in `Verification plan`.
+each beginning with a `//!` comment and each under 400 lines: `model.rs`
+(record types and closed enumerations), `load.rs` (TOML loading through
+`cap_std` and `camino`, returning a typed load error that never echoes source
+text), `validate.rs` (one small function per invariant, composed by `validate`),
+`render.rs` (register, matrix, and report rendering), `support.rs` (the
+admissible manifest builder and mutation helpers), and the test modules named in
+`Verification plan`. Helpers return `Result`; none uses `unwrap`, `expect`, or
+indexing.
 
-Work test-first. Write `validate_tests.rs` and the fixture manifests under
-`tests/corpus_contract/fixtures/` first and observe the red failure. Add
-`model.rs` and `load.rs` until the load tests pass, then one invariant at a
-time in `validate.rs`. Add the mutation property and the `insta` snapshots. Add
+Work test-first. Write `validate` as a stub returning `Ok(())`, write
+`validate_tests.rs`, and observe each fault row fail. Implement one invariant
+at a time. Add the ablation table, the mutation properties, the rendering tests
+on the admissible manifest, and the `insta` snapshots. Add
 `tests/features/conformance_corpus.feature` and its step definitions in
-`behaviour.rs`, driving scenarios 2 to 5 from fixtures.
+`behaviour.rs`, driving scenarios 2 to 6.
 
-Delete `tests/stub.rs`. Track `Cargo.lock` if `D7` is confirmed.
+Add `.gitattributes` with `tests/corpus/cases/** -text`. Add
+`tests/corpus/cases/` and `tests/**/snapshots/` to the file exclusions in
+`typos.local.toml`, run `make spelling`, and commit the regenerated
+`typos.toml`. Delete `tests/stub.rs`. Track `Cargo.lock` if `D7` is confirmed.
 
-Run the seeded-defect control for `L-1`: temporarily make `validate` skip
-baseline resolution, confirm the property and the table both fail for that
-reason, restore the code, and record the transcript in `Artefacts and notes`.
-
-Document the corpus layout and the reuse policy in `docs/developers-guide.md`:
-test-support modules are private to their target; when a second target needs
-the loader, promote it under the `AGENTS.md` abstraction policy instead of
-copying it.
+Document in `docs/developers-guide.md` the corpus layout, the schema, the state
+rule, and the reuse policy: test-support modules are private to their target,
+and a second target that needs the loader triggers promotion under the
+`AGENTS.md` abstraction policy instead of a copy. Add `tests/corpus/`,
+`tests/corpus_contract/`, and `tests/features/` to `docs/repository-layout.md`.
 
 ### `EP-M3` Populate the shared corpus
 
@@ -785,85 +942,140 @@ Assigned: `REQ-TRACE`, `REQ-FIDELITY`, `REQ-STATE`.
 
 Create `tests/corpus/baselines.toml` from the register and
 `tests/corpus/manifest.toml`, with inputs under `tests/corpus/cases/`. Author
-every input afresh. Table 3 is the starting inventory; each row becomes one or
-more cases, and each citation is re-verified against the refreshed baseline.
+every input afresh. Table 5 is the starting inventory, with the state each
+shape had at the planning-time pins. Each row becomes one or more cases; each
+citation is re-verified against the refreshed baseline, and a shape whose state
+cannot be confirmed is recorded as the weaker state.
 
-| Req | Netsuke case shapes                                                                                                       | Diapason case shapes                                                                                               |
-| --- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| R1  | Shared PowerShell list carrying an open quote across entries (implemented); one disposition per marker (proposed).        | Structured argument list with an empty argument (proposed); redirection operand kept distinct (proposed).          |
-| R2  | `eval "$X"` classified unanalysable by the list renderer (implemented); `#` inside a word is not a comment (implemented). | Unknown exit status across the and-list and or-list operators; uncalled function body (both proposed).             |
-| R3  | Lexical carry state threaded explicitly between list entries (implemented).                                               | Configuration file created after capture is not fingerprinted (implemented, contrast).                             |
-| R4  | Per-list work budget and nesting cap (implemented); manifest-time `shell()` executes its command (implemented, contrast). | Snapshot capture spawns a login shell (implemented, contrast); oversize input yields explicit exhaustion.          |
-| R5  | Failure output names attribution and entry index only (implemented).                                                      | Unterminated quote is a parse failure, not an empty result; benign canary absent from diagnostics (both proposed). |
-| R6  | Ordered, non-overlapping replacement preserving untouched bytes; marker in a heredoc delimiter rejected (both proposed).  | Waiver: automatic rewriting is a stated non-goal.                                                                  |
-| R7  | Advisory lint separate from emission authority (implemented); programme ownership in tracker #1104 (proposed).            | Analysis crate owns the parser, policy crate owns Regorus (proposed); prototype dependency set (draft-stack).      |
+| Req | Consumer | Case shape                                                                                            | State at planning time                 |
+| --- | -------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| R1  | Netsuke  | Authored, marker-neutralized, and emitted stages; length-changing neutralization; one map per marker. | proposed (RFC 0036 §4.1)               |
+| R1  | Netsuke  | Entry text analysed differs from the `eval`-requoted text that runs.                                  | implemented (command-list renderer)    |
+| R1  | Netsuke  | Script bytes preserved through the `printf` transport (#967).                                         | implemented, to confirm at refresh     |
+| R1  | Netsuke  | Direct argument-vector template kept apart from shell mode.                                           | proposed (ADR 0043, status `Accepted`) |
+| R1  | Diapason | Structured arguments with an empty argument and a non-UTF-8 argument.                                 | proposed (design)                      |
+| R1  | Diapason | Redirection operand kept distinct from the command and its quote context.                             | proposed (design)                      |
+| R2  | Netsuke  | Dynamic `eval` payload reported as an unresolved region.                                              | implemented (command-list renderer)    |
+| R2  | Netsuke  | `#` inside a word is not a comment.                                                                   | implemented (advisory scanner)         |
+| R2  | Diapason | And-list and or-list after a command of unknown status keep both successors.                          | proposed (design)                      |
+| R2  | Diapason | Uncalled function body is syntax without reachable effect.                                            | draft-stack (prototype graph)          |
+| R3  | Netsuke  | Lexical state carried between entries of a shared list.                                               | implemented for PowerShell only        |
+| R3  | Diapason | Absent and denied observations are distinct; a file created after capture.                            | diverges: design against snapshot code |
+| R3  | Diapason | Context fields the snapshot does not record stay explicitly unknown.                                  | proposed (design)                      |
+| R4  | Netsuke  | Nesting cap on `eval` analysis.                                                                       | implemented (command-list renderer)    |
+| R4  | Netsuke  | Manifest-time `shell()` and `grep()` run commands.                                                    | consumer-owned surface                 |
+| R4  | Diapason | Nested substitution is analysed without creating anything.                                            | proposed (design)                      |
+| R4  | Diapason | Oversize input yields explicit exhaustion; the prototype faults the whole probe.                      | proposed; draft-stack diverges         |
+| R4  | Diapason | State capture by login shell.                                                                         | consumer-owned surface                 |
+| R5  | Netsuke  | Failure output names attribution and entry index only.                                                | implemented (command-list renderer)    |
+| R5  | Diapason | Incomplete input is a failure, not an empty result; canary withheld from diagnostics.                 | proposed, citation to confirm          |
+| R6  | Netsuke  | Ordered non-overlapping replacement; adjacent, empty, and length-changing edits.                      | proposed (RFC 0036 §5.2)               |
+| R6  | Netsuke  | Marker in a heredoc delimiter is refused.                                                             | proposed; fix pull request is draft    |
+| R6  | Diapason | Waiver: automatic rewriting is a stated non-goal.                                                     | proposed (RFC 0001)                    |
+| R7  | Netsuke  | Advisory lint is not an emission authority; programme ownership in tracker #1104.                     | proposed (RFC 0036 and tracker)        |
+| R7  | Diapason | Analysis crate owns the parser; policy crate owns Regorus.                                            | proposed; prototype diverges           |
 
-_Table 3: Starting case inventory by requirement and consumer._
+_Table 5: Starting case inventory with planning-time evidence states._
 
-Add the witness cases `INV-8` requires. Add scenario 1 to the behaviour tests.
-Render the matrix into `docs/consumer-baselines.md` between marker comments and
-add the `L-2` test.
+Table 5 shows that Netsuke's R3 has, at planning time, an implemented witness
+only for PowerShell. If the refreshed baseline offers no POSIX or Bash witness,
+record a cited waiver or a `proposed` case and report the finding to the
+maintainer; do not stretch a PowerShell case to cover it.
 
-Open one issue in each consumer repository only if the maintainer asks for it;
-by default, request consumer review of the corpus through the pull request and
-record the reviewers' confirmation of their cases and owners.
+Add the witness inputs `INV-8` requires. Add scenario 1 to the behaviour tests.
+Write the register and matrix tables into `docs/consumer-baselines.md` between
+marker comments and add the `L-2` test.
+
+Request confirmation from the consumer maintainers that their cases, states,
+and behaviour owners are right, through the pull request, and link their
+replies. Task 1.1.1 is ticked only with that confirmation, unless the
+maintainer waives it under `Owner decisions`.
 
 ### `EP-M4` Boundary decision package and dependency gate
 
 Assigned: `REQ-BOUNDARY`, `REQ-NO-AUTHORITY`, `GAP-NO-GATE`, `GAP-ADR-PROPOSED`,
-`GAP-COMPILER`, `D5`, `D6`, `D8`.
+`GAP-COMPILER-EVIDENCE`, `D5`, `D6`, `D8`.
 
 Revise `docs/adrs/adr-0001-analysis-policy-boundary.md`, keeping status
-`Proposed`. Add a reuse inventory with three groups, each row citing a baseline
-and its evidence state. Table 4 is the planning-time classification to verify
-and complete.
+`Proposed`. Add a reuse inventory in which each row cites a baseline and its
+evidence state. Table 6 is the planning-time classification to verify and
+complete. A reuse candidate is a design or contract to reimplement and qualify,
+not code to copy.
 
-| Group                | Items                                                                                                                                                         | Reason                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Reuse candidates     | Prototype syntax-graph model (identifiers, byte spans, edge kinds, depth and node caps); whole-result validation shape; Netsuke RFC 0036 marker contracts.    | Pure, parser-facing or contract-level; each still needs its own qualification. |
-| Exclusions           | Regorus and any policy evaluation; precedence and reduction; generation barrier; replacement and catalogue; worker, supervisor, sealed handoff; `rustix` use. | Authority, host runtime, or operating-system adapters owned by Diapason.       |
-| Exclusions           | Brush's execution engine (`brush-core`, `brush-shell`); Ninja generation; MiniJinja evaluation; Netsuke's `eval` re-quoting and `shlex` word splitting.       | Execution or consumer-owned composition; word splitting is not a grammar.      |
-| Needs evidence first | Prototype manifest validator and strict JSON parser (not yet read); legacy matcher behaviours as corpus cases only; contextual encoders.                      | Unread at planning time, or gated by Netsuke's SP-07, SP-08, and proof policy. |
+| Group                | Items                                                                                                                                                                                                       | Reason                                                                             |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Reuse candidates     | Ideas in the prototype syntax graph: deterministic identifiers, byte spans, structural edge kinds, depth and node caps. Structural graph validation (`graph.rs` identifier, parent, edge, and span checks). | Parser-facing and free of authority; draft-stack, and bound to the parser's types. |
+| Reuse candidates     | Netsuke RFC 0036 contracts: analysis source and occurrence map, ordered replacement.                                                                                                                        | Contract-level and proposed; transfer is gated by Netsuke's programme.             |
+| Exclusions           | Regorus and all policy evaluation; `units.rs` grant validation; precedence and reduction; generation barrier; policy-unit manifest; replacement and catalogue.                                              | Authority and policy owned by Diapason.                                            |
+| Exclusions           | `source`, `discovery`, and `worktree` adapters; worker, supervisor, and sealed handoff; `rustix` use.                                                                                                       | Host capture, operating-system access, and transport owned by Diapason.            |
+| Exclusions           | Legacy matcher verdict tables.                                                                                                                                                                              | They carry allow, prompt, and forbid outcomes.                                     |
+| Exclusions           | Brush's execution engine (`brush-core`, `brush-shell`); Ninja generation; MiniJinja evaluation; Netsuke's `eval` re-quoting and `shlex` word splitting.                                                     | Execution or consumer-owned composition; a word splitter is not a grammar.         |
+| Needs evidence first | Strict JSON parsing; lexical-split facts from the legacy matchers as corpus cases; contextual encoders.                                                                                                     | Unread at planning time, or gated by Netsuke's SP-07, SP-08, and proof policy.     |
 
-_Table 4: Planning-time reuse classification for the decision record._
+_Table 6: Planning-time reuse classification for the decision record._
 
-Add a "Serialized boundary" section stating the recommendation in `D8`: the
-core's contract is in-process and owned; any serialization across a worker
-boundary is host-owned; no public or persisted format is committed. Name the
-evidence that would reopen it: a concrete Diapason worker adapter requirement
-or an existing persisted-record obligation. Add the exclusion list as normative
-text. Add to "Outstanding decisions" the compiler conflict in `GAP-COMPILER`,
-with the three options (a core that builds on stable Rust; a consumer-specific
-compiler promise; a narrowed shared boundary) and no selection.
+Add a "Serialized boundary" section stating the three-part recommendation in
+`D8`, and the evidence that would reopen part (a): a concrete Diapason worker
+adapter requirement or an existing persisted-record obligation. Add the ban
+list as normative text between marker comments, with a statement of what a
+name-based ban cannot express. Add to "Outstanding decisions", under the
+existing compiler item, the evidence that Diapason builds on stable Rust 1.93.0
+and Kumadori and Netsuke on Polonius nightlies, and that `docs/polonius.md` and
+`AGENTS.md` assume Polonius; select nothing.
 
-Update `docs/kumadori-design.md` §3 and §12 (GAP1 and GAP6 rows) and
-`docs/terms-of-reference.md` Q4 to cite the ADR's recommendation as pending
-ratification. Do not mark any gap closed.
+Update `docs/kumadori-design.md` §3 and the GAP1 and GAP6 rows of §12, and Q4 in
+`docs/terms-of-reference.md`, to cite the ADR's recommendation as pending
+ratification. Do not mark any gap or question closed.
 
-Add `deny.toml` with `[graph] exclude-dev = true` and a `[bans] deny` list
-matching the ADR. Add the negative-control fixture
-`tests/boundary-negative-control/`, a minimal manifest with a local path
-package named for an excluded crate. Add the Makefile target `check-boundary`,
-include it in `all`, and add a pinned `cargo binstall` step and a
-`make check-boundary` step to `.github/workflows/ci.yml`. Document the target,
-its inherited flags, and its difference from `make audit` in
-`docs/developers-guide.md` and `docs/users-guide.md`.
+Add `deny.toml`:
 
-Red-green for the gate: run the target before `deny.toml` lists anything and
-observe that the negative control is wrongly accepted (the target fails because
-the control passed); add the list; observe the target pass.
+```toml
+[graph]
+exclude-dev = true
+
+[bans]
+multiple-versions = "allow"
+deny = [
+  { crate = "regorus" },
+  { crate = "brush-core" },
+  { crate = "brush-shell" },
+  { crate = "brush-interactive" },
+  { crate = "netsuke" },
+  { crate = "diapason-core" },
+  { crate = "diapason-policy" },
+  { crate = "vtcode-core" },
+]
+```
+
+The final list is whatever the ADR records; `tests/boundary_list.rs` asserts
+the two are equal. Add three control packages under `tests/boundary-controls/`
+(`direct`, `transitive`, `dev-only`), each a minimal manifest with an empty
+`src/lib.rs`, using a local path package named `regorus`. Ignore
+`tests/boundary-controls/**/Cargo.lock` in `.gitignore`.
+
+Add `scripts/check-boundary.sh`, which runs `cargo deny --offline check bans`
+on the repository and on each control, and fails unless the repository and
+`dev-only` are accepted and `direct` and `transitive` exit with status 2 and
+print `error[banned]` naming `regorus`. Add the Makefile target
+`check-boundary`, with a missing-tool hint in the style of `lint-yaml`, and add
+it to `all`. In `.github/workflows/ci.yml`, add a `cargo binstall` step for
+`cargo-deny` at the version used locally and a `make check-boundary` step that
+also runs for Dependabot. Document the target, its flags, and how it differs
+from `make audit` in `docs/developers-guide.md`, `docs/users-guide.md`, and the
+gate list in `AGENTS.md`; add `deny.toml` and the controls to
+`docs/repository-layout.md`.
 
 ### `EP-M5` Record acceptance and close
 
 Assigned: `REQ-BOUNDARY`, `D6`.
 
-Runs only after the maintainer's explicit acceptance. Set the ADR status to
-`Accepted` with the date and a one-paragraph summary of what was decided, and
-incorporate any changes the maintainer required. Update the words "proposed" in
-`docs/contents.md`, `docs/developers-guide.md`, and `docs/roadmap.md` line 13
-where they describe this ADR. Tick roadmap tasks 1.1.1 and 1.1.2. Search for
-stale claims with
-`grep -rn "proposed" docs --include='*.md' | grep -i "adr\|boundary"`, excluding
+Runs only after the maintainer's explicit acceptance comment. Set the ADR
+status to `Accepted` with the date and a one-paragraph summary of what was
+decided, and incorporate any changes the maintainer required. Update the word
+"proposed" in `docs/contents.md`, `docs/developers-guide.md`, and
+`docs/roadmap.md` line 13 where it describes this ADR. Tick roadmap tasks 1.1.1
+and 1.1.2. Search for stale claims with
+`grep -rn "proposed" docs --include='*.md' | grep -i "adr\|boundary"`, ignoring
 `docs/execplans/`. Complete `Outcomes & retrospective`.
 
 If the maintainer declines or defers, leave the ADR `Proposed`, leave task
@@ -874,61 +1086,66 @@ If the maintainer declines or defers, leave the ADR `Proposed`, leave task
 
 - `EP-M1`: the baseline register exists and is current.
   Requirements and gaps: `REQ-BASELINE`, `REQ-STATE`, `GAP-STALE-PINS`.
-  Acceptance evidence: `EV-M1-register` — the host-only citation check prints
-  one `ok` line per register row; `make markdownlint` and `make nixie` pass.
-  Conformance check:
+  Acceptance evidence: `EV-M1-register`. The citation check prints `ok` for
+  every register row; `make markdownlint` and `make nixie` pass. Conformance
+  check:
   - Every design footnote source appears in the register.
   - No evidence state was upgraded without a cited merge.
   - No code, dependency, or interface changed.
   - Trace links for `REQ-BASELINE` are current.
+
   Recovery: documentation only; revert the milestone commit. Remaining gaps: no
   corpus, no gate, ADR unchanged. Compatibility decision: none.
-- `EP-M2`: the validator rejects every catalogued fault on fixtures.
+- `EP-M2`: the validator returns exactly the predicted faults.
   Requirements and gaps: `REQ-TRACE`, `REQ-STATE`, `GAP-NO-CORPUS` (partly).
-  Acceptance evidence: `EV-M2-validator` — `make all` passes; the focused run
-  reports the fixture tables, the property, and scenarios 2 to 5 passing; the
-  seeded-defect transcript shows a failure and a restored pass. Conformance
-  check:
-  - `INV-1` to `INV-6` and `L-1` are discharged on fixtures.
+  Acceptance evidence: `EV-M2-validator`. `make all` and `make audit` pass; the
+  fault tables, ablation table, mutation properties, and scenarios 2 to 6 pass;
+  the red transcript from the stub is recorded. Conformance check:
+  - `INV-1` to `INV-6`, `INV-9`, `L-1`, and `L-3` hold on derived manifests.
   - `src/` is unchanged; only authorized development dependencies were added.
   - No normal dependency exists.
   - No persisted or wire format was introduced; the manifest is test data.
+
   Recovery: revert the milestone commits; `tests/stub.rs` returns with them.
-  Remaining gaps: the real corpus is empty. Compatibility decision: none.
+  Remaining gaps: the committed corpus is empty. Compatibility decision: none.
 - `EP-M3`: both consumers' cases cover R1–R7 and the document agrees.
   Requirements and gaps: `REQ-TRACE`, `REQ-FIDELITY`, `GAP-NO-CORPUS`.
-  Acceptance evidence: `EV-M3-corpus` — `make all` passes; scenario 1 passes;
-  the rendered matrix in the document matches; consumer reviewers' comments are
-  linked in the pull request. Conformance check:
-  - Every R1–R7 has a case; every consumer and requirement pair has a case or
-    a cited waiver.
-  - No input was copied verbatim from a consumer repository.
-  - No case could be expressed only by discarding provenance or inventing
-    state; if one could not, the architecture tolerance was raised.
-  - `INV-8` witnesses are present.
+  Acceptance evidence: `EV-M3-corpus`. `make all` passes; scenario 1 passes;
+  the document tables agree; the citation check prints `ok` for every case;
+  consumer confirmations are linked, or the waiver is recorded. Conformance
+  check:
+  - Every consumer and requirement pair has a case in the initial profile or a
+    cited waiver.
+  - Nothing was copied verbatim from a consumer repository.
+  - No case needed discarded provenance or invented state; otherwise the
+    architecture tolerance was raised.
+  - `INV-8` witnesses are present in the bytes.
+
   Recovery: data and documentation only; revert and re-run `make test`.
   Remaining gaps: boundary decision and gate. Compatibility decision: none.
 - `EP-M4`: the decision package is reviewable and the gate can fail.
   Requirements and gaps: `REQ-BOUNDARY`, `REQ-NO-AUTHORITY`, `GAP-NO-GATE`,
-  `GAP-ADR-PROPOSED`, `GAP-COMPILER`. Acceptance evidence: `EV-M4-gate` —
-  `make check-boundary` passes and its log shows the negative control rejected;
-  `make all`, `make markdownlint`, and `make nixie` pass; the ADR is `Proposed`
-  with the new sections. Conformance check:
-  - The ADR lists reuse candidates, exclusions, and the serialized-boundary
-    recommendation, each with a baseline and state.
-  - The exclusion list in `deny.toml` equals the list in the ADR.
+  `GAP-ADR-PROPOSED`, `GAP-COMPILER-EVIDENCE`. Acceptance evidence:
+  `EV-M4-gate`. `make check-boundary` passes and its log shows both rejecting
+  controls and both accepting runs; `make all`, `make markdownlint`, and
+  `make nixie` pass; the ADR is `Proposed` with the new sections. Conformance
+  check:
+  - The ADR lists reuse candidates, exclusions, and the three-part
+    serialized-boundary recommendation, each with a baseline and state.
+  - The ban list in `deny.toml` equals the list in the ADR.
   - No gap or open question was marked closed.
   - The ADR status was not changed.
-  Recovery: revert the milestone commits; remove the CI step with them.
-  Remaining gaps: acceptance. Compatibility decision: none.
+
+  Recovery: revert the milestone commits; the CI step goes with them. Remaining
+  gaps: acceptance. Compatibility decision: none.
 - `EP-M5`: acceptance is recorded and the roadmap reflects it.
-  Requirements and gaps: `REQ-BOUNDARY`. Acceptance evidence:
-  `EV-M5-accepted` — a link to the maintainer's acceptance; the ADR reads
-  `Accepted` with date and summary; both roadmap tasks are ticked; all gates
-  pass. Conformance check:
+  Requirements and gaps: `REQ-BOUNDARY`. Acceptance evidence: `EV-M5-accepted`.
+  A link to the maintainer's comment; the ADR reads `Accepted` with date and
+  summary; both roadmap tasks are ticked; all gates pass. Conformance check:
   - The acceptance is the maintainer's own statement.
   - Required changes from the maintainer are incorporated.
   - Upstream documents and trace links are reconciled.
+
   Recovery: if acceptance is withdrawn, revert the status commit only.
   Remaining gaps: none within step 1.1. Compatibility decision: none.
 
@@ -938,18 +1155,21 @@ All commands run from the repository root. Use `set -o pipefail` in any shell
 that pipes a gate through `tee`.
 
 Host-only citation check (`EP-M1`, and again before `EP-M3` closes). It needs
-network access and the maintainer's GitHub credentials, so it is not a
-repository gate. For each register row:
+network access and GitHub credentials, so it is not a repository gate. For each
+register row and case citation, with its values substituted:
 
 ```sh
-/usr/bin/gh api "repos/<owner>/<repo>/commits/<commit>" --jq .sha
-/usr/bin/gh api -H "Accept: application/vnd.github.raw" \
-  "repos/<owner>/<repo>/contents/<path>?ref=<commit>" | sed -n '<a>,<b>p'
+check() { # owner/repo commit path first-line last-line
+  /usr/bin/gh api "repos/$1/commits/$2" --jq .sha | grep -qx "$2" &&
+    /usr/bin/gh api -H "Accept: application/vnd.github.raw" \
+      "repos/$1/contents/$3?ref=$2" | sed -n "$4,$5p" | grep -q . &&
+    echo "ok $1 $3#L$4-L$5" || echo "STALE $1 $3#L$4-L$5"
+}
 ```
 
-Expected: the first command prints the same 40-digit identifier; the second
-prints the cited lines. A `404` means the citation is stale and the row must be
-corrected.
+Expected: one `ok` line per citation. A `STALE` line means the row must be
+corrected before the milestone closes. Reading the printed lines against the
+case's claim remains a human check.
 
 Refresh commands for the register (`EP-M1`):
 
@@ -958,112 +1178,123 @@ Refresh commands for the register (`EP-M1`):
 /usr/bin/gh api repos/leynos/vtcode/commits/HEAD --jq .sha
 /usr/bin/gh pr view 372 -R leynos/vtcode \
   --json state,isDraft,headRefOid,mergedAt
-/usr/bin/gh issue view 1104 -R leynos/netsuke --json state,body
+/usr/bin/gh issue view 1104 -R leynos/netsuke --json state,updatedAt,body
 ```
 
-Focused commands for `EP-M2` and `EP-M3`:
+Focused commands for `EP-M2` and `EP-M3`. Running through `make test` keeps the
+repository's compiler flags and warning policy:
 
 ```plaintext
-Red:   cargo nextest run --test corpus_contract validate
-       -> error[E0432]: unresolved import `validate` (before the module exists)
-Green: cargo nextest run --test corpus_contract
-       -> all tests pass; record the count in Artefacts and notes
-BDD:   cargo nextest run --test corpus_contract behaviour
-       -> 5 scenarios pass (4 at EP-M2, 5 at EP-M3)
-Snap:  cargo insta test --test corpus_contract --check
-       -> no pending snapshots
+Red:   make test TEST_FLAGS='--all-features --test corpus_contract'
+       -> fault-table rows fail: expected a fault, validation returned Ok
+Green: the same command -> all tests pass; record the count below
+Snap:  cargo insta test --test corpus_contract --check --unreferenced=reject
+       -> no pending or unreferenced snapshots (needs cargo-insta on the host;
+          if absent, INSTA_UPDATE=no under make test gives the same check)
 ```
 
 Focused command for `EP-M4`:
 
 ```plaintext
-Red:   make check-boundary  -> fails: "negative control was accepted"
-Green: make check-boundary  -> "bans ok" for kumadori; control rejected
+Red:   make check-boundary -> fails: control "direct" was accepted
+Green: make check-boundary -> kumadori ok; dev-only ok; direct and transitive
+       rejected with error[banned] naming regorus
 ```
 
-Gate sequence at every milestone boundary, in this order, sequentially:
+Gate sequence at every milestone boundary, run once each, in order. Delegate it
+to the `scrutineer` subagent where available and read its logs instead of
+re-running a gate:
 
 ```sh
 set -o pipefail
-BR=$(git branch --show-current)
+P=$(get-project); BR=$(git branch --show-current)
 make fmt
-git add -A docs tests
-make check-fmt 2>&1 | tee /tmp/check-fmt-kumadori-$BR.out
-make lint 2>&1 | tee /tmp/lint-kumadori-$BR.out
-make test 2>&1 | tee /tmp/test-kumadori-$BR.out
-make test-ui 2>&1 | tee /tmp/test-ui-kumadori-$BR.out
-make test-workflow-contracts 2>&1 | tee /tmp/cv005-kumadori-$BR.out
-make markdownlint 2>&1 | tee /tmp/markdownlint-kumadori-$BR.out
-make nixie 2>&1 | tee /tmp/nixie-kumadori-$BR.out
+git status --short            # stage new files by explicit path, then:
+make all 2>&1 | tee "/tmp/all-$P-$BR.out"
+make audit 2>&1 | tee "/tmp/audit-$P-$BR.out"            # from EP-M2
+make markdownlint 2>&1 | tee "/tmp/markdownlint-$P-$BR.out"
+make nixie 2>&1 | tee "/tmp/nixie-$P-$BR.out"
 ```
 
-From `EP-M4` onwards, add `make check-boundary` after `make lint`. `make all`
-is the equivalent single entry point for the first five gates and spelling; run
-it once at each milestone boundary as the final confirmation. Rust builds queue
-for a shared compile slot on this host; a waiting build is not a failure.
+`make all` includes `check-boundary` from `EP-M4`. Never stage with a blanket
+`git add -A`: it would pick up pending snapshots and scratch files. Rust builds
+queue for a shared compile slot on this host; a waiting build is not a failure.
+
+Push after each commit over SSH, following the clean-environment procedure in
+the host's agent instructions (remove every `GIT_CONFIG_*` variable, then set
+`GIT_SSH_COMMAND=/usr/bin/ssh`), and confirm the remote head equals
+`git rev-parse HEAD`:
+
+```sh
+B=$(git branch --show-current)
+/usr/bin/git push git@github.com:leynos/kumadori.git "HEAD:refs/heads/$B"
+/usr/bin/git ls-remote git@github.com:leynos/kumadori.git "refs/heads/$B"
+```
 
 ## Validation and acceptance
 
 Acceptance is behaviour a reviewer can observe:
 
-- Removing the `owner` from any case in `tests/corpus/manifest.toml` and
-  running `make test` fails with a missing-owner fault naming the case.
+- Removing the `behaviour_owner` from any case in `tests/corpus/manifest.toml`
+  and running `make test` fails with a missing-owner fault naming the case.
 - Changing a `draft-stack` case to `implemented` fails with a state-mismatch
   fault.
-- Deleting the only Netsuke case for R3 fails with an uncovered-requirement
-  fault for `netsuke R3`.
-- Editing one cell of the matrix in `docs/consumer-baselines.md` fails the
-  document-agreement test with a readable diff.
+- Deleting the only initial-profile Netsuke case for a requirement fails with
+  an uncovered-requirement fault naming `netsuke` and the requirement.
+- Editing one cell of a marked table in `docs/consumer-baselines.md` fails the
+  document-agreement test with a cell-level diff.
 - Adding `regorus` as a normal dependency fails `make check-boundary`.
-- The ADR shows a reuse inventory, an exclusion list, and a serialized-boundary
+- The ADR shows a reuse inventory, a ban list, and a serialized-boundary
   section, and its status changes only in `EP-M5`.
 
 Quality criteria:
 
-- Tests: `make all` passes; new tests fail before their implementation and
-  pass after; the stub test is gone.
-- Verification: `INV-1` to `INV-8`, `L-1`, and `L-2` are discharged as planned,
-  each with its negative control recorded.
+- Tests: `make all` passes; each new test failed against the stub before its
+  implementation; the placeholder test is gone.
+- Verification: `INV-1` to `INV-9` and `L-1` to `L-3` are discharged as
+  planned, each with its negative control recorded in `Artefacts and notes`.
 - Lint and format: `make check-fmt`, `make lint`, `make markdownlint`, and
   `make nixie` pass with no suppression added.
-- Performance: none claimed. The corpus test must finish well inside the
-  180-second per-test limit in `.config/nextest.toml`; if it does not, reduce
-  the property's case count before adding an override.
+- Performance: none claimed. The corpus tests must finish inside the
+  180-second per-test limit in `.config/nextest.toml`; if they do not, reduce
+  the property case count before adding an override.
 - Security: no secret, credential, or real path appears in corpus inputs or
   snapshots; the canary is a benign, obviously synthetic value.
 
-Proof and host-only checks, kept separate from repository gates: there is no
-proof check in this step. The host-only checks are the citation check above and
-consumer review of the cases.
+Proof and host-only checks are separate from repository gates. There is no
+proof check in this step. The host-only checks are the citation check and
+consumer confirmation of the cases.
 
 ## Owner decisions
 
-The maintainer alone must decide or do the following. Each is stated as an
-exact action with its expected result.
+The maintainer alone must decide or do the following.
 
 1. Approve this plan. Action: reply with explicit approval or requested
    changes. Result: status becomes `APPROVED` and `EP-M1` may start.
 2. Confirm `D7`. Action: state whether `Cargo.lock` is to be tracked. Result:
-   `EP-M2` tracks it or leaves it untracked and records the reproducibility
+   `EP-M2` tracks it, or leaves it untracked and records the reproducibility
    limit.
-3. Confirm `D6`. Action: state that an approving review or explicit comment
-   constitutes acceptance of the ADR. Result: `EP-M5` has a defined trigger.
+3. Confirm `D6`. Action: state that an explicit pull-request comment naming
+   the ADR constitutes its acceptance. Result: `EP-M5` has a defined trigger.
 4. Decide the serialized-boundary question (`D8`, Q4, GAP6). Action: accept,
-   amend, or reject the recommendation in the `EP-M4` pull request. Result: the
-   ADR records the decision.
-5. Decide whether consumer maintainers must confirm their cases before 1.1.1
-   is ticked, and who they are. Result: named reviewers in the pull request.
-6. Decide the compiler conflict (`GAP-COMPILER`) or defer it to task 1.2.1.
-   Result: an entry in the ADR's outstanding decisions with an owner.
-7. Rule on any request to copy a consumer fixture verbatim. Result: a licence
+   amend, or reject the three-part recommendation in the pull request. Result:
+   the ADR records the decision.
+5. Name the consumer reviewers who confirm the Netsuke and Diapason cases, or
+   waive that confirmation in writing. Result: task 1.1.1 can be ticked.
+6. Note the compiler evidence. No decision is requested in this step; it is
+   an input to task 1.2.1.
+7. Rule on any request to copy consumer material verbatim. Result: a licence
    decision recorded before any copy.
+8. Decide whether this plan's pull request is merged before implementation or
+   carries the implementation. The plan assumes the latter.
 
 ## Out of scope
 
 - Selecting, adding, or qualifying a parser, its features, or a compiler
   range (task 1.2.1).
 - Source stages, coordinate mapping, or any library code (task 1.2.2).
-- Building either consumer against Kumadori (task 1.2.3).
+- Building either consumer against Kumadori, and confirming the dependency
+  boundary against those builds (task 1.2.3).
 - Syntax evidence, semantic analysis, transformation kernels, evidence
   envelopes, redaction, budgets, or cancellation (phases 2 to 4).
 - Any change in Netsuke or `leynos/vtcode`, and any adoption claim.
@@ -1073,29 +1304,31 @@ exact action with its expected result.
 
 ## Idempotence and recovery
 
-Every step is re-runnable. The refresh commands are read-only. `make fmt` is
-idempotent. Snapshot updates use `cargo insta review`, never a blanket accept.
-Each milestone is one or more commits that can be reverted as a unit without
-affecting an earlier plateau. The seeded defect in `EP-M2` is applied and
-reverted within one working session and never committed; confirm with
-`git status --short` that the tree is clean afterwards. If a gate fails midway,
-fix the cause and re-run that gate, then the remainder in order.
+Every step is re-runnable. The refresh and citation commands are read-only.
+`make fmt` is idempotent. Snapshot updates use `cargo insta review`, never a
+blanket accept. Each milestone is one or more commits that can be reverted as a
+unit without affecting an earlier plateau. Negative controls are committed
+fixtures or test parameters, so no temporary defect is ever applied to the
+working tree. `scripts/check-boundary.sh` leaves only ignored lockfiles behind.
+If a gate fails midway, fix the cause and re-run that gate, then the remainder
+in order.
 
 ## Artefacts and notes
 
-Planning-time observations, 2026-12-24, before any implementation:
+`EP-M0` planning probe, 2026-12-24, `cargo-deny` 0.22.1, scratch packages in
+`/tmp`, configuration `[graph] exclude-dev = true` with `regorus` banned:
 
 ```plaintext
-leynos/netsuke HEAD  707f8514710884918cbcc45b35799c61ea7da370  (pin + 19)
-leynos/vtcode  HEAD  63dc3a68bfc50ed0da355d4bd93fd8406bc8609e  (pin + 9)
-vtcode PR #372       OPEN, draft, head 32a7ee70e764c5b6ef6338644ea320af995ff565
-netsuke #1104        OPEN; #1090 #1091 #1092 #1099 #1102 OPEN
-brush-parser         0.5.0, MIT, edition 2024, rust-version 1.88.0
-licences             kumadori ISC, netsuke ISC, vtcode Apache-2.0
+direct      error[banned]: crate 'regorus = 0.1.0' is explicitly banned
+            bans FAILED   exit=2
+transitive  error[banned]: crate 'regorus = 0.1.0' is explicitly banned
+            bans FAILED   exit=2
+dev-only    bans ok       exit=0
+kumadori    bans ok       exit=0   (run with --offline)
 ```
 
-Implementation transcripts (red, green, seeded defect, negative control) are to
-be added here by milestone.
+Implementation transcripts (red, green, ablation, controls) are to be added
+here by milestone.
 
 ## Interfaces and dependencies
 
@@ -1103,51 +1336,57 @@ No library interface is added. The following are private to the
 `corpus_contract` integration test target.
 
 ```rust
-/// tests/corpus_contract/model.rs
+// tests/corpus_contract/model.rs
 pub(crate) enum Requirement { R1, R2, R3, R4, R5, R6, R7 }
 pub(crate) enum Consumer { Netsuke, Diapason }
-pub(crate) enum BaselineKind { DefaultBranch, OpenPullRequest }
+pub(crate) enum Dialect { Posix, Bash, PowerShell, StructuredInvocation }
+pub(crate) enum BaselineKind { DefaultBranch, OpenPullRequest, Tracker }
+pub(crate) enum CitationClass { Code, Document, Tracker }
 pub(crate) enum EvidenceState { Implemented, Proposed, DraftStack }
-pub(crate) enum Stance { Preserve, Contrast }
+pub(crate) enum Relation { Mirrors, DivergesFromCitedContract, ConsumerOwnedSurface }
 pub(crate) struct Manifest { /* register, cases, waivers */ }
 
-/// tests/corpus_contract/load.rs
-pub(crate) fn load_manifest(dir: &cap_std::fs_utf8::Dir)
-    -> Result<Manifest, LoadError>;
+// tests/corpus_contract/load.rs
+pub(crate) fn load_manifest(dir: &cap_std::fs_utf8::Dir) -> Result<Manifest, LoadError>;
 
-/// tests/corpus_contract/validate.rs
-pub(crate) fn validate(manifest: &Manifest, inputs: &InputListing)
+// tests/corpus_contract/validate.rs
+pub(crate) fn validate(manifest: &Manifest, inputs: &InputListing, checks: Checks)
     -> Result<(), Vec<Fault>>;
 
-/// tests/corpus_contract/render.rs
-pub(crate) fn render_matrix(manifest: &Manifest) -> String;
+// tests/corpus_contract/render.rs
+pub(crate) fn render_register(manifest: &Manifest) -> Vec<Vec<String>>;
+pub(crate) fn render_matrix(manifest: &Manifest) -> Vec<Vec<String>>;
 pub(crate) fn render_faults(faults: &[Fault]) -> String;
 ```
 
-`LoadError` and `Fault` are `thiserror` enumerations with one variant per fault
-class; `Fault` carries the case identifier and never the input bytes.
+`Checks` selects which invariants run and exists for the ablation table; the
+committed corpus always runs all of them. `LoadError` and `Fault` are
+`thiserror` enumerations with one variant per fault class. `Fault` carries the
+case identifier and never input bytes; `LoadError` carries a location and a
+category and never source text.
 
 Authorized development dependencies, all with caret requirements. The versions
-are those Netsuke uses at its pinned commit where it has them; the implementer
-confirms the current compatible release with `cargo add --dev` and records the
-resolved versions in `Decision log`.
+shown are those Netsuke uses at its pinned commit and are starting points: the
+implementer adds each with `cargo add --dev <crate>`, which writes an explicit
+caret requirement for the current compatible release, and records the resolved
+versions in `Decision log`.
 
-| Crate                                | Requirement        | Why it is needed here                                     |
-| ------------------------------------ | ------------------ | --------------------------------------------------------- |
-| `rstest`                             | `0.26.1`           | Fixtures and fault tables.                                |
-| `rstest-bdd`, `rstest-bdd-macros`    | `0.6.0`            | The behaviour scenarios above.                            |
-| `googletest`                         | `0.14.3`           | Matcher assertions on fault lists.                        |
-| `pretty_assertions`                  | `1.4.1`            | Readable diff for the document-agreement test.            |
-| `proptest`                           | `1.11.0`           | The single-fault mutation property.                       |
-| `insta`                              | `1` series, pinned | Fault-report snapshots.                                   |
-| `serde` (with `derive`), `toml`      | current            | Strict manifest loading; no handwritten parser.           |
-| `thiserror`                          | current            | Typed load and validation faults.                         |
-| `cap-std` (with `fs_utf8`), `camino` | current            | Capability-oriented file access, as `AGENTS.md` requires. |
+| Crate                                | Starting requirement | Why it is needed here                                     |
+| ------------------------------------ | -------------------- | --------------------------------------------------------- |
+| `rstest`                             | `0.26.1`             | Fixtures and fault tables.                                |
+| `rstest-bdd`, `rstest-bdd-macros`    | `0.6.0`              | The behaviour scenarios above.                            |
+| `googletest`                         | `0.14.3`             | Matcher assertions on fault lists.                        |
+| `pretty_assertions`                  | `1.4.1`              | Cell-level diff for the document-agreement test.          |
+| `proptest`                           | `1.11.0`             | The mutation and permutation properties.                  |
+| `insta`                              | as resolved          | Report snapshots.                                         |
+| `serde` (with `derive`), `toml`      | as resolved          | Strict manifest loading; no handwritten parser.           |
+| `thiserror`                          | as resolved          | Typed load and validation faults.                         |
+| `cap-std` (with `fs_utf8`), `camino` | as resolved          | Capability-oriented file access, as `AGENTS.md` requires. |
 
-_Table 5: Authorized development dependencies and their justification._
+_Table 7: Authorized development dependencies and their justification._
 
-No normal dependency is authorized. `cargo-deny` is a build tool, installed in
-CI with a pinned `cargo binstall` step, and is not a crate dependency.
+No normal dependency is authorized. `cargo-deny` is a build tool, not a crate
+dependency.
 
 Reuse policy: `tests/corpus/` is the single home of consumer cases. Later tasks
 add cases there and do not keep parallel fixture sets. The validator is owned
@@ -1158,3 +1397,17 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
 
 - 2026-12-24: Initial draft from reconnaissance of the scaffold, both consumer
   baselines, and the draft prototype.
+- 2026-12-24: Revised after a three-lens expert review. Verification: the
+  mutation lemma now requires exact predicted fault sets per mutation class;
+  the dependency gate asserts the ban diagnostic and gains transitive and
+  development-only controls, confirmed by a planning probe; register
+  well-formedness, order independence, and byte-checked witnesses were added;
+  the redaction control targets parse errors. Consumer boundary: the
+  serialized-boundary recommendation became three parts so that a host can
+  validate worker payloads; cases gained a dialect, a factual relation in place
+  of a judgement, explicit citation classes, and two owners; the case inventory
+  and reuse classification were re-labelled against the pinned sources.
+  Delivery: a delivery protocol, an acceptance mechanism GitHub can record,
+  spelling and line-ending protection for the corpus, corrected budgets and
+  counting commands, and a single-pass gate sequence. Milestone order is
+  unchanged; the scope of `EP-M2` and `EP-M4` grew within the stated budgets.
