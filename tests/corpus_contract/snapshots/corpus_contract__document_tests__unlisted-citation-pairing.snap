@@ -1,0 +1,5 @@
+---
+source: tests/corpus_contract/document_tests.rs
+expression: rendered
+---
+unlisted-citation-pairing: case netsuke-R7: citation pairing is not listed in the evidence-state rule

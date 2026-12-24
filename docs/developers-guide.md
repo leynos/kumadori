@@ -56,6 +56,58 @@ It is informational and does not gate pull requests. Dependabot keeps its
 pinned reusable-workflow SHA current. See the user guide's "Scheduled mutation
 testing" section for behaviour, and promote surviving mutants into new tests.
 
+## Corpus and lockfile policy
+
+### Tracked `Cargo.lock` and `make msrv`
+
+Kumadori tracks `Cargo.lock` so local gates and CI resolve the same development
+dependencies, and `make audit` audits a known set. A dependent ignores a
+library's lockfile, so the lockfile must never be the only resolution that is
+built.
+
+`make msrv` runs `scripts/msrv_check.py`. It moves the committed `Cargo.lock`
+aside, resolves a new lockfile with Cargo's `rust-version`-aware fallback
+resolver (`CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback`), builds every
+target and feature with `--locked`, and restores the committed file byte for
+byte on every exit path. It drops any inherited `RUSTFLAGS` and compiler
+override so the repository's own Cargo configuration and the chosen compiler
+are used. The compiler is the declared `package.rust-version` when the manifest
+declares one. Kumadori declares none yet: the compiler promise is roadmap task
+1.2.1. Until then the script uses the channel pinned in `rust-toolchain.toml`
+and prints that it is running a fresh-resolution build on the pinned channel,
+not testing a declared minimum supported Rust version.
+
+`make msrv` needs the registry, so it is separate from `make all` and runs as
+its own, non-required `msrv` CI job. `make test-scripts` runs the script's
+`pytest` suite against a stand-in for `cargo`; `make all` includes it.
+
+### Shared conformance corpus
+
+`tests/corpus/` is the single home of the consumer conformance corpus, and the
+`tests/corpus_contract/` integration test target owns its validator. The
+validator is test-support code: its modules are private to that target, and a
+second target that needs the loader triggers promotion under the abstraction
+policy in `AGENTS.md` instead of a copy.
+
+The corpus holds byte-exact inputs under `tests/corpus/cases/`, a
+`baselines.toml` register, and a `manifest.toml` whose `[[baseline]]`,
+`[[owner]]`, `[[case]]`, and `[[waiver]]` records map every design requirement
+R1–R7 to consumer cases. Unknown keys and unknown enumeration values are
+rejected when the manifest loads. The closed set of observation kinds and the
+requirements each may witness are recorded in section 1.4 of
+[consumer baselines](consumer-baselines.md); the loader's enumeration must
+equal that table.
+
+Every case declares an `evidence_state` derived from its baseline's `kind` and
+its citation's `class`: a `default-branch` code citation is `implemented`, a
+`default-branch` document citation or a `tracker` tracker citation is
+`proposed`, and an `open-pull-request` citation is `draft-stack`. A pairing
+outside that table is a fault. A case whose relation is
+`gap-addressed-by-kumadori` must state the gap; no other relation may.
+`.gitattributes` marks corpus inputs `-text` so end-of-line conversion cannot
+change their bytes, and `typos.local.toml` excludes corpus inputs and snapshot
+files from the spelling gate.
+
 ## Tooling
 
 ### Polonius borrow checker

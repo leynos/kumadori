@@ -1,0 +1,4 @@
+# Corpus inputs are byte-exact fixtures: no end-of-line conversion, no
+# whitespace normalisation, and no diff heuristics. A CRLF or trailing-space
+# change in a case input changes its declared byte length and is a real fault.
+tests/corpus/cases/** -text -whitespace

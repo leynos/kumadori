@@ -85,6 +85,38 @@ sources. Their state on 2026-12-24 is:
 
 _Table 3: Moving references and their state at retrieval._
 
+### 1.4. Observation kinds and permitted requirements
+
+The closed set of observation kinds the corpus manifest may use, and the
+requirements each kind may witness. A kind outside this table is rejected when
+the manifest loads.
+
+<!-- corpus-observation-kinds: start -->
+
+| Observation kind                 | Permitted requirements |
+| -------------------------------- | ---------------------- |
+| `source-bytes-preserved`         | R1, R6                 |
+| `argument-boundaries-preserved`  | R1                     |
+| `occurrence-provenance-recorded` | R1                     |
+| `syntactic-role-reported`        | R1, R2                 |
+| `unresolved-region-reported`     | R2, R5                 |
+| `possible-effect-retained`       | R2                     |
+| `context-field-unknown-retained` | R3                     |
+| `dependency-identity-reported`   | R3                     |
+| `no-subject-execution`           | R4                     |
+| `limit-exhaustion-reported`      | R4, R5                 |
+| `invalid-input-rejected`         | R5                     |
+| `protected-content-withheld`     | R5                     |
+| `edit-refused`                   | R6                     |
+| `untouched-bytes-preserved`      | R6                     |
+| `ownership-separated`            | R7                     |
+| `dependency-closure-excludes`    | R7                     |
+
+_Table 7: Closed set of observation kinds and the requirements they may
+witness._
+
+<!-- corpus-observation-kinds: end -->
+
 ## 2. Cited programme items
 
 ### 2.1. Netsuke RFC 0036 and ADR 0043

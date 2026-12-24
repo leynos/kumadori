@@ -1,0 +1,213 @@
+//! Strict TOML loading of the corpus manifest through `cap_std` and `camino`.
+//!
+//! Loading is the only place a manifest's text is read. It returns a typed
+//! [`LoadError`] carrying a location and a category, never the document's
+//! source text: the `toml` crate's `Display` output quotes the offending
+//! line, so this module renders the error's message and computed line and
+//! column instead and never stores or prints the `Display` form.
+
+use camino::{Utf8Path, Utf8PathBuf};
+use cap_std::{ambient_authority, fs_utf8::Dir};
+use thiserror::Error;
+
+use crate::records::{InputListing, Manifest};
+
+/// The file name of the manifest inside the corpus directory.
+pub(crate) const MANIFEST_FILE: &str = "manifest.toml";
+
+/// The directory name holding corpus input files.
+pub(crate) const CASES_DIR: &str = "cases";
+
+/// Why a manifest could not be loaded. A variant names the file and, where the
+/// failure has a position in the document, the line and column; none carries
+/// source text.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub(crate) enum LoadError {
+    /// The file could not be read from the corpus directory.
+    #[error("cannot read {path}: {reason}")]
+    Read {
+        /// The file that could not be read.
+        path: String,
+        /// The operating-system reason, which names no file content.
+        reason: String,
+    },
+    /// The document is not valid TOML.
+    #[error("malformed TOML in {path} at line {line}, column {column}: {message}")]
+    Syntax {
+        /// The manifest file.
+        path: String,
+        /// One-based line of the reported span.
+        line: usize,
+        /// One-based column of the reported span.
+        column: usize,
+        /// The parser's message, which describes the grammar fault and does
+        /// not quote the source line.
+        message: String,
+    },
+    /// The document has a key outside the schema.
+    #[error("unknown field `{field}` in {path} at line {line}, column {column}")]
+    UnknownField {
+        /// The manifest file.
+        path: String,
+        /// One-based line of the reported span.
+        line: usize,
+        /// One-based column of the reported span.
+        column: usize,
+        /// The unexpected key.
+        field: String,
+    },
+    /// A closed enumeration received a value outside its set.
+    #[error("unknown value `{value}` in {path} at line {line}, column {column}")]
+    UnknownValue {
+        /// The manifest file.
+        path: String,
+        /// One-based line of the reported span.
+        line: usize,
+        /// One-based column of the reported span.
+        column: usize,
+        /// The unexpected enumeration value.
+        value: String,
+    },
+    /// A value has the wrong shape for its key.
+    #[error("invalid value shape in {path} at line {line}, column {column}")]
+    InvalidShape {
+        /// The manifest file.
+        path: String,
+        /// One-based line of the reported span.
+        line: usize,
+        /// One-based column of the reported span.
+        column: usize,
+    },
+}
+
+/// Load `manifest.toml` from the corpus directory `dir`.
+pub(crate) fn load_manifest(dir: &Dir) -> Result<Manifest, LoadError> {
+    let path = Utf8PathBuf::from(MANIFEST_FILE);
+    let text = dir.read_to_string(&path).map_err(|err| LoadError::Read {
+        path: path.to_string(),
+        reason: err.to_string(),
+    })?;
+    parse_manifest(&text, &path)
+}
+
+/// Parse manifest text read from `path`; exposed so tests can feed text
+/// directly without a directory.
+pub(crate) fn parse_manifest(text: &str, path: &Utf8Path) -> Result<Manifest, LoadError> {
+    if let Err(err) = toml::from_str::<toml::Value>(text) {
+        return Err(syntax_error(text, path, &err));
+    }
+    toml::from_str::<Manifest>(text).map_err(|err| shape_error(text, path, &err))
+}
+
+/// Classify a TOML grammar error without echoing the source line.
+fn syntax_error(text: &str, path: &Utf8Path, err: &toml::de::Error) -> LoadError {
+    let (line, column) = position(text, err.span());
+    LoadError::Syntax {
+        path: path.to_string(),
+        line,
+        column,
+        message: err.message().to_owned(),
+    }
+}
+
+/// Classify a schema error: an unknown key, an unknown enumeration value, or
+/// another shape fault. Only the unknown key or value is named, because the
+/// plan's scenarios require the diagnostic to name them; the rest of the
+/// document is never quoted.
+fn shape_error(text: &str, path: &Utf8Path, err: &toml::de::Error) -> LoadError {
+    let (line, column) = position(text, err.span());
+    let message = err.message();
+    if let Some(field) = quoted_after(message, "unknown field `") {
+        return LoadError::UnknownField {
+            path: path.to_string(),
+            line,
+            column,
+            field,
+        };
+    }
+    if let Some(value) = quoted_after(message, "unknown variant `") {
+        return LoadError::UnknownValue {
+            path: path.to_string(),
+            line,
+            column,
+            value,
+        };
+    }
+    LoadError::InvalidShape {
+        path: path.to_string(),
+        line,
+        column,
+    }
+}
+
+/// The token between the backticks immediately after `prefix`, if present.
+fn quoted_after(message: &str, prefix: &str) -> Option<String> {
+    let rest = message.strip_prefix(prefix)?;
+    let (value, _) = rest.split_once('`')?;
+    Some(value.to_owned())
+}
+
+/// Convert a byte span into a one-based line and column. A missing or
+/// out-of-range span maps to the first line and column.
+fn position(text: &str, span: Option<std::ops::Range<usize>>) -> (usize, usize) {
+    let Some(start) = span.map(|range| range.start.min(text.len())) else {
+        return (1, 1);
+    };
+    let before = text.get(..start).unwrap_or("");
+    let line = before.matches('\n').count() + 1;
+    let column = before.rsplit('\n').next().map_or(1, |tail| tail.len() + 1);
+    (line, column)
+}
+
+/// Read every file under `cases/` into an in-memory listing keyed by its
+/// path relative to `dir`, using forward slashes.
+pub(crate) fn load_inputs(dir: &Dir) -> Result<InputListing, LoadError> {
+    let root = Utf8Path::new(CASES_DIR);
+    let mut listing = InputListing::new();
+    if !dir.is_dir(root) {
+        return Ok(listing);
+    }
+    collect_dir(dir, root, &mut listing)?;
+    Ok(listing)
+}
+
+/// Recursively collect files under `relative`, sorted by path.
+fn collect_dir(
+    dir: &Dir,
+    relative: &Utf8Path,
+    listing: &mut InputListing,
+) -> Result<(), LoadError> {
+    let entries = dir
+        .read_dir(relative)
+        .map_err(|err| read_error(relative, &err))?;
+    for entry in entries {
+        let dir_entry = entry.map_err(|err| read_error(relative, &err))?;
+        let name = dir_entry
+            .file_name()
+            .map_err(|err| read_error(relative, &err))?;
+        let path = relative.join(&name);
+        let file_type = dir_entry
+            .file_type()
+            .map_err(|err| read_error(&path, &err))?;
+        if file_type.is_dir() {
+            collect_dir(dir, &path, listing)?;
+        } else {
+            let bytes = dir.read(&path).map_err(|err| read_error(&path, &err))?;
+            listing.insert(path.to_string(), bytes);
+        }
+    }
+    Ok(())
+}
+
+/// A read error naming the path without content.
+fn read_error(path: &Utf8Path, err: &std::io::Error) -> LoadError {
+    LoadError::Read {
+        path: path.to_string(),
+        reason: err.to_string(),
+    }
+}
+
+/// Open the corpus directory `root` as a capability handle.
+pub(crate) fn open_corpus(root: &Utf8Path) -> std::io::Result<Dir> {
+    Dir::open_ambient_dir(root, ambient_authority())
+}

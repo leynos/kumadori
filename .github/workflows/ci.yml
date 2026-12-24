@@ -132,3 +132,31 @@ jobs:
           all-targets: 'true'
           all-features: 'true'
           doctests: 'true'
+
+  msrv:
+    name: Fresh-resolution build
+    # Not a required check: it needs the registry and is not part of
+    # `make all`. It proves the crate builds against a lockfile resolved
+    # without the committed one, on the declared rust-version or, while none
+    # is declared, on the channel pinned in rust-toolchain.toml.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231
+        with:
+          persist-credentials: false
+      - name: Setup Rust
+        uses: leynos/shared-actions/.github/actions/setup-rust@1123a35f1cc7810f65bfffa5ea4c8b981d6c0090
+        with:
+          install-mold: 'true'
+      - name: Setup uv
+        uses: astral-sh/setup-uv@12d13f90bc3a5a1971bebad4beb09a4dfa962e91
+      # `scripts/msrv_check.py` resolves a lockfile with the rust-version-aware
+      # fallback resolver, builds every target with the chosen compiler, and
+      # restores the committed Cargo.lock on every exit path.
+      - name: Build against a fresh resolution
+        run: make msrv

@@ -1,0 +1,5 @@
+---
+source: tests/corpus_contract/document_tests.rs
+expression: rendered
+---
+missing-gap: case netsuke-R3: gap statement is missing or blank

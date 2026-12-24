@@ -296,8 +296,12 @@ separately from passes.
 - [x] (2026-12-24 19:40Z) `EP-M1` Consumer baselines refreshed and recorded in
   `docs/consumer-baselines.md`; the citation check printed `ok` for all 42
   cited ranges; `make markdownlint`, `make nixie`, and `make check-fmt` pass.
-- [ ] `EP-M2` Corpus contract validator proven against derived fault
-  manifests; `Cargo.lock` tracked and the fresh-resolution check in place.
+- [x] (2026-12-24 21:50Z) `EP-M2` Corpus contract validator proven against
+  derived fault manifests; `Cargo.lock` tracked and the fresh-resolution check
+  in place. 129 `corpus_contract` tests and 28 script tests pass; `make msrv`
+  builds a fresh resolution on the pinned channel and restores `Cargo.lock`;
+  `make fmt`, `make lint`, `make markdownlint`, `make nixie`, and
+  `make test-workflow-contracts` pass.
 - [ ] `EP-M3` Shared corpus populated for both consumers; roadmap 1.1.1
   evidence complete.
 - [ ] `EP-M4` Boundary decision package and dependency gate ready for the
@@ -414,6 +418,32 @@ separately from passes.
   `leynos/agent-helper-scripts` at `826ba3803b`, not the
   `leynos/df12-documentation-skills` head; `leynos/agent-helper-scripts`
   declares no licence. Impact: recorded in the register's non-consumer table.
+
+- Observation (`EP-M2`): `panic_in_result_fn` fires on an `assert_eq!` inside
+  a `#[test] fn -> Result<(), String>`, and `too_many_lines` flags a single
+  114-line `match`. Evidence: the probe in `/tmp/kumadori-probe` and the first
+  `make lint` run. Impact: the behaviour tests return errors through helpers
+  instead of asserting in `Result`-returning bodies, the mutation generator is
+  split per consumer, and the fault sort key and shape tables use small named
+  helpers. `Checks` stores a disabled set rather than six booleans, which
+  `clippy` flagged as `more than 3 bools in a struct`.
+- Observation (`EP-M2`): the `toml` 0.9 `Display` form quotes the offending
+  source line, while `message()` and `span()` do not. Evidence: a probe of
+  malformed, unknown-field, and unknown-variant inputs; the canary test shows
+  the raw error contains a canary on the faulty line and the rendered
+  `LoadError` does not. Impact: `load.rs` renders its own message from
+  `message()` and a computed line and column, never `Display`, and
+  `LoadError::Syntax` carries no input text.
+- Observation (`EP-M2`): probes of `toml::de::Error` showed it names an
+  unknown enumeration value as `unknown variant`, and that a field-path prefix
+  (`unknown field`) appears when the whole document is deserialized at once.
+  Impact: `shape_error` parses that message prefix for the field or value name
+  and still reduces every other shape fault to a location-only `InvalidShape`,
+  so the canary cannot leak through a type error.
+- Observation (`EP-M2`): `insta` writes an `assertion_line` metadata line
+  into a new `.snap`; accepting via `cargo insta accept` leaves it out, so
+  committed snapshots do not carry line numbers and remain stable after
+  `cargo fmt` moves the assertion.
 
 ## Decision log
 
@@ -576,6 +606,26 @@ separately from passes.
 - D19. Decision: pull request #22 carries the implementation, and a separate
   implementing agent does the work. Date/Author: 2026-12-24, maintainer's
   decision.
+- D20. Decision: the resolved development dependency versions at `EP-M2` are
+  `rstest` 0.26.1, `rstest-bdd` 0.6.1, `rstest-bdd-macros` 0.6.1, `googletest`
+  0.14.4, `pretty_assertions` 1.4.1, `proptest` 1.12.0, `insta` 1.49.0, `serde`
+  1.0.230, `toml` 0.9.12+spec-1.1.0, `thiserror` 2.0.24, `cap-std` 3.4.6, and
+  `camino` 1.2.6, each with the caret requirement `cargo add --dev` wrote.
+  `Cargo.lock` records this graph and is tracked from this milestone.
+  Date/Author: 2026-12-24, implementing agent.
+- D21. Escalation request: the `EP-M2` code size exceeds the 2,900-line
+  tolerance. Measured against `origin/main` at the `EP-M2` milestone, the
+  `tests`, `scripts`, and `Makefile` class is 5,858 net lines (27
+  `corpus_contract` modules, 2 script files, 1 feature file, and the Makefile),
+  while the plan's estimate was 1,100 lines for the validator, rendering, and
+  tests plus 350 for the script and its tests. The size comes from the plan's
+  own requirements: 47 typed fault variants with one documented variant each,
+  21 mutation classes, the fault tables and ablation table, `rstest-bdd`
+  scenarios, `insta` snapshots, and small functions forced by the repository's
+  Clippy thresholds. Trimming to 2,900 would mean dropping required tests or
+  the per-variant documentation. The maintainer is asked to raise the code
+  tolerance for step 1.1; `EP-M3` will add the corpus manifest and inputs,
+  estimated at 850 more lines. Date/Author: 2026-12-24, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1609,6 +1659,34 @@ here by milestone.
 - `EP-M1` (2026-12-24): the design pin table is now historical; the register
   holds the refreshed pins. `docs/kumadori-design.md` §1.1 points to it and
   corrects the sentence about tracker #1104 to match the tracker body.
+- `EP-M2` (2026-12-24): red transcript against a `validate` stub returning
+  `Ok(())`: 29 of 33 validator rows failed and scenarios 2 to 8 failed 6 of 7,
+  the passing rows being the admissible, permutation, and two non-validation
+  rows. After implementation, 129 `corpus_contract` tests pass (fmt tables,
+  ablation, mutation properties, input tables, load vocabulary, redaction
+  control, snapshots, and scenarios 2 to 8).
+  `cargo insta test --test corpus_contract --check --unreferenced=reject`
+  reports no pending or unreferenced snapshots. The ablation table disables
+  each of the six checks in turn and asserts its fault disappears and every
+  other check's does not.
+- `EP-M2` (2026-12-24): script red transcript: with the restoration block
+  removed, 6 tests fail, including the failing-build and failed-resolver rows
+  (`Cargo.lock` stays `resolved`); with it restored, all 28 pass, including the
+  stand-in environment assertions (`RUSTFLAGS` unset, `RUSTC` unset, resolver
+  `fallback`) and the two `--with` packages pinned in the `test-scripts` recipe.
+  `make msrv` prints
+  `no package.rust-version is
+  declared; using the pinned channel nightly-2026-12-10 from
+  rust-toolchain.toml (fresh-resolution build, not a declared minimum
+  supported Rust version)`,
+  resolves 219 packages, checks every target, and leaves `Cargo.lock` unchanged
+  (`git status --short Cargo.lock` empty).
+- `EP-M2` (2026-12-24): `tests/stub.rs` deleted; `.gitattributes` marks
+  `tests/corpus/cases/** -text`; `typos.local.toml` excludes
+  `tests/corpus/cases/**` and `tests/**/snapshots/**`; `typos.toml` regenerated
+  and committed. The observation-kind table lives in
+  `docs/consumer-baselines.md` §1.4 between `corpus-observation-kinds` markers;
+  the loader test compares it with the enumeration.
 
 ## Interfaces and dependencies
 
