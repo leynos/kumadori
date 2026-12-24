@@ -1,0 +1,27 @@
+# Dependency-boundary policy for Kumadori.
+#
+# `make check-boundary` runs `cargo deny --offline check bans` over this
+# manifest and the controls in tests/boundary-controls/. The same ban list is
+# recorded as normative text in docs/adrs/adr-0001-analysis-policy-boundary.md
+# between `boundary-deny-list` markers; tests/boundary_list.rs asserts the two
+# lists are equal.
+
+[graph]
+# Development dependencies are excluded from the ban check: a test-only crate
+# may reach a banned package without entering the library's normal closure.
+exclude-dev = true
+
+[bans]
+# Multiple versions are allowed so ordinary dependency convergence work does
+# not need a policy change; only the named packages are excluded.
+multiple-versions = "allow"
+deny = [
+  { crate = "regorus" },
+  { crate = "brush-core" },
+  { crate = "brush-shell" },
+  { crate = "brush-interactive" },
+  { crate = "netsuke" },
+  { crate = "diapason-core" },
+  { crate = "diapason-policy" },
+  { crate = "vtcode-core" },
+]

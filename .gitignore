@@ -3,6 +3,9 @@ target/
 __pycache__/
 *.pyc
 
+# Control crates are built in place; their lockfiles are not committed.
+tests/boundary-controls/**/Cargo.lock
+
 # Untracked cache of the estate-wide en-GB-oxendict dictionary.
 .typos-oxendict-base.json
 .typos-oxendict-base.toml

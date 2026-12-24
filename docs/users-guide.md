@@ -169,6 +169,14 @@ The generated `Makefile` exposes these public targets:
 - `make build` builds the debug target.
 - `make release` builds the release target.
 - `make coverage` writes `lcov.info` using `cargo llvm-cov` and `lld`.
+- `make check-boundary` runs `cargo deny --offline check bans` over the
+  repository and the control crates in `tests/boundary-controls/`, using
+  `deny.toml`. It accepts the library and a development-only control, and
+  requires the direct and transitive controls to exit with status 2 and an
+  `error[banned]` diagnostic naming the banned package. It is part of
+  `make all` and, unlike `make audit`, it checks only the normal dependency
+  closure and runs for Dependabot pull requests. It needs `cargo-deny`; install
+  it with `cargo binstall cargo-deny`.
 - `make audit` derives the Rust workspace root with `cargo metadata` and runs
   `cargo audit` once from that root. In PR CI, Dependabot runs skip
   `make audit` and the audit-only setup when `github.actor` is
@@ -187,8 +195,8 @@ The generated `Makefile` exposes these public targets:
   generated but tracked output: commit it alongside the rest of the project.
 - `make nixie` validates Mermaid diagrams.
 
-Install `clang`, `lld`, `mold`, `python3`, and `cargo-audit` before running the
-full generated workflow locally on Linux.
+Install `clang`, `lld`, `mold`, `python3`, `cargo-audit`, and `cargo-deny`
+before running the full generated workflow locally on Linux.
 
 ### CodeScene coverage
 

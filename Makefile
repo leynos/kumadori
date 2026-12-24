@@ -1,4 +1,4 @@
-.PHONY: help all clean test test-ui test-scripts msrv build release coverage lint lint-actions lint-shell lint-yaml fmt check-fmt markdownlint spelling test-workflow-contracts nixie audit rust-audit install-build-tools check-build-tools check-rust-toolchain check-coverage-tools
+.PHONY: help all clean test test-ui test-scripts msrv build release coverage lint lint-actions lint-shell lint-yaml fmt check-fmt markdownlint spelling test-workflow-contracts nixie audit rust-audit check-boundary install-build-tools check-build-tools check-rust-toolchain check-coverage-tools
 
 SHELL := bash
 
@@ -81,6 +81,7 @@ NIXIE ?= nixie
 YAMLLINT ?= yamllint
 ACTIONLINT ?= actionlint
 SHELLCHECK ?= shellcheck
+CARGO_DENY ?= cargo-deny
 TYPOS_CONFIG_BUILDER_VERSION ?= v0.1.3
 TYPOS_CONFIG_BUILDER = uv tool run --python 3.14 --from \
 	"git+https://github.com/leynos/typos-config-builder.git@$(TYPOS_CONFIG_BUILDER_VERSION)" \
@@ -107,7 +108,7 @@ CV005_CONTRACTS = $(UV) tool run --python 3.13 \
 build: target/debug/$(TARGET) ## Build debug binary
 release: check-rust-toolchain target/release/$(TARGET) ## Build release binary
 
-all: check-fmt lint test test-ui test-scripts test-workflow-contracts ## Perform a comprehensive check of code
+all: check-fmt lint test test-ui test-scripts test-workflow-contracts check-boundary ## Perform a comprehensive check of code
 	+$(MAKE) spelling
 
 install-build-tools: ## Install the pinned Rust toolchain and mold linker
@@ -193,6 +194,17 @@ lint-actions: ## Lint GitHub Actions workflows and their shell scripts
 	  exit 1; \
 	fi
 	@$(ACTIONLINT) -shellcheck=$(SHELLCHECK)
+
+# Dependency-boundary gate: `cargo deny --offline check bans` over the
+# repository and the controls in tests/boundary-controls/. Unlike `make audit`,
+# which reports advisories for the whole lockfile, this checks only whether the
+# normal dependency closure names a banned package.
+check-boundary: ## Check the normal dependency closure against deny.toml
+	@if ! command -v $(CARGO_DENY) >/dev/null 2>&1; then \
+	  echo "cargo-deny is required to check the dependency boundary; install it with: cargo binstall cargo-deny" >&2; \
+	  exit 1; \
+	fi
+	@bash scripts/check-boundary.sh
 
 lint-shell: ## Lint tracked shell scripts
 	@if ! command -v $(SHELLCHECK) >/dev/null 2>&1; then \

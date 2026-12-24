@@ -44,6 +44,7 @@ compact and omits build output such as `target/`.
 │   └── ...
 ├── scripts/
 │   ├── build-tools-common.sh
+│   ├── check-boundary.sh
 │   ├── check-build-tools.sh
 │   ├── exclude-ui-targets.sh
 │   ├── install-build-tools.sh
@@ -53,6 +54,14 @@ compact and omits build output such as `target/`.
 ├── src/
 │   └── lib.rs
 ├── tests/
+│   ├── boundary-controls/
+│   │   ├── lib.rs
+│   │   ├── dev-only/
+│   │   ├── direct/
+│   │   ├── middle/
+│   │   ├── regorus/
+│   │   └── transitive/
+│   ├── boundary_list.rs
 │   ├── corpus/
 │   │   ├── cases/
 │   │   ├── baselines.toml
@@ -72,6 +81,7 @@ compact and omits build output such as `target/`.
 ├── Cargo.lock
 ├── Cargo.toml
 ├── LICENSE
+├── deny.toml
 ├── Makefile
 ├── README.md
 ├── clippy.toml
@@ -139,12 +149,19 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
   surface.
 
 - `scripts/`: Holds the build-tool installer, the read-only checker shared by
-  the Make targets, and `msrv_check.py`, the fresh-resolution check behind
-  `make msrv`.
+  the Make targets, `check-boundary.sh` behind `make check-boundary`, and
+  `msrv_check.py`, the fresh-resolution check behind `make msrv`.
 - `scripts/tests/`: Holds the `pytest` suite for `msrv_check.py`, run by
   `make test-scripts`.
 - `tests/`: Holds integration and behavioural tests that exercise public
   behaviour.
+- `tests/boundary-controls/`: Minimal control crates, each sharing one empty
+  `lib.rs`, that reach a local package named `regorus` directly, transitively,
+  or only as a development dependency; `scripts/check-boundary.sh` runs
+  `cargo deny --offline check bans` over them. Their `Cargo.lock` files are
+  ignored.
+- `tests/boundary_list.rs`: Asserts that the ban list in `deny.toml` equals the
+  normative list between the markers in ADR 0001.
 - `tests/corpus/`: The shared consumer conformance corpus: byte-exact inputs
   under `cases/`, the baseline register `baselines.toml`, and the case and
   waiver manifest `manifest.toml`.
@@ -165,6 +182,8 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
   builds without it.
 - `Cargo.toml`: Defines package metadata, dependencies, lint policy, and Cargo
   configuration.
+- `deny.toml`: The dependency-boundary policy that `make check-boundary` runs
+  with `cargo deny --offline check bans`.
 - `.gitattributes`: Marks corpus inputs `-text` so their bytes are preserved;
   `make lint-shell` skips them because they are data, not scripts.
 - `LICENSE`: Records the project licence text.

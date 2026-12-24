@@ -309,8 +309,14 @@ separately from passes.
   register and traceability matrix are in `docs/consumer-baselines.md` §1.5;
   scenario 1, the `L-2` document-agreement test, and the `INV-8` witness test
   pass; roadmap 1.1.1 is ticked.
-- [ ] `EP-M4` Boundary decision package and dependency gate ready for the
-  maintainer's acceptance instruction.
+- [x] (2026-12-25 00:20Z) `EP-M4` Boundary decision package and dependency
+  gate ready for the maintainer's acceptance instruction: ADR 0001 carries the
+  reuse inventory, the serialized-boundary answer, the ban list between
+  markers, and the compiler item, still `Proposed`; `deny.toml`,
+  `scripts/check-boundary.sh`, the `make check-boundary` target (in
+  `make all`), and the CI step are in place; `tests/boundary_list.rs` asserts
+  list equality and wiring; design §3, GAP1/GAP6, and Q4 cite the answer; no
+  gap is closed.
 - [ ] `EP-M5` Maintainer's acceptance instruction recorded; roadmap 1.1.2
       evidence complete.
 
@@ -456,6 +462,18 @@ separately from passes.
   after adding the corpus. Impact: the variant carries an explicit
   `#[serde(rename = "powershell")]`; the closed `Dialect` spelling now matches
   Table 5's dialect column.
+- Observation (`EP-M4`): the planning probe of `cargo-deny` ran each control
+  from its own directory;
+  `cargo deny --manifest-path <control>/Cargo.toml --offline check bans` works
+  from the repository root and checks each control's own graph, so
+  `scripts/check-boundary.sh` needs no `cd` per control (it `cd`s once to the
+  repository root). Evidence: a run of the script before and after the `cd` was
+  added; both printed the four expected lines.
+- Observation (`EP-M4`): with the `deny` array emptied, `make check-boundary`
+  fails the two rejecting controls (`exit 0` where `2` was required) while the
+  repository and `dev-only` controls still pass; restoring the list makes the
+  script exit 0. Evidence: the red transcript run and its restoration; recorded
+  in `Artefacts and notes`.
 - Observation (`EP-M3`): the first `make all` after adding the corpus failed
   `lint-shell` on 34 new `tests/corpus/cases/*.sh` inputs (ShellCheck SC2148,
   SC1073/SC1072, SC1044). Evidence: the `make all` log; the inputs are
@@ -680,6 +698,23 @@ separately from passes.
   per-file ShellCheck directives, which would add lines to every fixture and
   change the lengths the manifest records. Date/Author: 2026-12-24,
   implementing agent.
+- D26. Decision: `tests/boundary-controls/` holds six files: one shared empty
+  `lib.rs` and five package manifests (`regorus`, `middle`, `direct`,
+  `transitive`, `dev-only`), each control pointing `[lib] path` at the shared
+  file. Rationale: the plan's file-count estimate allows six control files;
+  with a separate `src/lib.rs` per package the controls would be nine, and
+  three transitive control directories would each need a manifest and a source
+  file. Cargo resolves a `[lib] path` outside the package directory, confirmed
+  by `cargo metadata` and by `make check-boundary`. Rejected alternative: three
+  self-contained controls with path dependencies on a fourth package, which
+  adds files without changing what the controls prove. Date/Author: 2026-12-25,
+  implementing agent.
+- D27. Decision: the ADR's reuse inventory records the baseline and derived
+  evidence state per row, and its serialized-boundary section states the
+  maintainer's 2026-12-24 three-part answer while the ADR stays `Proposed`. The
+  `boundary-deny-list` markers wrap the normative ban list, and
+  `tests/boundary_list.rs` asserts equality with `deny.toml` and checks the
+  control wiring. Date/Author: 2026-12-25, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1751,6 +1786,13 @@ here by milestone.
   now has 137 tests, including scenario 1 and seven tests over the committed
   corpus; the document-agreement test fails on a changed matrix cell and names
   both values.
+- `EP-M4` (2026-12-25): `make check-boundary` red transcript with an empty
+  `deny` array: `direct` and `transitive` were accepted (exit 0) so the script
+  failed them, while the repository and `dev-only` passed; with the list
+  restored the script exits 0 and prints `ok` for the repository, `direct`,
+  `transitive`, and `dev-only`. `tests/boundary_list.rs` has 4 tests; the ADR's
+  reuse inventory rows each name a baseline and state (`D27`). No gap or open
+  question is marked closed; the ADR status is still `Proposed`.
 
 ## Interfaces and dependencies
 

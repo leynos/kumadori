@@ -114,6 +114,31 @@ outside that table is a fault. A case whose relation is
 change their bytes, and `typos.local.toml` excludes corpus inputs and snapshot
 files from the spelling gate.
 
+### Dependency boundary
+
+`make check-boundary` runs `scripts/check-boundary.sh`, which invokes
+`cargo deny --offline check bans` (cargo-deny 0.22.1) against the repository's
+own manifest and against the control crates in `tests/boundary-controls/`.
+`deny.toml` sets `[graph] exclude-dev = true`, so only the library's normal
+dependency closure is checked, and lists the excluded packages. The check
+passes when the repository and the `dev-only` control are accepted (exit 0),
+and the `direct` and `transitive` controls fail with exit status 2 and an
+`error[banned]` diagnostic naming `regorus`. A missing tool, a manifest error,
+or any other exit status fails the gate; rejection is recognized only by the
+status code and the diagnostic text.
+
+`make check-boundary` is part of `make all` and runs in CI for every pull
+request, Dependabot included. It differs from `make audit`: `make audit`
+reports published advisories across the whole lockfile, including development
+dependencies, while `make check-boundary` checks a name list over the normal
+closure only. A name-based ban cannot express whether a differently named crate
+performs equivalent authority-bearing work, which feature of a permitted crate
+is used, or whether library code launches a process or reaches the network;
+those rest on review and capability tests.
+
+The normative list lives between `boundary-deny-list` markers in ADR 0001, and
+`tests/boundary_list.rs` asserts that `deny.toml`'s list equals it.
+
 ## Tooling
 
 ### Polonius borrow checker

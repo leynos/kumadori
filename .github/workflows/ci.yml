@@ -87,6 +87,14 @@ jobs:
       # the bootstrap cache and the no-source-fallback policy.
       - name: Install Whitaker
         uses: leynos/shared-actions/.github/actions/install-whitaker@0eabb6bc07148981de5da395e30cd78d83f5c7c2
+      # The boundary gate runs for Dependabot pull requests too: its result
+      # does not depend on newly published advisories.
+      - name: Install cargo-deny
+        env:
+          RUSTFLAGS: ""
+        run: cargo binstall --no-confirm --locked cargo-deny@0.22.1
+      - name: Check the dependency boundary
+        run: make check-boundary
       - name: Audit dependencies
         if: github.actor != 'dependabot[bot]'
         run: make audit
