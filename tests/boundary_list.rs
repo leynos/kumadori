@@ -201,6 +201,17 @@ fn the_controls_reach_regorus_through_the_expected_dependency_kinds() {
     );
 }
 
+/// The text of the named step in a workflow file, up to the next step.
+fn workflow_step<'a>(workflow: &'a str, name: &str) -> &'a str {
+    let marker = format!("- name: {name}");
+    workflow
+        .split_once(&marker)
+        .map_or("", |(_, step)| step)
+        .split("\n      - ")
+        .next()
+        .unwrap_or_default()
+}
+
 #[test]
 fn the_gate_is_wired_into_make_all_and_ci() {
     let makefile = read_file("Makefile").expect("the Makefile must be readable");
@@ -225,19 +236,33 @@ fn the_gate_is_wired_into_make_all_and_ci() {
         "the check-boundary recipe must run scripts/check-boundary.sh, got `{recipe}`"
     );
     let workflow = read_file(".github/workflows/ci.yml").expect("ci.yml must be readable");
-    let step = workflow
-        .split_once("- name: Check the dependency boundary")
-        .map_or("", |(_, step)| step)
-        .split("\n      - ")
-        .next()
-        .unwrap_or_default();
+    let boundary = workflow_step(&workflow, "Check the dependency boundary");
     assert!(
-        step.contains("run: make check-boundary"),
+        boundary.contains("run: make check-boundary"),
         "the CI workflow must run make check-boundary"
     );
     assert!(
-        !step.contains("if:"),
-        "the check-boundary step must run for Dependabot pull requests too, got `{step}`"
+        !boundary.contains("if:"),
+        "the check-boundary step must run for Dependabot pull requests too, got `{boundary}`"
+    );
+    // `cargo deny --offline` runs `cargo metadata`, which needs every crate in
+    // Cargo.lock already in the cache; a fresh runner has fetched nothing yet,
+    // so an unfetched tree failed the gate in CI at 903d3e7.
+    let fetch = workflow_step(&workflow, "Fetch locked dependencies");
+    assert!(
+        fetch.contains("run: cargo fetch --locked"),
+        "the CI workflow must fetch the locked dependencies for the offline boundary check, got \
+         `{fetch}`"
+    );
+    assert!(
+        !fetch.contains("if:"),
+        "the locked fetch must run for Dependabot pull requests too, got `{fetch}`"
+    );
+    let fetch_at = workflow.find("Fetch locked dependencies");
+    let boundary_at = workflow.find("Check the dependency boundary");
+    assert!(
+        matches!((fetch_at, boundary_at), (Some(fetch_pos), Some(boundary_pos)) if fetch_pos < boundary_pos),
+        "the locked fetch must precede the boundary check in the CI workflow"
     );
     let ignore = read_file(".gitignore").expect(".gitignore must be readable");
     assert!(

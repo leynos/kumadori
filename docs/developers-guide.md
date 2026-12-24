@@ -128,13 +128,17 @@ or any other exit status fails the gate; rejection is recognized only by the
 status code and the diagnostic text.
 
 `make check-boundary` is part of `make all` and runs in CI for every pull
-request, Dependabot included. It differs from `make audit`: `make audit`
-reports published advisories across the whole lockfile, including development
-dependencies, while `make check-boundary` checks a name list over the normal
-closure only. A name-based ban cannot express whether a differently named crate
-performs equivalent authority-bearing work, which feature of a permitted crate
-is used, or whether library code launches a process or reaches the network;
-those rest on review and capability tests.
+request, Dependabot included. The CI job runs `cargo fetch --locked` before it,
+because `cargo deny --offline` invokes `cargo metadata` and fails when a crate
+in `Cargo.lock` is absent from the cache; a fresh runner has fetched nothing.
+Locally the cache is usually warm from a build, but a cold cache needs the same
+fetch first. It differs from `make audit`: `make audit` reports published
+advisories across the whole lockfile, including development dependencies, while
+`make check-boundary` checks a name list over the normal closure only. A
+name-based ban cannot express whether a differently named crate performs
+equivalent authority-bearing work, which feature of a permitted crate is used,
+or whether library code launches a process or reaches the network; those rest
+on review and capability tests.
 
 The normative list lives between `boundary-deny-list` markers in ADR 0001, and
 `tests/boundary_list.rs` asserts that `deny.toml`'s list equals it.

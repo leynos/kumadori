@@ -89,6 +89,11 @@ jobs:
         uses: leynos/shared-actions/.github/actions/install-whitaker@0eabb6bc07148981de5da395e30cd78d83f5c7c2
       # The boundary gate runs for Dependabot pull requests too: its result
       # does not depend on newly published advisories.
+      # `cargo deny --offline` runs `cargo metadata`, which needs every crate
+      # in Cargo.lock already in the Cargo cache; the earlier steps install
+      # tools only. Fetching here also warms the cache for the test lane.
+      - name: Fetch locked dependencies
+        run: cargo fetch --locked
       - name: Install cargo-deny
         env:
           RUSTFLAGS: ""

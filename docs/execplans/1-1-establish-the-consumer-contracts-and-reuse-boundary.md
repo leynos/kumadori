@@ -488,6 +488,17 @@ separately from passes.
   redirection rule; the redirection contract is lines 268–272 of the same
   document. Impact: `diapason-r1-redirection` cites lines 268–272; every other
   citation was checked line by line before the host-only check.
+- Observation (`EP-M4`): the first hosted CI run after the `EP-M4` push
+  (`903d3e7`) failed the new `Check the dependency boundary` step:
+  `cargo deny --offline` runs `cargo metadata`, which needs every crate in
+  `Cargo.lock` in the Cargo cache, and the fresh runner had fetched none of
+  them: `failed to download winapi-util v0.1.11` and `encode_unicode v1.0.0`.
+  Evidence: run 51684329324, `build-test` job. The three controls passed
+  because they depend only on local path packages. Impact: the CI job runs
+  `cargo fetch --locked` before the boundary check (`D28`);
+  `tests/boundary_list.rs` asserts the step is present, unconditional, and
+  ordered before the check. The local `make all` passed because the host cache
+  is warm.
 
 ## Decision log
 
@@ -715,6 +726,15 @@ separately from passes.
   `boundary-deny-list` markers wrap the normative ban list, and
   `tests/boundary_list.rs` asserts equality with `deny.toml` and checks the
   control wiring. Date/Author: 2026-12-25, implementing agent.
+- D28. Decision: the CI job runs `cargo fetch --locked` immediately before the
+  boundary check. Rationale: `cargo deny --offline` invokes `cargo metadata`,
+  which fails when a crate in `Cargo.lock` is absent from the Cargo cache; a
+  fresh CI runner has fetched nothing because the steps above install tools
+  only. The fetch is unconditional so Dependabot pull requests run the same
+  gate, and it also warms the cache for the test lane. Rejected alternative:
+  dropping `--offline` in CI, which would let the check resolve crates not in
+  the lockfile and hide network dependence. Date/Author: 2026-12-25,
+  implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1793,6 +1813,13 @@ here by milestone.
   `transitive`, and `dev-only`. `tests/boundary_list.rs` has 4 tests; the ADR's
   reuse inventory rows each name a baseline and state (`D27`). No gap or open
   question is marked closed; the ADR status is still `Proposed`.
+- `EP-M4` repair (2026-12-25): hosted run 51684329324 on `903d3e7` failed the
+  `Check the dependency boundary` step with
+  `failed to download winapi-util v0.1.11` and `encode_unicode v1.0.0` from
+  `cargo metadata` under `--offline`; the controls passed. The workflow gained
+  `Fetch locked dependencies` (`cargo fetch --locked`) before the check, and
+  `tests/boundary_list.rs` asserts the step's presence, lack of an `if:`
+  condition, and order.
 
 ## Interfaces and dependencies
 
