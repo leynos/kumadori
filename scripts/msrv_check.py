@@ -61,6 +61,7 @@ class RemovalError(Exception):
     """Raised when a generated lockfile cannot be removed; there is no backup."""
 
 
+@dataclasses.dataclass(frozen=True)
 class Compiler:
     """The compiler a run uses and why it was chosen.
 
@@ -73,10 +74,8 @@ class Compiler:
         when the pinned channel was used instead.
     """
 
-    def __init__(self, version: str, declared: bool) -> None:
-        """Record the chosen compiler and whether the manifest declared it."""
-        self.version = version
-        self.declared = declared
+    version: str
+    declared: bool
 
     def report(self) -> str:
         """Describe the choice for the run's output."""
@@ -155,18 +154,7 @@ def resolve_compiler(
 
 
 def commands_for(version: str) -> list[list[str]]:
-    """Return the commands that install, resolve and build at ``version``.
-
-    Parameters
-    ----------
-    version:
-        Toolchain version passed to rustup and Cargo's ``+<version>`` selector.
-
-    Returns
-    -------
-    list[list[str]]
-        The install, lockfile-generation, and locked-check commands, in order.
-    """
+    """Return the install, lockfile-generation, and locked-check commands."""
     return [
         ["rustup", "toolchain", "install", version, "--profile", "minimal"],
         ["cargo", f"+{version}", "generate-lockfile"],

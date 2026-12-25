@@ -12,7 +12,7 @@ CI and CodeScene are green on `ea2fbb5`; `EP-M5` awaits the maintainer's
 acceptance instruction for ADR 0001, requested once and not yet given. Three
 maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
 `D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
-code limit to 8,904 net lines and the file tolerance to 107)
+code limit to 8,892 net lines and the file tolerance to 107)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -379,6 +379,11 @@ separately from passes.
   and removal helpers are split from `restore_lockfile`, the guides state that
   an interruption is covered, and the roadmap introduction no longer says all
   tasks remain open. Full local gates pass on the repair head.
+- [x] (2026-12-25 07:30Z) Fifth CodeRabbit ExecPlan assessment follow-up
+  repaired (`D41`): `scripts/msrv_check.py` is reduced to 396 lines, within the
+  400-line file limit, and the plan's signal-recovery procedure now separates
+  recovering the tracked lockfile from recovering local backup bytes. Full
+  local gates pass on the repair head.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -869,7 +874,11 @@ separately from passes.
   the fourth assessment follow-up repair (`D40`): the same counting commands
   give code 8,904 net lines, 107 non-ExecPlan files, configuration 99 of 180,
   and documentation 765 of 800; `src/` is still unchanged. The code request
-  stays 8,904 and the file request is 107.
+  stays 8,904 and the file request is 107. Ninth addendum after the fifth
+  assessment follow-up repair (`D41`): the same counting commands give code
+  8,892 net lines, 107 non-ExecPlan files, configuration 99 of 180, and
+  documentation 765 of 800; `src/` is still unchanged. The code request drops
+  to 8,892 and the file request stays 107.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1070,6 +1079,25 @@ separately from passes.
   Validation: `make test-scripts` (40 tests), `make fmt`, `make check-fmt`, and
   the full local gate sequence on the repair head. Date/Author: 2026-12-25,
   implementing agent.
+- D41. Decision (fifth assessment follow-up repair, reply 8059451259 on
+  `5162a72`): (1) `scripts/msrv_check.py` had reached 408 lines, above the
+  400-line limit in `AGENTS.md` and this plan. `Compiler` becomes a frozen
+  dataclass and `commands_for` drops its redundant NumPy-style parameter and
+  return sections (the signature is the declaration), bringing the file to 396
+  lines without changing behaviour. (2) The interruption guidance in
+  `Convergence and recovery` said `git checkout -- Cargo.lock` recovers the
+  file after a signal; that restores the tracked version and discards
+  uncommitted local changes held in the backup. The text now distinguishes a
+  `KeyboardInterrupt`, whose handler names the backup directory so its
+  `Cargo.lock` can be copied back, from a terminating signal (`SIGTERM`,
+  `SIGKILL`) that leaves the backup under `${TMPDIR:-/tmp}/msrv-lockfile-*`,
+  gives the `ls -dt` lookup and copy procedure, and says `git checkout` is only
+  for the tracked version or a lockfile with no local changes. Ninth D29
+  addendum on the repair head: code 8,892 net lines, 107 non-ExecPlan files,
+  configuration 99 of 180, documentation 765 of 800; the code request drops to
+  8,892 and the file request stays 107. Validation: `make test-scripts` (40
+  tests), `make fmt`, `make check-fmt`, and the full local gate sequence on the
+  repair head. Date/Author: 2026-12-25, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -2104,14 +2132,21 @@ unit without affecting an earlier plateau. Negative controls are committed
 fixtures or test parameters, so no temporary defect is ever applied to the
 working tree. `scripts/check-boundary.sh` leaves only ignored lockfiles behind.
 `make msrv` attempts to restore the committed `Cargo.lock` after every run,
-pass or fail (`D38`, `D39`, `D40`); if it is interrupted by a signal,
-`git checkout -- Cargo.lock` recovers the file, and if the repository path
-cannot be restored or the copy is interrupted the script retains the backup
-directory, names it, and exits `3`, leaving any generated or partial lockfile
-at the repository path; if no lockfile was committed and the generated one
-cannot be removed, the error names the file and exits `3` with no backup. If a
-gate fails midway, fix the cause and re-run that gate, then the remainder in
-order.
+pass or fail (`D38`, `D39`, `D40`). If the repository path cannot be restored
+or the copy is interrupted, the script retains the backup directory, names it,
+and exits `3`, leaving any generated or partial lockfile at the repository
+path; if no lockfile was committed and the generated one cannot be removed, the
+error names the file and exits `3` with no backup. Recovery after a signal has
+two cases. A `KeyboardInterrupt` runs the handler: the error names the backup
+directory, and the local bytes are copied back from its `Cargo.lock` file. A
+signal that terminates the process without running the handler (`SIGTERM`,
+`SIGKILL`) leaves the backup in a `msrv-lockfile-*` directory under the system
+temporary directory; locate it with `ls -dt "${TMPDIR:-/tmp}"/msrv-lockfile-*`,
+copy its `Cargo.lock` back to the repository, and then remove the directory.
+`git checkout -- Cargo.lock` recovers only the tracked version and discards any
+uncommitted local change, so use it only when the working lockfile had no local
+changes, or when the tracked version is what is wanted. If a gate fails midway,
+fix the cause and re-run that gate, then the remainder in order.
 
 ## Artefacts and notes
 
