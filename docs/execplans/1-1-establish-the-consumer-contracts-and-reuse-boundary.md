@@ -5,8 +5,9 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (maintainer instructed implementation on 2026-12-24; the
-implementing agent has started)
+Status: BLOCKED (`EP-M1`–`EP-M4` are complete and hosted CI is green on
+`2ecdf7b`; `EP-M5` awaits the maintainer's acceptance instruction for ADR 0001,
+requested once and not yet given)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -317,8 +318,10 @@ separately from passes.
   `make all`), and the CI step are in place; `tests/boundary_list.rs` asserts
   list equality and wiring; design §3, GAP1/GAP6, and Q4 cite the answer; no
   gap is closed.
-- [ ] `EP-M5` Maintainer's acceptance instruction recorded; roadmap 1.1.2
-      evidence complete.
+- [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
+      instruction has not been given. ADR 0001 stays `Proposed` and roadmap
+      task 1.1.2 stays unticked until the maintainer instructs acceptance
+      (`D6`, `D30`).
 
 ## Surprises & discoveries
 
@@ -733,15 +736,53 @@ separately from passes.
   only. The fetch is unconditional so Dependabot pull requests run the same
   gate, and it also warms the cache for the test lane. Rejected alternative:
   dropping `--offline` in CI, which would let the check resolve crates not in
-  the lockfile and hide network dependence. Date/Author: 2026-12-25,
+  the lockfile and hide network dependence. This is not a tool installation, so
+  it does not breach the workflow tolerance, which limits the cargo-deny wiring
+  to a `cargo binstall` step. Date/Author: 2026-12-25, implementing agent.
+- D29. Escalation request: the delivered change exceeds two plan tolerances.
+  Measured against `origin/main` at `2ecdf7b` with the plan's commands: code is
+  7,431 net lines against the 2,900 limit (the provisional 7,500 of `D22` holds
+  it), and 99 non-ExecPlan files changed against the 92 limit. Configuration is
+  95 net lines of 180, documentation 711 of 800, `src/` is unchanged, and
+  `Cargo.toml` gains only the authorized development dependencies. The excess
+  comes from the plan's own required tests and corpus: 137 `corpus_contract`
+  tests in 27 modules, 40 corpus inputs, 28 script tests, 4 `boundary_list`
+  tests, and 6 control fixtures. The maintainer is asked to raise the code
+  tolerance to 7,500 and the file tolerance to 105. Date/Author: 2026-12-25,
   implementing agent.
+- D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
+  task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
+  acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
+  status changes only on the maintainer's instruction, recorded in `D6`, is not
+  satisfied. The active Lody session holds only the `/goal` directive, the
+  parent planning session's decisions predate `EP-M4`, and an interactive
+  question is refused by the permission layer
+  (`Tool permission request failed: Error: Tool use aborted`). The `EP-M4`
+  package is reported once with this handoff; on an acceptance instruction
+  `EP-M5` runs as written, and on a decline the PR may merge with the ADR
+  `Proposed` and task 1.1.2 open. Date/Author: 2026-12-25, implementing agent.
 
 ## Outcomes & retrospective
 
-Not yet started. At completion, compare the delivered corpus and decision
-record against the purpose above, and reconcile every discovery with
-`docs/terms-of-reference.md`, `docs/kumadori-design.md`, and the ADR before
-setting the status to `COMPLETE`.
+Partly delivered and blocked on `EP-M5`. The three observations promised in the
+purpose are in place: `docs/consumer-baselines.md` lists every consumer source
+with a full commit identifier, inspection date, and evidence state;
+`tests/corpus/` holds 40 byte-exact inputs and a manifest whose cases cover
+R1–R7 with one waiver and one recorded gap, validated by 137 tests including
+the document-agreement control; and ADR 0001 records the reuse inventory, the
+serialized-boundary answer, and the ban list, which `make check-boundary`
+enforces against the repository and four controls. Step 1.1.1 is ticked in
+`docs/roadmap.md`. Step 1.1.2 is not: ADR 0001 is still `Proposed`, the
+maintainer's acceptance instruction has not been given, and the design, terms
+of reference, and Q4 cite the serialized-boundary answer while leaving GAP1,
+GAP6, and Q4 open on the format. `make all`, `make audit`, `make msrv`,
+`make markdownlint`, `make nixie`, and hosted CI run 51690323513 pass on
+`2ecdf7b`. The tolerances are exceeded as recorded in `D21`, `D22`, and `D29`.
+No discovery contradicts `docs/terms-of-reference.md`,
+`docs/kumadori-design.md`, or the ADR; each correction to a planning-time
+assumption and each gate surprise is recorded in `Surprises & discoveries`. The
+status remains `BLOCKED` rather than `COMPLETE` until `EP-M5` records the
+maintainer's instruction.
 
 ## Context and orientation
 
@@ -1923,3 +1964,8 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   pin; they are now the first, `implemented` demonstration of Netsuke's needs
   (`D17`). Budgets rose for the added script, tests, and CI job; `EP-M2` grew
   and milestone order is unchanged.
+- 2026-12-25: Recorded the completed `EP-M4` package and the hosted CI repair
+  (`D28`); recorded the file-count and code-size escalation (`D29`) and set the
+  status to `BLOCKED` pending the maintainer's acceptance instruction for
+  `EP-M5` (`D30`). The remaining work is `EP-M5` alone; no requirement,
+  milestone, or milestone order changed.
