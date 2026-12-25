@@ -5,8 +5,8 @@ This proposed roadmap translates the [technical design](kumadori-design.md) and
 into an evidence-led delivery sequence. Goals, Ideas, Steps, and Tasks (GIST)
 provide the structure: each phase tests an idea, each step answers a delivery
 question, and each task defines a reviewable increment. The roadmap promises no
-dates or release versions. All tasks remain open; documentation acceptance does
-not establish implementation completion.
+dates or release versions. A task is ticked only when its success criteria are
+met; documentation acceptance does not establish implementation completion.
 
 The
 [analysis and policy boundary ADR](adrs/adr-0001-analysis-policy-boundary.md)

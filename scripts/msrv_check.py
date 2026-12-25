@@ -6,11 +6,11 @@ own, so a new dependency release can break it without any check noticing.
 This script moves the committed lockfile aside, resolves a new one with
 Cargo's ``rust-version``-aware fallback resolver, builds every target and
 feature with the chosen compiler, and attempts to restore the committed file
-byte for byte after every run. If restoration fails, the committed bytes stay
-in a retained backup directory named in the error, and a generated or partial
-lockfile can remain at the repository path. If no lockfile was committed and
-the generated one cannot be removed, the error names the file left behind and
-no backup exists.
+byte for byte after every run. If restoration fails or is interrupted, the
+committed bytes stay in a retained backup directory named in the error, and a
+generated or partial lockfile can remain at the repository path. If no lockfile
+was committed and the generated one cannot be removed, the error names the file
+left behind and no backup exists.
 
 The compiler is the declared ``package.rust-version`` when the manifest
 declares one. Kumadori is a library that has not yet promised a minimum
@@ -254,6 +254,39 @@ def run_in(command: list[str], repo: Path) -> None:
     make_runner(os.environ)(command, repo)
 
 
+def remove_generated_lockfile(lockfile: Path) -> None:
+    """Remove a generated lockfile when none was committed.
+
+    Raises :class:`RemovalError` naming the file when it cannot be removed;
+    there is no backup to fall back on.
+    """
+    try:
+        lockfile.unlink(missing_ok=True)
+    except OSError as err:
+        message = f"cannot remove generated {lockfile}: {err}"
+        raise RemovalError(message) from err
+
+
+def copy_back(lockfile: Path, backup: Path, copy: CopyFile) -> None:
+    """Copy the backup over ``lockfile``, reporting failures and interruption.
+
+    A failed or interrupted copy can leave the destination missing, stale, or
+    partial; the retained backup is the only complete copy of the committed
+    file, so the error names it.
+    """
+    try:
+        copy(backup, lockfile)
+    except OSError as err:
+        message = f"cannot restore {lockfile}; original kept at {backup}: {err}"
+        raise RestoreError(message) from err
+    except (KeyboardInterrupt, SystemExit) as err:
+        message = (
+            f"restoration of {lockfile} interrupted ({type(err).__name__}); "
+            f"original kept at {backup}"
+        )
+        raise RestoreError(message) from err
+
+
 def restore_lockfile(
     lockfile: Path,
     backup: Path,
@@ -262,27 +295,19 @@ def restore_lockfile(
 ) -> None:
     """Put the committed lockfile back, or remove the generated one.
 
-    When the copy fails the backup is kept and named on the raised
-    :class:`RestoreError`, and the caller must not remove its directory. When
-    no lockfile was committed and the generated one cannot be removed, the
+    When the copy fails or is interrupted, the backup is kept and named on the
+    raised :class:`RestoreError`, and the caller must not remove its directory.
+    When no lockfile was committed and the generated one cannot be removed, the
     raised :class:`RemovalError` names the file left behind and claims no
     backup.
     """
     if not had_lockfile:
-        try:
-            lockfile.unlink(missing_ok=True)
-        except OSError as err:
-            message = f"cannot remove generated {lockfile}: {err}"
-            raise RemovalError(message) from err
+        remove_generated_lockfile(lockfile)
         return
     if lockfile.is_dir():
         message = f"cannot restore {lockfile}: destination is a directory; original kept at {backup}"
         raise RestoreError(message)
-    try:
-        copy(backup, lockfile)
-    except OSError as err:
-        message = f"cannot restore {lockfile}; original kept at {backup}: {err}"
-        raise RestoreError(message) from err
+    copy_back(lockfile, backup, copy)
 
 
 def check_fresh_resolution(
@@ -313,15 +338,14 @@ def check_fresh_resolution(
         for command in commands_for(compiler.version):
             runner(command, repo)
     finally:
-        keep_backup = False
+        restored = False
         try:
             restore_lockfile(lockfile, backup, had_lockfile, copy)
-        except RestoreError:
-            # The retained backup is the only copy of the committed lockfile.
-            keep_backup = True
-            raise
+            restored = True
         finally:
-            if not keep_backup:
+            # Delete the backup only after restoration succeeds; an interruption
+            # or failure leaves it as the only complete copy of the lockfile.
+            if restored or not had_lockfile:
                 shutil.rmtree(scratch, ignore_errors=True)
     return compiler
 

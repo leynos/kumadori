@@ -1,10 +1,11 @@
 """Restoration-failure tests for the fresh-resolution check's lockfile backup.
 
 The check moves the committed ``Cargo.lock`` out of the repository before
-Cargo resolves a fresh one. If copying it back fails, the backup must still
-exist and be named, and a generated lockfile can remain at the repository
-path. If no lockfile was committed and the generated one cannot be removed,
-the error names the file left behind and claims no backup.
+Cargo resolves a fresh one. If copying it back fails or is interrupted, the
+backup must still exist and be named, and a generated or partial lockfile can
+remain at the repository path. If no lockfile was committed and the generated
+one cannot be removed, the error names the file left behind and claims no
+backup.
 """
 
 from __future__ import annotations
@@ -67,7 +68,21 @@ class FailingCopy:
         raise OSError(message)
 
 
-def test_a_failed_restore_keeps_the_backup_and_names_it(tmp_path: Path) -> None:
+class InterruptedCopy:
+    """A copy stand-in interrupted part-way through, as by Ctrl-C."""
+
+    def __call__(self, backup: Path, destination: Path) -> None:
+        """Leave a partial destination and raise the interruption."""
+        destination.write_text("partial")
+        raise KeyboardInterrupt
+
+
+def backup_named_in(message: str) -> Path:
+    """The backup path the error message names after ``original kept at``."""
+    return Path(message.split("original kept at ", 1)[1].split(": ", 1)[0])
+
+
+def test_a_directory_destination_keeps_the_backup_and_names_it(tmp_path: Path) -> None:
     """When the destination is a directory, the committed lockfile survives."""
     repo = make_repo(tmp_path)
 
@@ -78,28 +93,41 @@ def test_a_failed_restore_keeps_the_backup_and_names_it(tmp_path: Path) -> None:
     assert "destination is a directory" in message, (
         "the error must name the directory destination"
     )
-    backup = Path(message.split("original kept at ", 1)[1].split(": ", 1)[0])
+    backup = backup_named_in(message)
     assert backup.is_file(), "the backup must survive a failed restoration"
     assert backup.read_text() == "committed\n", "the backup must hold the committed bytes"
     assert (tmp_path / "Cargo.lock").is_dir(), "the destination must stay as it was found"
 
 
-def test_a_failed_copy_keeps_the_backup_and_names_it(tmp_path: Path) -> None:
-    """When the copy raises, the backup survives and the generated file remains."""
+@pytest.mark.parametrize(
+    ("copy_stand_in", "expected", "destination_after"),
+    [
+        (FailingCopy(), "simulated copy failure", "resolved\n"),
+        (InterruptedCopy(), "interrupted (KeyboardInterrupt)", "partial"),
+    ],
+    ids=["copy-failure", "interrupted-copy"],
+)
+def test_a_failed_or_interrupted_copy_keeps_the_backup_and_names_it(
+    tmp_path: Path,
+    copy_stand_in: object,
+    expected: str,
+    destination_after: str,
+) -> None:
+    """A copy that raises or is interrupted leaves the backup and the destination."""
     repo = make_repo(tmp_path)
 
     with pytest.raises(msrv_check.RestoreError) as caught:
         msrv_check.check_fresh_resolution(
-            repo, ResolvingRecorder(), copy=FailingCopy()
+            repo, ResolvingRecorder(), copy=copy_stand_in
         )
 
     message = str(caught.value)
-    assert "simulated copy failure" in message, "the error must carry the copy failure"
-    backup = Path(message.split("original kept at ", 1)[1].split(": ", 1)[0])
-    assert backup.is_file(), "the backup must survive a failed copy"
+    assert expected in message, "the error must name the failure or interruption"
+    backup = backup_named_in(message)
+    assert backup.is_file(), "the backup must survive a failed or interrupted copy"
     assert backup.read_text() == "committed\n", "the backup must hold the committed bytes"
-    assert (tmp_path / "Cargo.lock").read_text() == "resolved\n", (
-        "the generated lockfile can remain when the copy fails"
+    assert (tmp_path / "Cargo.lock").read_text() == destination_after, (
+        "the destination must hold what the failed or interrupted copy left"
     )
 
 
@@ -112,9 +140,14 @@ def test_a_failed_copy_keeps_the_backup_and_names_it(tmp_path: Path) -> None:
             msrv_check.Collaborators(runner=ResolvingRecorder(), copy=FailingCopy()),
             "simulated copy failure",
         ),
+        (
+            True,
+            msrv_check.Collaborators(runner=ResolvingRecorder(), copy=InterruptedCopy()),
+            "interrupted",
+        ),
         (False, msrv_check.Collaborators(runner=DirectoryBlocker()), "cannot remove generated"),
     ],
-    ids=["directory-destination", "copy-failure", "removal-failure"],
+    ids=["directory-destination", "copy-failure", "interrupted-copy", "removal-failure"],
 )
 def test_a_recovery_failure_exits_with_three(
     tmp_path: Path,

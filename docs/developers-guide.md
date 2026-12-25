@@ -72,13 +72,13 @@ aside, resolves a new lockfile with Cargo's `rust-version`-aware fallback
 resolver (`CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback`), builds every
 target and feature with `--locked`, and attempts to restore the committed file
 byte for byte after every run, pass or fail. It does not report success unless
-the file is restored. If the repository path is a directory or the copy fails,
-the script keeps the backup directory, names the retained path on standard
-error, and exits `3`, so the only copy of a local lockfile change is never
-lost; a generated or partial `Cargo.lock` can remain at the repository path
-alongside the backup. When no lockfile was committed and the generated one
-cannot be removed, the script names the file left behind and exits `3`; there
-is no backup to retain. It drops any inherited `RUSTFLAGS`,
+the file is restored. If the repository path is a directory or the copy fails
+or is interrupted, the script keeps the backup directory, names the retained
+path on standard error, and exits `3`, so the only copy of a local lockfile
+change is never lost; a generated or partial `Cargo.lock` can remain at the
+repository path alongside the backup. When no lockfile was committed and the
+generated one cannot be removed, the script names the file left behind and exits
+`3`; there is no backup to retain. It drops any inherited `RUSTFLAGS`,
 `CARGO_ENCODED_RUSTFLAGS`, and compiler override so the repository's own Cargo
 configuration and the chosen compiler are used. The compiler is the declared
 `package.rust-version` when the manifest declares one. Kumadori declares none

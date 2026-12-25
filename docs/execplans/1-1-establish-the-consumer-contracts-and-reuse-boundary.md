@@ -8,11 +8,11 @@ be kept up to date as work proceeds.
 Status: BLOCKED (`EP-M1`–`EP-M4` are complete; the CodeRabbit review findings,
 the CodeScene code-health findings, the pre-merge documentation warning, and
 the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
-CI and CodeScene are green on `4e47e79`; `EP-M5` awaits the maintainer's
+CI and CodeScene are green on `ea2fbb5`; `EP-M5` awaits the maintainer's
 acceptance instruction for ADR 0001, requested once and not yet given. Three
 maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
 `D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
-code limit to 8,847 net lines and the file tolerance to 107)
+code limit to 8,904 net lines and the file tolerance to 107)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -373,6 +373,12 @@ separately from passes.
   state what can remain on failure, and the sixth D29 addendum documentation
   count is corrected to the measured figure with a seventh addendum on the
   repair head. Full local gates pass on the repair head.
+- [x] (2026-12-25 07:20Z) Fourth CodeRabbit ExecPlan assessment follow-up
+  repaired (`D40`): an interrupted copy (`KeyboardInterrupt` or `SystemExit`)
+  now keeps and names the backup as a `RestoreError` through exit `3`, the copy
+  and removal helpers are split from `restore_lockfile`, the guides state that
+  an interruption is covered, and the roadmap introduction no longer says all
+  tasks remain open. Full local gates pass on the repair head.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -859,7 +865,11 @@ separately from passes.
   after the third assessment follow-up repair (`D39`): the same counting
   commands give code 8,847 net lines, 107 non-ExecPlan files, configuration 99
   of 180, and documentation 763 of 800; `src/` is still unchanged. The code
-  request rises to 8,847 and the file request stays 107.
+  request rises to 8,847 and the file request stays 107. Eighth addendum after
+  the fourth assessment follow-up repair (`D40`): the same counting commands
+  give code 8,904 net lines, 107 non-ExecPlan files, configuration 99 of 180,
+  and documentation 765 of 800; `src/` is still unchanged. The code request
+  stays 8,904 and the file request is 107.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1040,6 +1050,26 @@ separately from passes.
   8,847 and the file request stays 107. Validation: `make test-scripts` (38
   tests), `make fmt`, `make check-fmt`, and the full local gate sequence on the
   repair head. Date/Author: 2026-12-25, implementing agent.
+- D40. Decision (fourth assessment follow-up repair, replies 8059184835 and
+  8059247285 on `ea2fbb5`): (1) `restore_lockfile` now keeps the backup unless
+  restoration succeeds: `copy_back` catches `KeyboardInterrupt` and
+  `SystemExit` as well as `OSError` and reports them as a `RestoreError` naming
+  the retained backup, so the cleanup deletes the scratch directory only after
+  a successful restore or when no lockfile was committed; the removal and copy
+  steps are split into `remove_generated_lockfile` and `copy_back` to keep
+  `restore_lockfile` under the CodeScene complexity threshold. (2)
+  `scripts/tests/test_msrv_restore.py` parametrizes copy-failure and
+  interrupted-copy rows (an interrupted copy leaves a partial destination and
+  the backup), adds an interrupted-copy row to the exit-3 table, and extracts
+  `backup_named_in`. (3) The user guide, developer guide, and script docstring
+  state that an interrupted copy is covered. (4) The roadmap introduction no
+  longer says all tasks remain open; it says a task is ticked only when its
+  success criteria are met. Eighth D29 addendum on the repair head: code 8,904
+  net lines, 107 non-ExecPlan files, configuration 99 of 180, documentation 765
+  of 800; the code request rises to 8,904 and the file request stays 107.
+  Validation: `make test-scripts` (40 tests), `make fmt`, `make check-fmt`, and
+  the full local gate sequence on the repair head. Date/Author: 2026-12-25,
+  implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1435,16 +1465,16 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
   the destination cannot be restored, the script keeps the backup and exits `3`
   rather than report success (`D38`); a copy failure is injected to assert the
   same, and a generated lockfile that cannot be removed exits `3` naming the
-  file with no backup (`D39`). Domain: build passes; build fails; resolver
-  fails; no `Cargo.lock` to begin with; `rust-version` declared; `rust-version`
-  absent. Artefact: `scripts/msrv_check.py`,
-  `scripts/tests/test_msrv_check.py`, and a `make test-scripts` target that
-  `make all` includes. Evidence: red, a script that does not restore the
-  lockfile fails the failing-build row; green, every row leaves the committed
-  bytes in place. Non-vacuity: the stand-in overwrites `Cargo.lock` with
-  different bytes on every call, so a script that never moved the file aside
-  cannot pass; the stand-in records the compiler it was asked for, so the
-  fallback to the pinned channel is asserted, not assumed.
+  file with no backup (`D39`); an interrupted copy keeps the backup and exits
+  `3` (`D40`). Domain: build passes; build fails; resolver fails; no
+  `Cargo.lock` to begin with; `rust-version` declared; `rust-version` absent.
+  Artefact: `scripts/msrv_check.py`, `scripts/tests/test_msrv_check.py`, and a
+  `make test-scripts` target that `make all` includes. Evidence: red, a script
+  that does not restore the lockfile fails the failing-build row; green, every
+  row leaves the committed bytes in place. Non-vacuity: the stand-in overwrites
+  `Cargo.lock` with different bytes on every call, so a script that never moved
+  the file aside cannot pass; the stand-in records the compiler it was asked
+  for, so the fallback to the pinned channel is asserted, not assumed.
 
 ### Formal verification decision
 
@@ -2074,13 +2104,14 @@ unit without affecting an earlier plateau. Negative controls are committed
 fixtures or test parameters, so no temporary defect is ever applied to the
 working tree. `scripts/check-boundary.sh` leaves only ignored lockfiles behind.
 `make msrv` attempts to restore the committed `Cargo.lock` after every run,
-pass or fail (`D38`, `D39`); if it is interrupted by a signal,
+pass or fail (`D38`, `D39`, `D40`); if it is interrupted by a signal,
 `git checkout -- Cargo.lock` recovers the file, and if the repository path
-cannot be restored the script retains the backup directory, names it, and exits
-`3`, leaving any generated or partial lockfile at the repository path; if no
-lockfile was committed and the generated one cannot be removed, the error names
-the file and exits `3` with no backup. If a gate fails midway, fix the cause
-and re-run that gate, then the remainder in order.
+cannot be restored or the copy is interrupted the script retains the backup
+directory, names it, and exits `3`, leaving any generated or partial lockfile
+at the repository path; if no lockfile was committed and the generated one
+cannot be removed, the error names the file and exits `3` with no backup. If a
+gate fails midway, fix the cause and re-run that gate, then the remainder in
+order.
 
 ## Artefacts and notes
 
