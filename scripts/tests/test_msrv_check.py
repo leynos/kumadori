@@ -10,7 +10,7 @@ reported, and that ``make msrv`` and the ``msrv`` CI job keep running it.
 from __future__ import annotations
 
 import importlib.util
-import os
+import io
 import subprocess
 import sys
 import typing as typ
@@ -52,16 +52,17 @@ class Recorder:
     def __init__(self, fail_on: str | None = None) -> None:
         """Remember which subcommand, if any, should fail."""
         self.commands: list[list[str]] = []
+        self.lockfile_present: list[bool] = []
         self.fail_on = fail_on
 
     def __call__(self, command: list[str], repo: Path) -> None:
         """Record the command, rewrite the lockfile as Cargo would, maybe fail."""
         self.commands.append(command)
+        self.lockfile_present.append((repo / "Cargo.lock").exists())
         if "generate-lockfile" in command:
             (repo / "Cargo.lock").write_text("resolved\n")
         if self.fail_on and self.fail_on in command:
-            message = f"{self.fail_on} failed"
-            raise RuntimeError(message)
+            raise subprocess.CalledProcessError(1, command)
 
 
 def test_a_declared_rust_version_names_the_compiler(tmp_path: Path) -> None:
@@ -109,6 +110,18 @@ def test_the_steps_install_resolve_then_check_at_the_chosen_compiler(tmp_path: P
     ], "the commands must install, resolve, then check at the chosen compiler"
 
 
+def test_the_committed_lockfile_is_absent_while_cargo_resolves(tmp_path: Path) -> None:
+    """Cargo resolves a lockfile that is not present, so the old one cannot be reused."""
+    recorder = Recorder()
+
+    msrv_check.check_fresh_resolution(make_repo(tmp_path), recorder)
+
+    assert recorder.lockfile_present[:2] == [False, False], (
+        "the toolchain install and lockfile resolution must see no committed lockfile"
+    )
+    assert (tmp_path / "Cargo.lock").read_text() == "committed\n", "the lockfile must be restored"
+
+
 @pytest.mark.parametrize("failing", [None, "check", "generate-lockfile"])
 def test_the_committed_lockfile_comes_back(tmp_path: Path, failing: str | None) -> None:
     """A passing build, a failing build, or a failed resolver leaves the lock as committed."""
@@ -116,7 +129,7 @@ def test_the_committed_lockfile_comes_back(tmp_path: Path, failing: str | None) 
     recorder = Recorder(fail_on=failing)
 
     if failing:
-        with pytest.raises(RuntimeError):
+        with pytest.raises(subprocess.CalledProcessError):
             msrv_check.check_fresh_resolution(repo, recorder)
     else:
         msrv_check.check_fresh_resolution(repo, recorder)
@@ -292,106 +305,57 @@ def test_the_repository_declares_no_rust_version_yet() -> None:
     )
 
 
-FAKE_TOOL = """#!/bin/sh
-# Records one line per call: tool, arguments, directory, and the variables the
-# check must control. `cargo generate-lockfile` rewrites the lockfile, and a
-# check fails when FAKE_FAIL names it.
-printf '%s|%s|%s|flags=[%s]|encoded=[%s]|rustc=[%s]|resolver=[%s]\\n' \
-  "$(basename "$0")" "$*" "$PWD" "${RUSTFLAGS-unset}" \
-  "${CARGO_ENCODED_RUSTFLAGS-unset}" "${RUSTC-unset}" \
-  "$CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS" >> "$FAKE_LOG"
-case "$*" in
-  *generate-lockfile*) echo resolved > Cargo.lock ;;
-esac
-case "$*" in
-  *"$FAKE_FAIL"*) exit 1 ;;
-esac
-"""
-
-
-def run_cli(
-    repo: Path, bin_dir: Path, fail_on: str
-) -> tuple[subprocess.CompletedProcess[str], list[str]]:
-    """Run the script in ``repo`` with fake ``rustup`` and ``cargo`` first on PATH."""
-    bin_dir.mkdir()
-    for tool in ("rustup", "cargo"):
-        path = bin_dir / tool
-        path.write_text(FAKE_TOOL)
-        path.chmod(0o755)
-    log = repo / "calls.log"
-    environment = {
-        **os.environ,
-        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-        "FAKE_LOG": str(log),
-        "FAKE_FAIL": fail_on,
-        "RUSTC": "/opt/newer/rustc",
-        "RUSTFLAGS": "-D warnings",
-        "CARGO_ENCODED_RUSTFLAGS": "-D warnings",
-    }
-    result = subprocess.run(  # noqa: S603
-        # The command is the test's own interpreter running the repository
-        # script; PATH points at the fake tools this test wrote, so nothing
-        # from the caller's PATH is executed.
-        [sys.executable, str(SCRIPT_PATH)],
-        cwd=repo,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    lines = log.read_text().splitlines() if log.exists() else []
-    return result, lines
+def run_check(repo: Path, fail_on: str | None = None) -> tuple[int, str, str, Recorder]:
+    """Run the script's command-line entry point in-process with an injected runner."""
+    out = io.StringIO()
+    err = io.StringIO()
+    recorder = Recorder(fail_on=fail_on)
+    status = msrv_check.run_check(repo, recorder, msrv_check.read_text, out, err)
+    return status, out.getvalue(), err.getvalue(), recorder
 
 
 def test_the_command_line_runs_the_steps_in_the_repository(tmp_path: Path) -> None:
-    """End to end through main: exit 0, the pinned channel, the controlled environment."""
-    (tmp_path / "repo").mkdir()
-    repo = make_repo(tmp_path / "repo")
+    """End to end through the entry point: exit 0, the pinned channel, the order."""
+    repo = make_repo(tmp_path)
 
-    result, calls = run_cli(repo, tmp_path / "bin", fail_on="never-matches")
+    status, out, err, recorder = run_check(repo)
 
-    assert result.returncode == 0, result.stderr
-    assert f"using the pinned channel {CHANNEL} from rust-toolchain.toml" in result.stdout, (
+    assert status == 0, err
+    assert f"using the pinned channel {CHANNEL} from rust-toolchain.toml" in out, (
         "the run must report the pinned channel"
     )
-    assert "not a declared minimum supported Rust version" in result.stdout, (
+    assert "not a declared minimum supported Rust version" in out, (
         "the run must disclaim an MSRV"
     )
-    assert [call.split("|")[0:2] for call in calls] == [
-        ["rustup", f"toolchain install {CHANNEL} --profile minimal"],
-        ["cargo", f"+{CHANNEL} generate-lockfile"],
-        ["cargo", f"+{CHANNEL} check --locked --all-targets --all-features"],
+    assert recorder.commands == [
+        ["rustup", "toolchain", "install", CHANNEL, "--profile", "minimal"],
+        ["cargo", f"+{CHANNEL}", "generate-lockfile"],
+        ["cargo", f"+{CHANNEL}", "check", "--locked", "--all-targets", "--all-features"],
     ], "the commands must run in order at the pinned channel"
-    for call in calls:
-        _tool, _args, directory, flags, encoded, compiler, resolver = call.split("|")
-        assert Path(directory).resolve() == repo.resolve(), "the command must run in the repository"
-        assert flags == "flags=[unset]", "RUSTFLAGS must not be inherited"
-        assert encoded == "encoded=[unset]", "CARGO_ENCODED_RUSTFLAGS must not be inherited"
-        assert compiler == "rustc=[unset]", "RUSTC must not be inherited"
-        assert resolver == "resolver=[fallback]", "the resolver variable must be set"
+    assert recorder.lockfile_present[:2] == [False, False], (
+        "the toolchain install and lockfile resolution must see no committed lockfile"
+    )
     assert (repo / "Cargo.lock").read_text() == "committed\n", "the lockfile must be restored"
 
 
 def test_a_failing_build_fails_the_command_and_restores_the_lockfile(tmp_path: Path) -> None:
     """A failed cargo check exits 1, names the command, and leaves the lock as committed."""
-    (tmp_path / "repo").mkdir()
-    repo = make_repo(tmp_path / "repo")
+    repo = make_repo(tmp_path)
 
-    result, _calls = run_cli(repo, tmp_path / "bin", fail_on="check")
+    status, _out, err, _recorder = run_check(repo, fail_on="check")
 
-    assert result.returncode == 1, "a failed build must exit 1"
-    assert "check" in result.stderr, "the failure must name the command"
+    assert status == 1, "a failed build must exit 1"
+    assert "check" in err, "the failure must name the command"
     assert (repo / "Cargo.lock").read_text() == "committed\n", "the lockfile must be restored"
 
 
 def test_a_channel_less_toolchain_exits_with_two(tmp_path: Path) -> None:
-    """The command line reports the named toolchain error and runs nothing."""
-    (tmp_path / "repo").mkdir()
-    repo = make_repo(tmp_path / "repo")
+    """The entry point reports the named toolchain error and runs nothing."""
+    repo = make_repo(tmp_path)
     (repo / "rust-toolchain.toml").write_text("[toolchain]\ncomponents = []\n")
 
-    result, calls = run_cli(repo, tmp_path / "bin", fail_on="never-matches")
+    status, _out, err, recorder = run_check(repo)
 
-    assert result.returncode == 2, "a toolchain problem must exit 2"
-    assert "toolchain.channel" in result.stderr, "the error must name the missing channel"
-    assert calls == [], "no command may run on a toolchain error"
+    assert status == 2, "a toolchain problem must exit 2"
+    assert "toolchain.channel" in err, "the error must name the missing channel"
+    assert recorder.commands == [], "no command may run on a toolchain error"

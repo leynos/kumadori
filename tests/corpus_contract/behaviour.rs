@@ -215,9 +215,10 @@ fn fails_missing_gap(corpus_state: &CorpusState) -> StepResult {
 #[then("loading fails and names the unknown observation kind")]
 fn load_fails_unknown_kind(corpus_state: &CorpusState) -> StepResult {
     match corpus_state.outcome.get() {
-        Some(Outcome::Loaded(Err(LoadError::UnknownValue { value, .. }))) if value == "allow" => {
-            Ok(())
-        }
+        Some(Outcome::Loaded(Err(LoadError::UnknownValue {
+            vocabulary: crate::load_vocabulary::Vocabulary::ObservationKind,
+            ..
+        }))) => Ok(()),
         Some(Outcome::Loaded(Ok(_))) => {
             Err("loading should have failed for kind `allow`".to_owned())
         }

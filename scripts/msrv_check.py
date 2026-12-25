@@ -331,22 +331,10 @@ def check_fresh_resolution(
 ) -> Compiler:
     """Build ``repo`` against a lockfile resolved without the committed one.
 
-    The committed ``Cargo.lock`` is restored whatever happens: byte-identical
-    when it existed, and absent when it did not.
-
-    Parameters
-    ----------
-    repo:
-        Repository root to check.
-    runner:
-        Command runner injected by tests.
-    reader:
-        Text reader injected by tests.
-
-    Returns
-    -------
-    Compiler
-        The compiler the run used.
+    The committed ``Cargo.lock`` is moved out of the repository before Cargo
+    runs, so ``generate-lockfile`` cannot reuse its resolution, and restored
+    whatever happens: byte-identical when it existed, and absent when it did
+    not. ``runner`` and ``reader`` are injected by tests.
     """
     compiler = resolve_compiler(repo, reader)
     lockfile = repo / "Cargo.lock"
@@ -354,7 +342,7 @@ def check_fresh_resolution(
     with tempfile.TemporaryDirectory() as scratch:
         backup = Path(scratch) / "Cargo.lock"
         if had_lockfile:
-            shutil.copy2(lockfile, backup)
+            shutil.move(lockfile, backup)
         try:
             for command in commands_for(compiler.version):
                 runner(command, repo)
@@ -366,26 +354,34 @@ def check_fresh_resolution(
     return compiler
 
 
-def main() -> int:
-    """Check the repository at the current directory.
+def run_check(
+    repo: Path,
+    runner: Runner,
+    reader: typ.Callable[[Path, str], str],
+    out: typ.TextIO,
+    err: typ.TextIO,
+) -> int:
+    """Run the check for ``repo``, reporting to ``out`` or ``err``.
 
-    Returns
-    -------
-    int
-        ``0`` on success, ``2`` for a manifest or toolchain problem, and ``1``
-        for a failed command.
+    Returns ``0`` on success, ``2`` for a manifest or toolchain problem, and
+    ``1`` for a failed command.
     """
     try:
-        compiler = check_fresh_resolution(Path.cwd())
-    except ManifestError as err:
-        sys.stderr.write(f"msrv_check: {err}\n")
+        compiler = check_fresh_resolution(repo, runner, reader)
+    except ManifestError as err_obj:
+        err.write(f"msrv_check: {err_obj}\n")
         return 2
-    except subprocess.CalledProcessError as err:
-        sys.stderr.write(f"msrv_check: {' '.join(err.cmd)} failed with {err.returncode}\n")
+    except subprocess.CalledProcessError as err_obj:
+        err.write(f"msrv_check: {' '.join(err_obj.cmd)} failed with {err_obj.returncode}\n")
         return 1
-    sys.stdout.write(f"msrv_check: {compiler.report()}\n")
-    sys.stdout.write("msrv_check: built every target and feature against a fresh lockfile; Cargo.lock restored\n")
+    out.write(f"msrv_check: {compiler.report()}\n")
+    out.write("msrv_check: built every target and feature against a fresh lockfile; Cargo.lock restored\n")
     return 0
+
+
+def main() -> int:
+    """Check the repository at the current directory."""
+    return run_check(Path.cwd(), run_in, read_text, sys.stdout, sys.stderr)
 
 
 if __name__ == "__main__":

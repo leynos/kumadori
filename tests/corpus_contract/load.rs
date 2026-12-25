@@ -11,7 +11,10 @@ use cap_std::{ambient_authority, fs_utf8::Dir};
 use serde::Deserialize;
 use thiserror::Error;
 
-use crate::records::{Baseline, InputListing, Manifest};
+use crate::{
+    load_vocabulary::{Vocabulary, classify},
+    records::{Baseline, InputListing, Manifest},
+};
 
 /// The file name of the manifest inside the corpus directory.
 pub(crate) const MANIFEST_FILE: &str = "manifest.toml";
@@ -57,8 +60,9 @@ pub(crate) enum LoadError {
         /// not quote the source line.
         message: String,
     },
-    /// The document has a key outside the schema.
-    #[error("unknown field `{field}` in {path} at line {line}, column {column}")]
+    /// The document has a key outside the schema. The key is not echoed
+    /// because a key may hold arbitrary document text.
+    #[error("unknown field in {path} at line {line}, column {column}")]
     UnknownField {
         /// The manifest file.
         path: String,
@@ -66,11 +70,10 @@ pub(crate) enum LoadError {
         line: usize,
         /// One-based column of the reported span.
         column: usize,
-        /// The unexpected key.
-        field: String,
     },
-    /// A closed enumeration received a value outside its set.
-    #[error("unknown value `{value}` in {path} at line {line}, column {column}")]
+    /// A closed enumeration received a value outside its set. The rejected
+    /// value is never echoed; the vocabulary names the closed set instead.
+    #[error("unknown {vocabulary} value in {path} at line {line}, column {column}")]
     UnknownValue {
         /// The manifest file.
         path: String,
@@ -78,8 +81,8 @@ pub(crate) enum LoadError {
         line: usize,
         /// One-based column of the reported span.
         column: usize,
-        /// The unexpected enumeration value.
-        value: String,
+        /// The closed enumeration that rejected the value.
+        vocabulary: Vocabulary,
     },
     /// A value has the wrong shape for its key.
     #[error("invalid value shape in {path} at line {line}, column {column}")]
@@ -154,26 +157,25 @@ fn syntax_error(text: &str, path: &Utf8Path, err: &toml::de::Error) -> LoadError
 }
 
 /// Classify a schema error: an unknown key, an unknown enumeration value, or
-/// another shape fault. Only the unknown key or value is named, because the
-/// plan's scenarios require the diagnostic to name them; the rest of the
-/// document is never quoted.
+/// another shape fault. Neither the unknown key nor the rejected value is
+/// echoed, because either may hold a protected value; an unknown value names
+/// the closed vocabulary whose declared spellings `serde` listed instead.
 fn shape_error(text: &str, path: &Utf8Path, err: &toml::de::Error) -> LoadError {
     let (line, column) = position(text, err.span());
     let message = err.message();
-    if let Some(field) = quoted_after(message, "unknown field `") {
+    if message.starts_with("unknown field `") {
         return LoadError::UnknownField {
             path: path.to_string(),
             line,
             column,
-            field,
         };
     }
-    if let Some(value) = quoted_after(message, "unknown variant `") {
+    if let Some(vocabulary) = classify(message) {
         return LoadError::UnknownValue {
             path: path.to_string(),
             line,
             column,
-            value,
+            vocabulary,
         };
     }
     LoadError::InvalidShape {
@@ -181,13 +183,6 @@ fn shape_error(text: &str, path: &Utf8Path, err: &toml::de::Error) -> LoadError 
         line,
         column,
     }
-}
-
-/// The token between the backticks immediately after `prefix`, if present.
-fn quoted_after(message: &str, prefix: &str) -> Option<String> {
-    let rest = message.strip_prefix(prefix)?;
-    let (value, _) = rest.split_once('`')?;
-    Some(value.to_owned())
 }
 
 /// Convert a byte span into a one-based line and column. A missing or

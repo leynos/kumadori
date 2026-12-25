@@ -8,13 +8,16 @@
 
 mod behaviour;
 mod checks;
+mod corpus_preconditions;
 mod corpus_tests;
 mod document_tests;
 mod fault_class;
 mod faults;
 mod input_tests;
 mod load;
+mod load_redaction_tests;
 mod load_tests;
+mod load_vocabulary;
 mod model;
 mod mutation_property;
 mod records;

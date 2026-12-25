@@ -237,6 +237,16 @@ proptest! {
     fn duplicate_waiver_is_exact(outcome in property_for(Mutation::DuplicateWaiver)) {
         outcome?;
     }
+
+    #[test]
+    fn input_integrity_fault_is_exact(outcome in property_for(Mutation::InputIntegrityFault)) {
+        outcome?;
+    }
+
+    #[test]
+    fn invalid_pin_is_exact(outcome in property_for(Mutation::InvalidPin)) {
+        outcome?;
+    }
 }
 
 /// `L-3`: any permutation of the cases gives the same validation result.
@@ -295,6 +305,8 @@ proptest! {
 #[case(Mutation::BlankBehaviourOwner)]
 #[case(Mutation::ExtraGap)]
 #[case(Mutation::DuplicateWaiver)]
+#[case(Mutation::InputIntegrityFault)]
+#[case(Mutation::InvalidPin)]
 fn each_mutation_class_has_a_deterministic_row(#[case] mutation: Mutation) {
     let mut built = if mutation == Mutation::DuplicateWaiver {
         admissible_with_diapason_r6_waiver()

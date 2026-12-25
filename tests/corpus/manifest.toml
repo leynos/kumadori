@@ -137,7 +137,7 @@ relation = "mirrors"
 case_owner = "kumadori-maintainers"
 behaviour_owner = "netsuke-maintainers"
 citation = { class = "code", path = "src/ir/cmd_interpolate/posix_lexical/delimiter.rs", lines = [45, 73] }
-input = { kind = "shell-source", file = "cases/netsuke-r2-heredoc-delimiter.sh", length = 26, encoding = "utf-8" }
+input = { kind = "shell-source", file = "cases/netsuke-r2-heredoc-delimiter.sh", length = 44, encoding = "utf-8" }
 observation = { kind = "syntactic-role-reported", statement = "A heredoc delimiter word ends only at a POSIX word boundary, and Unicode whitespace stays inside the delimiter word." }
 
 [[case]]
@@ -195,7 +195,7 @@ relation = "mirrors"
 case_owner = "kumadori-maintainers"
 behaviour_owner = "netsuke-maintainers"
 citation = { class = "code", path = "src/ninja_gen/command_list/mod.rs", lines = [280, 311] }
-input = { kind = "shell-source", file = "cases/netsuke-r4-eval-nesting.sh", length = 27, encoding = "utf-8" }
+input = { kind = "shell-source", file = "cases/netsuke-r4-eval-nesting.sh", length = 95, encoding = "utf-8" }
 observation = { kind = "limit-exhaustion-reported", statement = "Nested eval analysis stops at a fixed depth and reports the limit as an unanalysable eval rather than executing anything." }
 
 [[case]]
@@ -223,7 +223,7 @@ relation = "mirrors"
 case_owner = "kumadori-maintainers"
 behaviour_owner = "netsuke-maintainers"
 citation = { class = "code", path = "src/ninja_gen/command_list/mod.rs", lines = [95, 141] }
-input = { kind = "shell-source", file = "cases/netsuke-r5-failure-attribution.sh", length = 30, encoding = "utf-8" }
+input = { kind = "shell-source", file = "cases/netsuke-r5-failure-attribution.sh", length = 49, encoding = "utf-8" }
 observation = { kind = "protected-content-withheld", statement = "A failing list entry is reported by action identity and entry index only, with no command content in the diagnostic." }
 
 [[case]]
@@ -337,7 +337,7 @@ relation = "mirrors"
 case_owner = "kumadori-maintainers"
 behaviour_owner = "netsuke-maintainers"
 citation = { class = "code", path = "src/ir/cmd_interpolate/posix_lexical/mod.rs", lines = [309, 337] }
-input = { kind = "shell-source", file = "cases/netsuke-r2-pending-heredoc.sh", length = 48, encoding = "utf-8" }
+input = { kind = "shell-source", file = "cases/netsuke-r2-pending-heredoc.sh", length = 77, encoding = "utf-8" }
 observation = { kind = "syntactic-role-reported", statement = "A pending heredoc body starts only at the real command-line newline, not inside a quoted or nested region." }
 
 [[case]]
@@ -434,9 +434,9 @@ evidence_state = "proposed"
 relation = "mirrors"
 case_owner = "kumadori-maintainers"
 behaviour_owner = "diapason-maintainers"
-citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [268, 272], document_status = "Draft target architecture; no implementation claim." }
+citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [224, 230], document_status = "Draft target architecture; no implementation claim." }
 input = { kind = "shell-source", file = "cases/diapason-r1-redirection.sh", length = 36, encoding = "utf-8" }
-observation = { kind = "syntactic-role-reported", statement = "The redirection operand is reported as its own attempted file opening with its quote context, distinct from the command and even when the command is unresolved." }
+observation = { kind = "syntactic-role-reported", statement = "A redirection is an action independent of external calls: `> report.txt` can truncate a file without running a program." }
 
 [[case]]
 id = "diapason-r2-unknown-status"

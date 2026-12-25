@@ -1,4 +1,9 @@
-printf '%s\n' ok # comment
-cat <<'EOF'
+cat <<EOF "argument
+EOF
+continues"
+body
+EOF
+cat <<EOF $(printf hi
+)
 body
 EOF

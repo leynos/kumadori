@@ -1,3 +1,4 @@
-cat <<'EOF'
-body line
+cat <<EOF suffix
 EOF
+body line
+EOF suffix

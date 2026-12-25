@@ -1,1 +1,1 @@
-eval 'eval "printf %s hi"'
+eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval printf hi

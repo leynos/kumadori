@@ -97,10 +97,12 @@ The corpus holds byte-exact inputs under `tests/corpus/cases/`, a
 `[[owner]]`, `[[case]]`, and `[[waiver]]` records map every design requirement
 R1–R7 to consumer cases. Unknown keys and unknown enumeration values are
 rejected when the corpus loads; the register is read as strictly as the
-manifest. The closed set of observation kinds and the requirements each may
-witness are recorded in section 1.4 of
-[consumer baselines](consumer-baselines.md); the loader's enumeration must
-equal that table. Section 1.5 of that document renders the register and a
+manifest. A load error locates the unknown key or value without echoing its
+text, because either may hold a protected value; an unknown value names the
+closed vocabulary whose spellings `serde` listed instead. The closed set of
+observation kinds and the requirements each may witness are recorded in section
+1.4 of [consumer baselines](consumer-baselines.md); the loader's enumeration
+must equal that table. Section 1.5 of that document renders the register and a
 traceability matrix from the corpus between marker comments, and
 `tests/corpus_contract/corpus_tests.rs` compares the parsed cells with the
 rendered ones, so a corpus edit must regenerate both tables.

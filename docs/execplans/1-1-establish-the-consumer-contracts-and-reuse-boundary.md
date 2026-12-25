@@ -6,12 +6,13 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: BLOCKED (`EP-M1`–`EP-M4` are complete; the CodeRabbit review findings,
-the CodeScene code-health findings, and the pre-merge documentation warning are
-repaired; hosted CI and CodeScene are green on `ef56c80`; `EP-M5` awaits the
-maintainer's acceptance instruction for ADR 0001, requested once and not yet
-given. Three maintainer decisions remain open alongside it: acceptance of ADR
-0001 (`D6`, `D30`) and the tolerance escalations in `D21` and `D29`, asking to
-raise the code limit to 8,200 net lines and the file limit to 105)
+the CodeScene code-health findings, the pre-merge documentation warning, and
+the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
+CI and CodeScene are green on `3aab604`; `EP-M5` awaits the maintainer's
+acceptance instruction for ADR 0001, requested once and not yet given. Three
+maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
+`D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
+code limit to 8,650 net lines; the file count is at the requested 105)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -338,6 +339,14 @@ separately from passes.
 - [x] (2026-12-25 03:35Z) Pre-merge `User-Facing Documentation` warning
   repaired (`D33`): `docs/users-guide.md` documents `make test-scripts`,
   `make msrv`, the tracked `Cargo.lock`, and the `make all` gates.
+- [x] (2026-12-25 04:10Z) CodeRabbit ExecPlan completeness assessment findings
+  repaired (`D34`): the four corpus inputs carry their stated preconditions and
+  `corpus_preconditions.rs` checks them, the redirection citation and statement
+  follow design lines 224–230, load errors no longer echo unknown keys or
+  values, the two mutation classes have properties, `make msrv` moves
+  `Cargo.lock` out of the repository before resolving, and the script tests run
+  the entry point in-process without spawning. The assessment reply is answered
+  in the review index; EP-M5 remains blocked.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -801,7 +810,11 @@ separately from passes.
   Third addendum after the pre-merge documentation repair (`D33`): the same
   counting commands give code 8,098 net lines, 102 non-ExecPlan files,
   configuration 99 of 180, and documentation 743 of 800; `src/` is still
-  unchanged. The code and file requests are unchanged.
+  unchanged. The code and file requests are unchanged. Fourth addendum after
+  the assessment repair (`D34`): the same counting commands give code 8,594 net
+  lines, 105 non-ExecPlan files, configuration 99 of 180, and documentation 746
+  of 800; `src/` is still unchanged. The code request rises to 8,650; the file
+  count is 105, exactly the tolerance requested in the first addendum.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -871,6 +884,34 @@ separately from passes.
   `make fmt`, `make check-fmt`, `make markdownlint` (including spelling), and
   `make nixie` pass; the docs-only change alters no test. Date/Author:
   2026-12-25, implementing agent.
+- D34. Decision (assessment repair): repair the six in-scope findings of the
+  CodeRabbit ExecPlan completeness assessment on `3aab604`
+  (`pr22-execplan-3aab604-20261225T0320Z`). (1) The four committed inputs whose
+  observations were not witnessed now carry the condition they claim:
+  `netsuke-r4-eval-nesting.sh` invokes `eval` 17 times (depth 16 reaches the
+  limit in `background_jobs_from_eval`), `netsuke-r5-failure-attribution.sh`
+  exits non-zero while printing a synthetic canary,
+  `netsuke-r2-heredoc-delimiter.sh` puts U+00A0 inside an unquoted delimiter
+  and its terminator, and `netsuke-r2-pending-heredoc.sh` has newlines inside a
+  quoted argument and a `$()` region; `corpus_preconditions.rs` checks each
+  condition from the committed bytes, with negative controls. (2)
+  `diapason-r1-redirection` cites Diapason design lines 224–230 (redirections
+  exist independently of external calls) and its statement follows that text.
+  (3) `LoadError` no longer echoes unknown field keys or enumeration values; an
+  unknown value names the closed vocabulary (`load_vocabulary.rs`) and the
+  canary redaction tests cover both paths. (4) `mutation_property.rs` gains
+  properties and deterministic rows for `InputIntegrityFault` and `InvalidPin`,
+  so every mutation class in the module has a property. (5) `msrv_check.py`
+  moves the committed `Cargo.lock` out of the repository before Cargo runs, so
+  `generate-lockfile` cannot reuse it; the recorder test asserts the lockfile
+  is absent during toolchain install and resolution. (6) `test_msrv_check.py`
+  runs the entry point in-process through `run_check` with an injected runner
+  and reader, so the suite spawns no process and reads no ambient environment;
+  it no longer imports `os` or `subprocess` for spawns. Rationale: each finding
+  showed an observation or guarantee weaker than stated. Validation: the corpus
+  contract suite, `make fmt`, `make check-fmt`, `make all`, `make audit`,
+  `make msrv`, `make markdownlint`, and `make nixie` run on the repair head.
+  Date/Author: 2026-12-25, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1990,6 +2031,20 @@ here by milestone.
   covered by new tests, so `corpus_contract` has 154 tests, `boundary_list` 4
   (158 nextest tests in total), and `test-scripts` 32.
 
+- Assessment repair (2026-12-25): the CodeRabbit completeness assessment on
+  `3aab604` found six in-scope defects (`D34`). The four corpus inputs did not
+  exercise their stated observations, `diapason-r1-redirection` cited control
+  flow lines, load errors echoed unknown keys and values, two mutation classes
+  had no property, `make msrv` copied rather than moved `Cargo.lock`, and the
+  script tests spawned a subprocess with the ambient environment. The repair
+  changes the inputs and their manifest lengths (two of the inputs grow:
+  `netsuke-r4-eval-nesting.sh` 95 bytes, `netsuke-r2-heredoc-delimiter.sh` 44
+  bytes, `netsuke-r2-pending-heredoc.sh` 77 bytes,
+  `netsuke-r5-failure-attribution.sh` 49 bytes), adds `corpus_preconditions.rs`,
+  `load_vocabulary.rs`, and `load_redaction_tests.rs`, and moves the script
+  entry point behind an injectable `run_check`. `corpus_contract` now has 175
+  tests and `test-scripts` 33.
+
 ## Interfaces and dependencies
 
 No library interface is added. The following are private to the
@@ -2114,3 +2169,11 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   `Cargo.lock`, and the `make all` gates in `docs/users-guide.md`; the third
   D29 addendum records the documentation count, and no requirement, milestone,
   or milestone order changed.
+- 2026-12-25: Repaired the CodeRabbit ExecPlan completeness assessment findings
+  (`D34`) on `3aab604`: four corpus inputs now witness their stated conditions
+  and are checked by `corpus_preconditions.rs`, the redirection case cites
+  design lines 224–230, load errors withhold unknown keys and values, the two
+  remaining mutation classes have properties, `make msrv` moves `Cargo.lock`
+  out before resolving, and the script tests run in-process. The fourth D29
+  addendum records the counts; no requirement, milestone, or milestone order
+  changed.
