@@ -26,6 +26,7 @@ use crate::{
         Owner,
         Waiver,
     },
+    support_input::{invocation_input, invocation_text, shell_input},
 };
 
 /// A commit pin of forty lowercase hexadecimal digits used by fixtures.
@@ -121,51 +122,6 @@ pub(crate) fn owner(id: &str, side: crate::model::OwnerSide) -> Owner {
         side,
         tracker: None,
     }
-}
-
-/// A shell-source input spec for `text`, and its listing entry.
-pub(crate) fn shell_input(listing: &mut InputListing, file: &str, text: &str) -> InputSpec {
-    let bytes = text.as_bytes().to_vec();
-    let length = bytes.len();
-    listing.insert(file.to_owned(), bytes);
-    InputSpec {
-        kind: InputKind::ShellSource,
-        file: file.to_owned(),
-        length,
-        encoding: Some("utf-8".to_owned()),
-        argument_count: None,
-    }
-}
-
-/// A structured-invocation input spec for `text` with `argument_count`, and
-/// its listing entry.
-pub(crate) fn invocation_input(
-    listing: &mut InputListing,
-    file: &str,
-    text: &str,
-    argument_count: usize,
-) -> InputSpec {
-    let bytes = text.as_bytes().to_vec();
-    let length = bytes.len();
-    listing.insert(file.to_owned(), bytes);
-    InputSpec {
-        kind: InputKind::StructuredInvocation,
-        file: file.to_owned(),
-        length,
-        encoding: Some("utf-8".to_owned()),
-        argument_count: Some(argument_count),
-    }
-}
-
-/// One argument-vector file with `count` UTF-8 arguments, each `arg<i>`.
-pub(crate) fn invocation_text(count: usize) -> String {
-    let mut text = String::new();
-    for index in 0..count {
-        text.push_str("[[argument]]\nencoding = \"utf-8\"\nvalue = \"arg");
-        text.push_str(&index.to_string());
-        text.push_str("\"\n\n");
-    }
-    text
 }
 
 /// A mutable bag of case fields, so a test names only what it changes.

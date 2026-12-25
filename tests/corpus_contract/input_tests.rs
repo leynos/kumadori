@@ -11,7 +11,7 @@ use crate::{
     checks::Checks,
     faults::Fault,
     model::{Consumer, InputKind, Requirement},
-    support::invocation_text,
+    support_input::invocation_text,
     support_manifest::{Built, admissible},
     validate::validate,
     validate_inputs::parse_invocation,
@@ -67,33 +67,21 @@ fn a_shell_source_input_must_decode_as_utf8(
     }
 }
 
-#[test]
-fn a_shell_source_without_an_encoding_is_a_fault() {
+#[rstest]
+#[case(None, "missing-input-encoding")]
+#[case(Some("latin-1"), "unsupported-input-encoding")]
+fn a_shell_source_encoding_must_be_utf8(
+    #[case] encoding: Option<&str>,
+    #[case] expected_kind: &str,
+) {
     let mut built = admissible();
     if let Some(case) = built.manifest.cases.first_mut() {
-        case.input.encoding = None;
+        case.input.encoding = encoding.map(str::to_owned);
     }
     let actual = faults_of(&built);
     assert!(
-        actual
-            .iter()
-            .any(|fault| matches!(fault, Fault::MissingInputEncoding { .. })),
-        "a shell source without an encoding must be MissingInputEncoding, got {actual:?}"
-    );
-}
-
-#[test]
-fn a_shell_source_with_an_unknown_encoding_is_a_fault() {
-    let mut built = admissible();
-    if let Some(case) = built.manifest.cases.first_mut() {
-        case.input.encoding = Some("latin-1".to_owned());
-    }
-    let actual = faults_of(&built);
-    assert!(
-        actual
-            .iter()
-            .any(|fault| matches!(fault, Fault::UnsupportedInputEncoding { .. })),
-        "an unsupported encoding must be UnsupportedInputEncoding, got {actual:?}"
+        actual.iter().any(|fault| fault.kind() == expected_kind),
+        "encoding {encoding:?} must yield {expected_kind}, got {actual:?}"
     );
 }
 
@@ -243,45 +231,23 @@ fn an_argument_count_mismatch_is_a_fault() {
     );
 }
 
-#[test]
-fn a_missing_argument_encoding_is_a_fault() {
+#[rstest]
+#[case("[[argument]]\nvalue = \"no tag\"\n", "missing-argument-encoding")]
+#[case(
+    "[[argument]]\nencoding = \"hex\"\nvalue = \"zz\"\n",
+    "undecodable-hex-argument"
+)]
+#[case(
+    "[[argument]]\nencoding = \"base64\"\nvalue = \"AAAA\"\n",
+    "unsupported-argument-encoding"
+)]
+fn an_argument_encoding_fault_is_reported(#[case] text: &str, #[case] expected_kind: &str) {
     let mut built = admissible();
-    let text = "[[argument]]\nvalue = \"no tag\"\n";
     add_invocation_case(&mut built, text, 1);
     let actual = faults_of(&built);
     assert!(
-        actual
-            .iter()
-            .any(|fault| matches!(fault, Fault::MissingArgumentEncoding { .. })),
-        "a missing encoding tag must be MissingArgumentEncoding, got {actual:?}"
-    );
-}
-
-#[test]
-fn an_undecodable_hex_argument_is_a_fault() {
-    let mut built = admissible();
-    let text = "[[argument]]\nencoding = \"hex\"\nvalue = \"zz\"\n";
-    add_invocation_case(&mut built, text, 1);
-    let actual = faults_of(&built);
-    assert!(
-        actual
-            .iter()
-            .any(|fault| matches!(fault, Fault::UndecodableHexArgument { .. })),
-        "a bad hex argument must be UndecodableHexArgument, got {actual:?}"
-    );
-}
-
-#[test]
-fn an_unsupported_argument_encoding_is_a_fault() {
-    let mut built = admissible();
-    let text = "[[argument]]\nencoding = \"base64\"\nvalue = \"AAAA\"\n";
-    add_invocation_case(&mut built, text, 1);
-    let actual = faults_of(&built);
-    assert!(
-        actual
-            .iter()
-            .any(|fault| matches!(fault, Fault::UnsupportedArgumentEncoding { .. })),
-        "an unsupported encoding tag must be UnsupportedArgumentEncoding, got {actual:?}"
+        actual.iter().any(|fault| fault.kind() == expected_kind),
+        "argument file {text:?} must yield {expected_kind}, got {actual:?}"
     );
 }
 

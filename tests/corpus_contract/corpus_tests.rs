@@ -17,6 +17,7 @@ use crate::{
     render::{parse_marked_table, render_matrix, render_register},
     test_paths::repository_root,
     validate::validate,
+    validate_coverage::is_counting_case,
     validate_inputs::parse_invocation,
 };
 
@@ -146,17 +147,22 @@ fn first_cell_difference(left: &[Vec<String>], right: &[Vec<String>]) -> Option<
     if left.len() != right.len() {
         return Some((left.len().min(right.len()), 0));
     }
-    for (row, (lrow, rrow)) in left.iter().zip(right).enumerate() {
-        if lrow.len() != rrow.len() {
-            return Some((row, lrow.len().min(rrow.len())));
-        }
-        for (column, (lcell, rcell)) in lrow.iter().zip(rrow).enumerate() {
-            if lcell != rcell {
-                return Some((row, column));
-            }
-        }
+    left.iter()
+        .zip(right)
+        .enumerate()
+        .find_map(|(row, (lrow, rrow))| first_row_difference(row, lrow, rrow))
+}
+
+/// The first differing column of two rows, or the shorter row index when
+/// their widths differ.
+fn first_row_difference(row: usize, left: &[String], right: &[String]) -> Option<(usize, usize)> {
+    if left.len() != right.len() {
+        return Some((row, left.len().min(right.len())));
     }
-    None
+    left.iter()
+        .zip(right)
+        .position(|(lcell, rcell)| lcell != rcell)
+        .map(|column| (row, column))
 }
 
 #[test]
@@ -175,24 +181,39 @@ fn the_committed_corpus_validates() {
 /// The first consumer and requirement that has neither a counting case nor a
 /// waiver, or `None` when every pair is covered.
 pub(crate) fn missing_coverage(manifest: &Manifest) -> Option<(Consumer, Requirement)> {
-    for consumer in Consumer::ALL {
-        for requirement in Requirement::ALL {
-            let has_case = manifest.cases.iter().any(|case| {
-                case.consumer == consumer
-                    && case.requirements.contains(&requirement)
-                    && case.dialect.is_initial_profile()
-                    && case.relation != Relation::ConsumerOwnedSurface
-            });
-            let has_waiver = manifest
-                .waivers
-                .iter()
-                .any(|waiver| waiver.consumer == consumer && waiver.requirement == requirement);
-            if !has_case && !has_waiver {
-                return Some((consumer, requirement));
-            }
-        }
-    }
-    None
+    Consumer::ALL.into_iter().find_map(|consumer| {
+        Requirement::ALL
+            .into_iter()
+            .find_map(|requirement| missing_pair(manifest, consumer, requirement))
+    })
+}
+
+/// The pair itself when it has neither a counting case nor a waiver.
+fn missing_pair(
+    manifest: &Manifest,
+    consumer: Consumer,
+    requirement: Requirement,
+) -> Option<(Consumer, Requirement)> {
+    let uncovered = !has_counting_case(manifest, consumer, requirement)
+        && !has_waiver(manifest, consumer, requirement);
+    uncovered.then_some((consumer, requirement))
+}
+
+/// Whether a counting case covers the pair.
+fn has_counting_case(manifest: &Manifest, consumer: Consumer, requirement: Requirement) -> bool {
+    manifest.cases.iter().any(|case| {
+        is_counting_case(case)
+            && case.consumer == consumer
+            && case.requirements.contains(&requirement)
+    })
+}
+
+/// Whether a waiver covers the pair.
+fn has_waiver(manifest: &Manifest, consumer: Consumer, requirement: Requirement) -> bool {
+    manifest
+        .waivers
+        .iter()
+        .any(|waiver| waiver.consumer == consumer && waiver.requirement == requirement)
 }
 
 #[test]

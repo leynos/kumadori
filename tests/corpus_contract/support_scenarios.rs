@@ -71,6 +71,24 @@ fn mutated(mutation: Mutation) -> Built {
     built
 }
 
+/// Mutate the first case matching `predicate` and return its identifier, or
+/// an empty identifier when no case matches.
+fn mutate_case(
+    built: &mut Built,
+    predicate: impl Fn(&crate::records::CaseRecord) -> bool,
+    mutate: impl FnOnce(&mut crate::records::CaseRecord),
+) -> String {
+    built
+        .manifest
+        .cases
+        .iter_mut()
+        .find(|case| predicate(case))
+        .map_or_else(String::new, |case| {
+            mutate(case);
+            case.id.clone()
+        })
+}
+
 /// A manifest in which the first case's behaviour owner is blank.
 pub(crate) fn blank_behaviour_owner() -> (Built, String) {
     let built = mutated(Mutation::BlankBehaviourOwner);
@@ -86,18 +104,14 @@ pub(crate) fn blank_behaviour_owner() -> (Built, String) {
 /// declares the implemented state.
 pub(crate) fn open_pr_declared_implemented() -> (Built, String) {
     let mut built = admissible();
-    let target = built
-        .manifest
-        .cases
-        .iter_mut()
-        .find(|case| {
-            case.consumer == Consumer::Diapason && case.requirements.contains(&Requirement::R1)
-        })
-        .map_or_else(String::new, |case| {
+    let target = mutate_case(
+        &mut built,
+        |case| case.consumer == Consumer::Diapason && case.requirements.contains(&Requirement::R1),
+        |case| {
             case.baseline = "diapason-prototype".to_owned();
             case.evidence_state = EvidenceState::Implemented;
-            case.id.clone()
-        });
+        },
+    );
     (built, target)
 }
 
@@ -125,19 +139,15 @@ pub(crate) fn no_diapason_r6() -> Built {
 /// A manifest whose only Netsuke R3 case is in the PowerShell dialect.
 pub(crate) fn powershell_only_r3() -> (Built, String) {
     let mut built = admissible();
-    let target = built
-        .manifest
-        .cases
-        .iter_mut()
-        .find(|case| {
-            case.consumer == Consumer::Netsuke && case.requirements.contains(&Requirement::R3)
-        })
-        .map_or_else(String::new, |case| {
+    let target = mutate_case(
+        &mut built,
+        |case| case.consumer == Consumer::Netsuke && case.requirements.contains(&Requirement::R3),
+        |case| {
             case.dialect = Dialect::PowerShell;
             case.relation = Relation::Mirrors;
             case.gap = None;
-            case.id.clone()
-        });
+        },
+    );
     (built, target)
 }
 

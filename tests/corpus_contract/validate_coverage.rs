@@ -11,20 +11,8 @@ use crate::{
 /// `INV-1`: every consumer and requirement has either a counting case or
 /// exactly one waiver, never both.
 pub(crate) fn check_coverage(manifest: &Manifest) -> Vec<Fault> {
-    let mut counts: BTreeMap<(Consumer, Requirement), usize> = BTreeMap::new();
-    let mut covered: BTreeSet<(Consumer, Requirement)> = BTreeSet::new();
-    for case in &manifest.cases {
-        if is_counting_case(case) {
-            for req in &case.requirements {
-                covered.insert((case.consumer, *req));
-            }
-        }
-    }
-    for waiver in &manifest.waivers {
-        *counts
-            .entry((waiver.consumer, waiver.requirement))
-            .or_default() += 1;
-    }
+    let covered = covered_pairs(manifest);
+    let counts = waiver_counts(manifest);
     let mut faults = Vec::new();
     for consumer in Consumer::ALL {
         for requirement in Requirement::ALL {
@@ -41,9 +29,31 @@ pub(crate) fn check_coverage(manifest: &Manifest) -> Vec<Fault> {
     faults
 }
 
+/// The consumer-requirement pairs with at least one counting case.
+fn covered_pairs(manifest: &Manifest) -> BTreeSet<(Consumer, Requirement)> {
+    let mut covered = BTreeSet::new();
+    for case in &manifest.cases {
+        if is_counting_case(case) {
+            covered.extend(case.requirements.iter().map(|req| (case.consumer, *req)));
+        }
+    }
+    covered
+}
+
+/// The number of waivers recorded for each consumer-requirement pair.
+fn waiver_counts(manifest: &Manifest) -> BTreeMap<(Consumer, Requirement), usize> {
+    let mut counts = BTreeMap::new();
+    for waiver in &manifest.waivers {
+        *counts
+            .entry((waiver.consumer, waiver.requirement))
+            .or_default() += 1;
+    }
+    counts
+}
+
 /// A case counts towards coverage when its dialect is in the initial profile
 /// and its relation is not a consumer-owned surface.
-fn is_counting_case(case: &CaseRecord) -> bool {
+pub(crate) fn is_counting_case(case: &CaseRecord) -> bool {
     case.dialect.is_initial_profile() && case.relation != Relation::ConsumerOwnedSurface
 }
 

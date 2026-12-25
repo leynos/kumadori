@@ -16,14 +16,11 @@ use crate::{
 
 /// Render the baseline register: a header row and one row per baseline.
 pub(crate) fn render_register(manifest: &Manifest) -> Vec<Vec<String>> {
-    let mut rows = vec![header(&[
-        "ID",
-        "Consumer",
-        "Repository",
-        "Kind",
-        "Pin",
-        "Inspected",
-    ])];
+    let mut rows = vec![
+        ["ID", "Consumer", "Repository", "Kind", "Pin", "Inspected"]
+            .map(str::to_owned)
+            .to_vec(),
+    ];
     for baseline in &manifest.baselines {
         rows.push(vec![
             baseline.id.clone(),
@@ -115,9 +112,6 @@ pub(crate) fn render_faults(faults: &[Fault]) -> String {
     }
     out
 }
-
-/// A header row from string slices.
-fn header(cells: &[&str]) -> Vec<String> { cells.iter().map(|cell| (*cell).to_owned()).collect() }
 
 /// Extract the cells of a Markdown table wrapped by the pair of HTML comment
 /// markers `<!-- NAME: start -->` and `<!-- NAME: end -->`. Returns `None`

@@ -13,27 +13,43 @@ pub(crate) fn check_input_integrity(manifest: &Manifest, inputs: &InputListing) 
     let references = count_references(manifest);
     let mut faults = Vec::new();
     for case in &manifest.cases {
-        let file = case.input.file.as_str();
-        match inputs.get(file) {
-            None => faults.push(Fault::MissingInputFile {
-                case_id: case.id.clone(),
-                file: file.to_owned(),
-            }),
-            Some(bytes) => faults.extend(check_input_bytes(case, bytes)),
-        }
-        if references.get(file).copied().unwrap_or(0) > 1 {
-            faults.push(Fault::DuplicateInputReference {
-                case_id: case.id.clone(),
-                file: file.to_owned(),
-            });
-        }
+        faults.extend(case_input_faults(case, inputs, &references));
     }
-    for file in inputs.keys() {
-        if !references.contains_key(file.as_str()) {
-            faults.push(Fault::OrphanInputFile { file: file.clone() });
-        }
+    faults.extend(orphan_faults(inputs, &references));
+    faults
+}
+
+/// The input faults for one case's declaration against the listing.
+fn case_input_faults(
+    case: &CaseRecord,
+    inputs: &InputListing,
+    references: &BTreeMap<&str, usize>,
+) -> Vec<Fault> {
+    let file = case.input.file.as_str();
+    let mut faults = Vec::new();
+    match inputs.get(file) {
+        None => faults.push(Fault::MissingInputFile {
+            case_id: case.id.clone(),
+            file: file.to_owned(),
+        }),
+        Some(bytes) => faults.extend(check_input_bytes(case, bytes)),
+    }
+    if references.get(file).copied().unwrap_or(0) > 1 {
+        faults.push(Fault::DuplicateInputReference {
+            case_id: case.id.clone(),
+            file: file.to_owned(),
+        });
     }
     faults
+}
+
+/// The listing entries no case references.
+fn orphan_faults(inputs: &InputListing, references: &BTreeMap<&str, usize>) -> Vec<Fault> {
+    inputs
+        .keys()
+        .filter(|file| !references.contains_key(file.as_str()))
+        .map(|file| Fault::OrphanInputFile { file: file.clone() })
+        .collect()
 }
 
 /// Count how many cases reference each input file. Counting first makes the

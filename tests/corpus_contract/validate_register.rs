@@ -175,7 +175,7 @@ fn split_date(value: &str) -> Option<(u32, u32, u32)> {
     else {
         return None;
     };
-    if !has_date_widths(year, month, day) {
+    if [year.len(), month.len(), day.len()] != [4, 2, 2] {
         return None;
     }
     Some((
@@ -183,11 +183,6 @@ fn split_date(value: &str) -> Option<(u32, u32, u32)> {
         parse_digits(month)?,
         parse_digits(day)?,
     ))
-}
-
-/// Whether the three date parts have their fixed widths.
-fn has_date_widths(year: &str, month: &str, day: &str) -> bool {
-    [year.len(), month.len(), day.len()] == [4, 2, 2]
 }
 
 /// Parse a short run of ASCII digits, rejecting any other byte.
@@ -234,11 +229,7 @@ fn is_clock(value: &str) -> bool {
         Some((hms, fraction)) => (hms, Some(fraction)),
         None => (value, None),
     };
-    let parts: Vec<&str> = hms.split(':').collect();
-    let [hour_text, minute_text, second_text] = parts.as_slice() else {
-        return false;
-    };
-    let Some((hours, minutes, seconds)) = clock_values(hour_text, minute_text, second_text) else {
+    let Some((hours, minutes, seconds)) = clock_values(hms) else {
         return false;
     };
     hours <= 23
@@ -248,8 +239,12 @@ fn is_clock(value: &str) -> bool {
             .is_none_or(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
-/// Parse the three two-digit clock fields.
-fn clock_values(hours: &str, minutes: &str, seconds: &str) -> Option<(u32, u32, u32)> {
+/// Parse a `HH:MM:SS` clock into three two-digit fields.
+fn clock_values(hms: &str) -> Option<(u32, u32, u32)> {
+    let parts: Vec<&str> = hms.split(':').collect();
+    let [hours, minutes, seconds] = parts.as_slice() else {
+        return None;
+    };
     if ![hours, minutes, seconds]
         .iter()
         .all(|field| field.len() == 2)

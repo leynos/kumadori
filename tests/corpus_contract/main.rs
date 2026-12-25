@@ -20,6 +20,8 @@ mod mutation_property;
 mod records;
 mod render;
 mod support;
+mod support_case_change;
+mod support_input;
 mod support_manifest;
 mod support_mutation;
 mod support_scenarios;

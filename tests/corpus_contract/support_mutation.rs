@@ -7,9 +7,10 @@
 
 use crate::{
     faults::{CaseField, Fault},
-    model::{CitationClass, Consumer, EvidenceState, Relation, Requirement},
+    model::{Consumer, EvidenceState, Relation, Requirement},
     records::CaseRecord,
-    support::{code_citation, finish_case, standard_parts},
+    support::{finish_case, standard_parts},
+    support_case_change::apply_case_change,
     support_manifest::Built,
 };
 
@@ -53,22 +54,22 @@ pub(crate) fn apply(built: &mut Built, mutation: Mutation) -> Vec<Fault> {
         Mutation::BlankStatement => blank_field(built, 0, CaseField::Statement),
         Mutation::BlankCaseOwner => blank_field(built, 0, CaseField::CaseOwner),
         Mutation::BlankBehaviourOwner => blank_field(built, 0, CaseField::BehaviourOwner),
-        Mutation::MissingBaseline => retarget_missing(built),
-        Mutation::OtherConsumerBaseline => retarget_other_consumer(built),
-        Mutation::OtherKindBaseline => retarget_other_kind(built),
+        Mutation::MissingBaseline
+        | Mutation::OtherConsumerBaseline
+        | Mutation::OtherKindBaseline
+        | Mutation::BlankGap
+        | Mutation::ExtraGap
+        | Mutation::MissingContractCitation
+        | Mutation::ContractCitationNotDocument
+        | Mutation::UnlistedPairing => apply_case_change(built, mutation),
         Mutation::FlipState => flip_state(built),
         Mutation::DuplicateId => duplicate_id(built),
         Mutation::ConflictingWaiver => conflicting_waiver(built),
         Mutation::UnpermittedRequirement => unpermitted_requirement(built),
-        Mutation::BlankGap => blank_gap(built),
-        Mutation::ExtraGap => extra_gap(built),
         Mutation::PermuteCases => {
             built.manifest.cases.reverse();
             Vec::new()
         }
-        Mutation::MissingContractCitation => missing_contract_citation(built),
-        Mutation::ContractCitationNotDocument => contract_citation_not_document(built),
-        Mutation::UnlistedPairing => unlisted_pairing(built),
         Mutation::DuplicateWaiver => duplicate_waiver(built),
         Mutation::InputIntegrityFault => input_integrity_fault(built),
         Mutation::InvalidPin => invalid_pin(built),
@@ -163,49 +164,6 @@ fn blank_field(built: &mut Built, index: usize, field: CaseField) -> Vec<Fault> 
     }]
 }
 
-/// Retarget the first case to a baseline that does not exist.
-fn retarget_missing(built: &mut Built) -> Vec<Fault> {
-    let Some(case) = built.manifest.cases.first_mut() else {
-        return Vec::new();
-    };
-    case.baseline = "no-such-baseline".to_owned();
-    vec![Fault::UnknownBaseline {
-        case_id: case.id.clone(),
-        baseline: case.baseline.clone(),
-    }]
-}
-
-/// Retarget the first case to the other consumer's default-branch baseline of
-/// the same kind, so only the consumer check fires.
-fn retarget_other_consumer(built: &mut Built) -> Vec<Fault> {
-    let Some(case) = built.manifest.cases.first_mut() else {
-        return Vec::new();
-    };
-    case.baseline = format!("{}-main", Consumer::Diapason.as_str());
-    vec![Fault::BaselineConsumerMismatch {
-        case_id: case.id.clone(),
-        baseline: case.baseline.clone(),
-    }]
-}
-
-/// Retarget a netsuke R6 case (document citation) to the tracker baseline,
-/// where a document citation is an unlisted pairing.
-fn retarget_other_kind(built: &mut Built) -> Vec<Fault> {
-    let Some(case) = built.manifest.cases.iter_mut().find(|case| {
-        case.consumer == Consumer::Netsuke && case.requirements.contains(&Requirement::R6)
-    }) else {
-        return Vec::new();
-    };
-    if case.citation.class != CitationClass::Document {
-        return Vec::new();
-    }
-    case.baseline = "netsuke-tracker-1104".to_owned();
-    // The tracker baseline matches the consumer, so only the pairing fires.
-    vec![Fault::UnlistedCitationPairing {
-        case_id: case.id.clone(),
-    }]
-}
-
 /// Flip the first case's declared state to a different valid state.
 fn flip_state(built: &mut Built) -> Vec<Fault> {
     let Some(case) = built.manifest.cases.first_mut() else {
@@ -273,78 +231,6 @@ fn unpermitted_requirement(built: &mut Built) -> Vec<Fault> {
         case_id: case.id.clone(),
         requirement,
         kind,
-    }]
-}
-
-/// Blank the gap statement of the first gap case.
-fn blank_gap(built: &mut Built) -> Vec<Fault> {
-    let Some(case) = built
-        .manifest
-        .cases
-        .iter_mut()
-        .find(|case| case.relation == Relation::GapAddressedByKumadori)
-    else {
-        return Vec::new();
-    };
-    case.gap = Some(String::new());
-    vec![Fault::MissingGap {
-        case_id: case.id.clone(),
-    }]
-}
-
-/// Add a gap statement to a case that is not a gap case.
-fn extra_gap(built: &mut Built) -> Vec<Fault> {
-    let Some(case) = built
-        .manifest
-        .cases
-        .iter_mut()
-        .find(|case| case.relation != Relation::GapAddressedByKumadori)
-    else {
-        return Vec::new();
-    };
-    case.gap = Some("This case is not a gap case.".to_owned());
-    vec![Fault::UnexpectedGap {
-        case_id: case.id.clone(),
-    }]
-}
-
-/// Turn the netsuke R1 case into a divergence with no second citation.
-fn missing_contract_citation(built: &mut Built) -> Vec<Fault> {
-    let Some(case) = built.manifest.cases.first_mut() else {
-        return Vec::new();
-    };
-    case.relation = Relation::DivergesFromCitedContract;
-    case.contract_citation = None;
-    vec![Fault::MissingContractCitation {
-        case_id: case.id.clone(),
-    }]
-}
-
-/// Turn the netsuke R1 case into a divergence with a code second citation.
-fn contract_citation_not_document(built: &mut Built) -> Vec<Fault> {
-    let Some(case) = built.manifest.cases.first_mut() else {
-        return Vec::new();
-    };
-    case.relation = Relation::DivergesFromCitedContract;
-    case.contract_citation = Some(code_citation("src/lib.rs", 1, 2));
-    vec![Fault::ContractCitationNotDocument {
-        case_id: case.id.clone(),
-    }]
-}
-
-/// Give a tracker baseline a code citation: tracker plus code is unlisted.
-fn unlisted_pairing(built: &mut Built) -> Vec<Fault> {
-    let Some(case) = built
-        .manifest
-        .cases
-        .iter_mut()
-        .find(|case| case.baseline == "netsuke-tracker-1104")
-    else {
-        return Vec::new();
-    };
-    case.citation = code_citation("src/lib.rs", 1, 2);
-    vec![Fault::UnlistedCitationPairing {
-        case_id: case.id.clone(),
     }]
 }
 

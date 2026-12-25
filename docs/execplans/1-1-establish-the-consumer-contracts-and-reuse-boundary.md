@@ -5,13 +5,13 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: BLOCKED (`EP-M1`–`EP-M4` are complete and the CodeRabbit review
-findings are repaired; hosted CI is green on the blocked-state checkpoint
-`a8b138d`; `EP-M5` awaits the maintainer's acceptance instruction for ADR 0001,
-requested once and not yet given. Three maintainer decisions remain open
-alongside it: acceptance of ADR 0001 (`D6`, `D30`) and the tolerance
-escalations in `D21` and `D29`, asking to raise the code limit to 8,100 net
-lines and the file limit to 105)
+Status: BLOCKED (`EP-M1`–`EP-M4` are complete; the CodeRabbit review findings
+and the CodeScene code-health findings are repaired; hosted CI is green on the
+blocked-state checkpoint `a8b138d`; `EP-M5` awaits the maintainer's acceptance
+instruction for ADR 0001, requested once and not yet given. Three maintainer
+decisions remain open alongside it: acceptance of ADR 0001 (`D6`, `D30`) and
+the tolerance escalations in `D21` and `D29`, asking to raise the code limit to
+8,200 net lines and the file limit to 105)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -330,6 +330,11 @@ separately from passes.
   witnesses are real, the NUL byte is removed from the non-UTF-8 fixture, the
   script drops `CARGO_ENCODED_RUSTFLAGS` and uses an injected runner, and the
   documentation claims and citation check are corrected.
+- [x] (2026-12-25 02:40Z) CodeScene code-health findings repaired on the
+  review-repair head (`D32`): the nine named test modules are refactored
+  without behaviour change, `cs delta origin/main` reports no issues, and the
+  full local gate sequence passes; the hosted check on the new head is observed
+  next.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -523,6 +528,15 @@ separately from passes.
   and 2 with `error[banned]` once `all-features = true` was set. Impact: the
   setting is enabled, the `optional` control is added, and
   `tests/boundary_list.rs` asserts the setting and the control (`D31`).
+- Observation (`EP-M4`, CodeScene): the hosted
+  `CodeScene Code Health Review (main)` check failed on `0bacf00` with nine
+  file findings across the test modules (duplicated builder functions, two-deep
+  conditional blocks, and two string-heavy argument ratios), while `make all`
+  was green. Evidence: `cs delta origin/main --output-format json` and the
+  hosted check. Impact: the test modules were refactored into named helpers
+  (`D32`); the first attempt added a five-argument `text_input` and eight
+  similar closure wrappers, which the same delta run reported, so the helpers
+  were reshaped until `cs delta` printed no issues.
 
 ## Decision log
 
@@ -776,7 +790,11 @@ separately from passes.
   counting commands give code 7,992 net lines, 100 non-ExecPlan files,
   configuration 99 of 180, and documentation 731 of 800; `src/` is still
   unchanged. The maintainer is asked to raise the code tolerance to 8,100 (or
-  to direct trimming) and the file tolerance to 105.
+  to direct trimming) and the file tolerance to 105. Second addendum after the
+  CodeScene repair (`D32`): the same counting commands give code 8,098 net
+  lines, 102 non-ExecPlan files, configuration 99 of 180, and documentation 731
+  of 800; `src/` is still unchanged. The maintainer is asked to raise the code
+  tolerance to 8,200 (or to direct trimming) and the file tolerance to 105.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -809,6 +827,31 @@ separately from passes.
   retained with justification because the commands are fixed literal vectors
   and the test runner is the test's own interpreter. Date/Author: 2026-12-25,
   implementing agent.
+- D32. Decision (CodeScene repair): clear the nine CodeScene code-health
+  findings on the review-repair head `0bacf00` by refactoring the test modules
+  it named, without changing any test's behaviour or the gate's scope.
+  Rationale: the hosted `CodeScene Code Health Review (main)` check failed on
+  `0bacf00`; `pr-babysitting` requires every CodeScene issue to be cleared
+  before equilibrium, and suppression or threshold changes are a last resort.
+  The changes: `validate_coverage.rs` splits `check_coverage` into
+  `covered_pairs` and `waiver_counts`; `validate_inputs.rs` splits
+  `check_input_integrity` into `case_input_faults` and `orphan_faults`;
+  `corpus_tests.rs` splits `missing_coverage` and `first_cell_difference` into
+  named helpers; `support_scenarios.rs` folds duplicated scenario builders into
+  `mutate_case`, and the input builders move to a new `support_input.rs` module
+  (`text_input` with a `TextShape` struct so it stays within four arguments);
+  `support_mutation.rs` moves its single-site mutation table to a new
+  `support_case_change.rs` module (`CaseTarget`, `case_change`, and three
+  category-grouped lookup helpers) applied by `apply_case_change`, which keeps
+  both modules under the 400-line limit; `input_tests.rs` merges five encoding
+  tests into two `rstest` tables; `render.rs` drops a string-heavy helper;
+  `validate_register.rs` folds a date-width helper into `clock_values`. The
+  local `cs delta origin/main` reports no issues, the nine files are cleared,
+  and the test count stays at 154 `corpus_contract` tests. Tolerance note: the
+  milestone now needs more than four full gate runs (`D21`, `D22`, `D29`); the
+  repair is one more round after the green round 6 on `0bacf00`, and the code
+  tolerance request in `D29` rises to 8,200 net lines. Date/Author: 2026-12-25,
+  implementing agent.
 
 ## Outcomes & retrospective
 
@@ -826,12 +869,14 @@ design, terms of reference, and Q4 cite the serialized-boundary answer while
 leaving GAP1, GAP6, and Q4 open on the format. `make all`, `make audit`,
 `make msrv`, `make markdownlint`, `make nixie`, and hosted CI run 51690323513
 pass on `2ecdf7b`; hosted CI run 51693272573 passes on the blocked-state
-checkpoint `a8b138d`, and the review-repair commit runs the full pull-request
-CI. The tolerances are exceeded as recorded in `D21`, `D22`, and `D29`. No
-discovery contradicts `docs/terms-of-reference.md`, `docs/kumadori-design.md`,
-or the ADR; each correction to a planning-time assumption and each gate
-surprise is recorded in `Surprises & discoveries`. The status remains `BLOCKED`
-rather than `COMPLETE` until `EP-M5` records the maintainer's instruction.
+checkpoint `a8b138d`, the review-repair commit `0bacf00` passes the hosted CI
+build jobs, and its nine CodeScene code-health findings are repaired in `D32`
+with the new head's hosted check observed next. The tolerances are exceeded as
+recorded in `D21`, `D22`, `D29`, and `D32`. No discovery contradicts
+`docs/terms-of-reference.md`, `docs/kumadori-design.md`, or the ADR; each
+correction to a planning-time assumption and each gate surprise is recorded in
+`Surprises & discoveries`. The status remains `BLOCKED` rather than `COMPLETE`
+until `EP-M5` records the maintainer's instruction.
 
 ## Context and orientation
 
@@ -2040,3 +2085,7 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   non-UTF-8 fixture, `CARGO_ENCODED_RUSTFLAGS` removal and an injected script
   runner, and corrected documentation claims and citation check. The D29
   addendum records the post-repair counts; the status stays `BLOCKED`.
+- 2026-12-25: Cleared the nine CodeScene code-health findings on `0bacf00`
+  (`D32`) by extracting named helpers in the test modules; the local
+  `cs delta origin/main` reports no issues, the second D29 addendum records the
+  post-repair counts, and no requirement, milestone, or milestone order changed.
