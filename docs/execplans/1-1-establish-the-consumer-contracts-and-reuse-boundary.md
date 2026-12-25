@@ -12,7 +12,7 @@ CI and CodeScene are green on `3aab604`; `EP-M5` awaits the maintainer's
 acceptance instruction for ADR 0001, requested once and not yet given. Three
 maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
 `D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
-code limit to 8,650 net lines; the file count is at the requested 105)
+code limit to 8,750 net lines; the file count is at the requested 105)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -347,6 +347,11 @@ separately from passes.
   `Cargo.lock` out of the repository before resolving, and the script tests run
   the entry point in-process without spawning. The assessment reply is answered
   in the review index; EP-M5 remains blocked.
+- [x] (2026-12-25 05:10Z) CodeScene follow-up repair (`D36`) and module
+  documentation repair (`D35`): the four validator module docstrings are
+  expanded for the pre-merge `Module-Level Documentation` error, `run_check`
+  takes a `Streams` tuple, and `corpus_preconditions.rs` uses `Source`/`Line`
+  newtypes; local `cs delta origin/main` reports no issues.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -811,11 +816,12 @@ separately from passes.
   counting commands give code 8,098 net lines, 102 non-ExecPlan files,
   configuration 99 of 180, and documentation 743 of 800; `src/` is still
   unchanged. The code and file requests are unchanged. Fourth addendum after
-  the assessment repair (`D34`) and the module-documentation repair (`D35`):
-  the same counting commands on `e4bc230` give code 8,591 net lines, 105
-  non-ExecPlan files, configuration 99 of 180, and documentation 745 of 800;
-  `src/` is still unchanged. The code request rises to 8,650; the file count is
-  105, exactly the tolerance requested in the first addendum.
+  the assessment repair (`D34`), the module-documentation repair (`D35`), and
+  the CodeScene follow-up repair (`D36`): the same counting commands with the
+  repair uncommitted give code 8,671 net lines, 105 non-ExecPlan files,
+  configuration 99 of 180, and documentation 745 of 800; `src/` is still
+  unchanged. The code request rises to 8,750; the file count is 105, exactly
+  the tolerance requested in the first addendum.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -922,6 +928,15 @@ separately from passes.
   `User-Facing Documentation` warning. Also reword the `load_vocabulary.rs`
   module doc so its quoted text does not nest backticks, which
   `clippy::doc_markdown` rejects. No behaviour changes. Date/Author:
+  2026-12-25, implementing agent.
+- D36. Decision (CodeScene follow-up repair): the hosted CodeScene run on
+  `84b7110` failed with two new-code findings from the assessment repair:
+  `run_check` in `scripts/msrv_check.py` had five arguments and
+  `corpus_preconditions.rs` was string-heavy (76.9% of arguments are strings).
+  Fold the two output streams into a `Streams` tuple so `run_check` takes four
+  arguments, and introduce `Source`/`Line` newtypes with free predicate
+  functions so the precondition tables hold no raw string arguments.
+  `cs delta origin/main` reports no issues. No behaviour changes. Date/Author:
   2026-12-25, implementing agent.
 
 ## Outcomes & retrospective

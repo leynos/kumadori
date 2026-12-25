@@ -310,7 +310,7 @@ def run_check(repo: Path, fail_on: str | None = None) -> tuple[int, str, str, Re
     out = io.StringIO()
     err = io.StringIO()
     recorder = Recorder(fail_on=fail_on)
-    status = msrv_check.run_check(repo, recorder, msrv_check.read_text, out, err)
+    status = msrv_check.run_check(repo, recorder, msrv_check.read_text, (out, err))
     return status, out.getvalue(), err.getvalue(), recorder
 
 

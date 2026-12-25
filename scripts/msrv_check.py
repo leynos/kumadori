@@ -354,18 +354,22 @@ def check_fresh_resolution(
     return compiler
 
 
+#: Streams that receive the success report and failure diagnostics.
+Streams: typ.TypeAlias = tuple[typ.TextIO, typ.TextIO]
+
+
 def run_check(
     repo: Path,
     runner: Runner,
     reader: typ.Callable[[Path, str], str],
-    out: typ.TextIO,
-    err: typ.TextIO,
+    streams: Streams,
 ) -> int:
-    """Run the check for ``repo``, reporting to ``out`` or ``err``.
+    """Run the check for ``repo``, reporting to ``streams``'s out and err.
 
     Returns ``0`` on success, ``2`` for a manifest or toolchain problem, and
     ``1`` for a failed command.
     """
+    out, err = streams
     try:
         compiler = check_fresh_resolution(repo, runner, reader)
     except ManifestError as err_obj:
@@ -381,7 +385,7 @@ def run_check(
 
 def main() -> int:
     """Check the repository at the current directory."""
-    return run_check(Path.cwd(), run_in, read_text, sys.stdout, sys.stderr)
+    return run_check(Path.cwd(), run_in, read_text, (sys.stdout, sys.stderr))
 
 
 if __name__ == "__main__":
