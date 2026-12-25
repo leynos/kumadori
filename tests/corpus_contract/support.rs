@@ -289,7 +289,7 @@ pub(crate) fn standard_parts(consumer: Consumer, requirement: Requirement) -> Ca
         "Netsuke carries no lexical state between POSIX list entries; Kumadori supplies it."
             .to_owned()
     });
-    CaseParts {
+    let mut parts = CaseParts {
         consumer,
         dialect: shape.dialect,
         requirements: vec![requirement],
@@ -302,7 +302,15 @@ pub(crate) fn standard_parts(consumer: Consumer, requirement: Requirement) -> Ca
         citation: shape.citation,
         observation_kind: shape.observation,
         ..CaseParts::default()
+    };
+    if parts.dialect == Dialect::StructuredInvocation {
+        parts.input = InputSpec {
+            kind: InputKind::StructuredInvocation,
+            argument_count: Some(1),
+            ..parts.input
+        };
     }
+    parts
 }
 
 /// Attach a fresh input file for `parts` and build the case.

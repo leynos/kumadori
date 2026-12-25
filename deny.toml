@@ -10,6 +10,10 @@
 # Development dependencies are excluded from the ban check: a test-only crate
 # may reach a banned package without entering the library's normal closure.
 exclude-dev = true
+# Every feature is enabled for the check, so an optional dependency behind a
+# non-default feature is included. Cargo Deny defaults this to false, which
+# would let an optional banned package escape the gate.
+all-features = true
 
 [bans]
 # Multiple versions are allowed so ordinary dependency convergence work does

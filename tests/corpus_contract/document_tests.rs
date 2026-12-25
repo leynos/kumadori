@@ -94,7 +94,7 @@ fn a_fault_report_uses_class_names_and_never_case_text() {
     let canary = "SYNTHETIC-CANARY-report-4b2c";
     if let Some(case) = built.manifest.cases.first_mut() {
         case.observation.statement = canary.to_owned();
-        case.observation.statement.clear();
+        case.behaviour_owner.clear();
     }
     let faults = validate(&built.manifest, &built.inputs, &Checks::all())
         .err()
@@ -174,5 +174,21 @@ fn the_marked_table_parser_trims_cells_and_removes_one_backtick_layer() {
             vec!["x".to_owned(), "y".to_owned()],
         ],
         "the parser must trim cells and strip one layer of backticks"
+    );
+}
+
+/// A separator row with alignment colons is not treated as a data row.
+#[test]
+fn the_marked_table_parser_skips_separators_with_alignment_colons() {
+    let wrapped = "<!-- t: start -->\n| a | b | c |\n| :--- | :---: | ---: |\n| x | y | z |\n<!-- \
+                   t: end -->\n";
+    let parsed = parse_marked_table(wrapped, "t").unwrap_or_default();
+    pretty_assert_eq!(
+        parsed,
+        vec![
+            vec!["a".to_owned(), "b".to_owned(), "c".to_owned()],
+            vec!["x".to_owned(), "y".to_owned(), "z".to_owned()],
+        ],
+        "an aligned separator row must be skipped, not parsed as data"
     );
 }

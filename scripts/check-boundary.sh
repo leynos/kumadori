@@ -3,15 +3,18 @@
 # the banned packages, while development dependencies stay excluded.
 #
 # The check runs `cargo deny --offline check bans` against the repository and
-# against three controls under `tests/boundary-controls/`. A control is a
-# minimal crate with an empty `src/lib.rs` that reaches a local package named
+# against the controls under `tests/boundary-controls/`. A control is a minimal
+# crate with an empty `src/lib.rs` that reaches a local package named
 # `regorus`: `direct` depends on it normally, `transitive` reaches it through
-# another local crate, and `dev-only` uses it only as a development dependency.
+# another local crate, `optional` depends on it through a non-default feature,
+# and `dev-only` uses it only as a development dependency. `deny.toml` enables
+# every feature, so `optional` must be rejected.
 #
 # Expected results:
 #   repository  accepted (exit 0)
 #   direct      rejected (exit 2, `error[banned]` naming the package)
 #   transitive  rejected (exit 2, `error[banned]` naming the package)
+#   optional    rejected (exit 2, `error[banned]` naming the package)
 #   dev-only    accepted (exit 0)
 #
 # A missing tool, a manifest error, or any other exit status is a failure of
@@ -61,6 +64,7 @@ run_check() { # name manifest expected status_description
 run_check "repository" "$REPO_ROOT/Cargo.toml" accept "the kumadori package's normal closure"
 run_check "direct" "$REPO_ROOT/tests/boundary-controls/direct/Cargo.toml" reject "a direct normal dependency on $DENIED_PACKAGE"
 run_check "transitive" "$REPO_ROOT/tests/boundary-controls/transitive/Cargo.toml" reject "a transitive normal dependency on $DENIED_PACKAGE"
+run_check "optional" "$REPO_ROOT/tests/boundary-controls/optional/Cargo.toml" reject "an optional normal dependency on $DENIED_PACKAGE enabled by a non-default feature"
 run_check "dev-only" "$REPO_ROOT/tests/boundary-controls/dev-only/Cargo.toml" accept "a development-only dependency on $DENIED_PACKAGE"
 
 if [[ "$FAILED" -ne 0 ]]; then

@@ -59,6 +59,7 @@ compact and omits build output such as `target/`.
 │   │   ├── dev-only/
 │   │   ├── direct/
 │   │   ├── middle/
+│   │   ├── optional/
 │   │   ├── regorus/
 │   │   └── transitive/
 │   ├── boundary_list.rs
@@ -157,9 +158,9 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
   behaviour.
 - `tests/boundary-controls/`: Minimal control crates, each sharing one empty
   `lib.rs`, that reach a local package named `regorus` directly, transitively,
-  or only as a development dependency; `scripts/check-boundary.sh` runs
-  `cargo deny --offline check bans` over them. Their `Cargo.lock` files are
-  ignored.
+  behind an optional non-default feature, or only as a development dependency;
+  `scripts/check-boundary.sh` runs `cargo deny --offline check bans` over them.
+  Their `Cargo.lock` files are ignored.
 - `tests/boundary_list.rs`: Asserts that the ban list in `deny.toml` equals the
   normative list between the markers in ADR 0001.
 - `tests/corpus/`: The shared consumer conformance corpus: byte-exact inputs

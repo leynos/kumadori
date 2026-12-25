@@ -8,4 +8,4 @@ value = "%s"
 
 [[argument]]
 encoding = "hex"
-value = "ff00fe"
+value = "fffe"

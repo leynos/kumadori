@@ -124,17 +124,17 @@ fn document_agreement(document: &str, manifest: &Manifest) -> Result<(), String>
             return Err(format!("the document has no usable `{name}` table"));
         };
         if let Some((row, column)) = first_cell_difference(&parsed, &rendered) {
+            let document_cell = parsed
+                .get(row)
+                .and_then(|r| r.get(column))
+                .map_or("", String::as_str);
+            let rendered_cell = rendered
+                .get(row)
+                .and_then(|r| r.get(column))
+                .map_or("", String::as_str);
             return Err(format!(
-                "`{name}` differs at row {row}, column {column}: document has `{}`, rendered has \
-                 `{}`",
-                parsed
-                    .get(row)
-                    .and_then(|r| r.get(column))
-                    .map_or("", String::as_str),
-                rendered
-                    .get(row)
-                    .and_then(|r| r.get(column))
-                    .map_or("", String::as_str),
+                concat!("`{}` differs at row {} column {}: document has `{}`, rendered has `{}`"),
+                name, row, column, document_cell, rendered_cell,
             ));
         }
     }
@@ -283,23 +283,34 @@ fn the_committed_corpus_contains_the_inv8_witnesses() {
             .any(|(_, args)| args.iter().any(|arg| std::str::from_utf8(arg).is_err())),
         "the corpus must hold an invocation with a non-UTF-8 argument"
     );
-    let composed = inputs_with_occurrences(&inputs, PLACEHOLDER, 2);
-    assert!(
-        composed.iter().any(|path| {
-            inputs.get(*path).is_some_and(|bytes| {
-                std::str::from_utf8(bytes).is_ok_and(|text| {
-                    text.lines()
-                        .filter(|line| line.contains(PLACEHOLDER))
-                        .count()
-                        >= 2
-                })
-            })
-        }),
-        "the corpus must hold a composed input of more than one fragment, got {composed:?}"
+    let composed_case = find_case(&manifest, "netsuke-r1-composed-fragments")
+        .expect("the corpus must declare the composed-fragments witness");
+    let composed_bytes = inputs
+        .get(&composed_case.input.file)
+        .expect("the composed-fragments input must be listed");
+    let composed_text =
+        std::str::from_utf8(composed_bytes).expect("the composed-fragments input is UTF-8");
+    let fragments: Vec<&str> = composed_text.split("# fragment ").skip(1).collect();
+    assert_eq!(
+        fragments.len(),
+        2,
+        "the composed-fragments witness must declare two fragments, got {fragments:?}"
     );
     assert!(
-        !composed.is_empty(),
-        "the corpus must hold two placeholders of identical spelling"
+        fragments
+            .iter()
+            .all(|fragment| fragment.matches(PLACEHOLDER).count() == 1),
+        "each composed fragment must hold one placeholder occurrence of identical spelling, got \
+         {fragments:?}"
+    );
+    let heredoc_case = find_case(&manifest, "netsuke-r6-heredoc-marker")
+        .expect("the corpus must declare the heredoc-marker delimiter witness");
+    let heredoc_bytes = inputs
+        .get(&heredoc_case.input.file)
+        .expect("the heredoc-marker input must be listed");
+    assert!(
+        std::str::from_utf8(heredoc_bytes).is_ok_and(|text| text.matches(PLACEHOLDER).count() >= 2),
+        "the heredoc-marker witness must keep the placeholder as delimiter and body text"
     );
     assert!(
         inputs.values().any(|bytes| std::str::from_utf8(bytes)
@@ -320,19 +331,31 @@ fn the_corpus_records_a_gap_a_divergence_and_a_waiver() {
         .iter()
         .find(|case| case.relation == Relation::GapAddressedByKumadori)
         .expect("the corpus must record the Netsuke POSIX R3 gap");
-    pretty_assert_eq!(gap.consumer, Consumer::Netsuke);
+    pretty_assert_eq!(
+        gap.consumer,
+        Consumer::Netsuke,
+        "the recorded gap case must belong to Netsuke"
+    );
     assert!(
         gap.requirements.contains(&Requirement::R3),
         "the gap case must witness R3, got {:?}",
         gap.requirements
     );
-    pretty_assert_eq!(gap.dialect, Dialect::Posix);
+    pretty_assert_eq!(
+        gap.dialect,
+        Dialect::Posix,
+        "the recorded gap case must use the POSIX dialect"
+    );
     let divergence = manifest
         .cases
         .iter()
         .find(|case| case.relation == Relation::DivergesFromCitedContract)
         .expect("the corpus must record a Diapason divergence");
-    pretty_assert_eq!(divergence.consumer, Consumer::Diapason);
+    pretty_assert_eq!(
+        divergence.consumer,
+        Consumer::Diapason,
+        "the recorded divergence case must belong to Diapason"
+    );
     assert!(
         divergence.contract_citation.is_some(),
         "a divergence must carry the consumer's own document as its second citation"

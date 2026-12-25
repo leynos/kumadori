@@ -172,11 +172,11 @@ The generated `Makefile` exposes these public targets:
 - `make check-boundary` runs `cargo deny --offline check bans` over the
   repository and the control crates in `tests/boundary-controls/`, using
   `deny.toml`. It accepts the library and a development-only control, and
-  requires the direct and transitive controls to exit with status 2 and an
-  `error[banned]` diagnostic naming the banned package. It is part of
-  `make all` and, unlike `make audit`, it checks only the normal dependency
-  closure and runs for Dependabot pull requests. It needs `cargo-deny`; install
-  it with `cargo binstall cargo-deny`.
+  requires the direct, transitive, and optional-feature controls to exit with
+  status 2 and an `error[banned]` diagnostic naming the banned package. It is
+  part of `make all` and, unlike `make audit`, it checks only the normal
+  dependency closure and runs for Dependabot pull requests. It needs
+  `cargo-deny`; install it with `cargo binstall cargo-deny`.
 - `make audit` derives the Rust workspace root with `cargo metadata` and runs
   `cargo audit` once from that root. In PR CI, Dependabot runs skip
   `make audit` and the audit-only setup when `github.actor` is

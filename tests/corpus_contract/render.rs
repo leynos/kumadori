@@ -146,13 +146,19 @@ pub(crate) fn parse_marked_table(markdown: &str, name: &str) -> Option<Vec<Vec<S
     Some(rows)
 }
 
-/// Whether a Markdown table row is the header separator (`| --- |`).
+/// Whether a Markdown table row is the header separator (`| --- |`), with or
+/// without alignment colons (`| :--- | :---: | ---: |`).
 fn is_separator_row(line: &str) -> bool {
     let inner = line.trim_matches('|');
-    !inner.is_empty()
-        && inner
-            .split('|')
-            .all(|cell| !cell.trim().is_empty() && cell.trim().chars().all(|c| c == '-'))
+    !inner.is_empty() && inner.split('|').all(is_separator_cell)
+}
+
+/// Whether one separator cell is hyphens with optional alignment colons.
+fn is_separator_cell(cell: &str) -> bool {
+    let trimmed = cell.trim();
+    let without_prefix = trimmed.strip_prefix(':').unwrap_or(trimmed);
+    let core = without_prefix.strip_suffix(':').unwrap_or(without_prefix);
+    !core.is_empty() && core.chars().all(|c| c == '-')
 }
 
 /// Split one table row into trimmed cells, removing one layer of backticks.

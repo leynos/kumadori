@@ -12,7 +12,7 @@ use rstest::rstest;
 use crate::{
     checks::{CheckKind, Checks},
     faults::Fault,
-    model::{Consumer, Requirement},
+    model::{BaselineKind, Consumer, Requirement},
     records::InputListing,
     support_manifest::{Built, admissible, admissible_with_diapason_r6_waiver},
     support_mutation::{Mutation, apply},
@@ -22,7 +22,7 @@ use crate::{
 /// Sort a fault list by its content key, as `validate` does, so a predicted
 /// set compares equal regardless of the order the mutation produced it in.
 fn sorted(mut faults: Vec<Fault>) -> Vec<Fault> {
-    faults.sort_by_key(Fault::sort_key);
+    faults.sort_by(Fault::sort_cmp);
     faults
 }
 
@@ -220,5 +220,87 @@ fn an_uncovered_pair_names_its_consumer_and_requirement() {
             requirement: Requirement::R6,
         }],
         "removing the only Diapason R6 case must report an uncovered requirement for diapason R6"
+    );
+}
+
+/// Two faults that share a site and class but differ in payload still sort
+/// deterministically under case permutation.
+#[test]
+fn faults_sharing_a_site_and_class_sort_by_payload() {
+    fn built_with(baselines: [&str; 2]) -> Built {
+        let mut built = admissible();
+        for (case, baseline) in built.manifest.cases.iter_mut().zip(baselines) {
+            case.id = "shared".to_owned();
+            case.baseline = baseline.to_owned();
+        }
+        built
+    }
+    let forward = faults_of(&built_with(["missing-a", "missing-b"]), &Checks::all());
+    let reverse = faults_of(&built_with(["missing-b", "missing-a"]), &Checks::all());
+    assert_eq!(
+        forward, reverse,
+        "reordering cases must not change faults that share a site and class"
+    );
+    let baselines: Vec<&str> = forward
+        .iter()
+        .filter_map(|fault| match fault {
+            Fault::UnknownBaseline { baseline, .. } => Some(baseline.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        baselines,
+        vec!["missing-a", "missing-b"],
+        "unknown-baseline faults with the same site must sort by their baseline payload"
+    );
+}
+
+#[rstest]
+#[case("2024-02-29", false)]
+#[case("2026-12-24", false)]
+#[case("2026-02-29", true)]
+#[case("2026-02-31", true)]
+#[case("2026-04-31", true)]
+#[case("2026-13-01", true)]
+fn an_inspected_date_must_be_a_calendar_date(#[case] date: &str, #[case] rejected: bool) {
+    let mut built = admissible();
+    if let Some(baseline) = built.manifest.baselines.first_mut() {
+        baseline.inspected = date.to_owned();
+    }
+    let actual = faults_of(&built, &Checks::all());
+    let has_fault = actual
+        .iter()
+        .any(|fault| matches!(fault, Fault::InvalidInspectedDate { .. }));
+    assert_eq!(
+        has_fault, rejected,
+        "inspected date `{date}` calendar rejection: expected {rejected}, got {has_fault}; \
+         {actual:?}"
+    );
+}
+
+#[rstest]
+#[case("2026-12-24T19:25:53Z", false)]
+#[case("2026-12-24T19:25:53+02:00", false)]
+#[case("2026-12-24T19:25:53", true)]
+#[case("2026-12-24T99:99:99Z", true)]
+#[case("2026-12-24T19:25:53+24:00", true)]
+#[case("2026-12-24T19:25:61Z", true)]
+fn a_retrieved_timestamp_must_be_rfc3339(#[case] retrieved: &str, #[case] rejected: bool) {
+    let mut built = admissible();
+    let tracker = built
+        .manifest
+        .baselines
+        .iter_mut()
+        .find(|baseline| baseline.kind == BaselineKind::Tracker)
+        .expect("the admissible register must carry a tracker baseline");
+    tracker.retrieved = Some(retrieved.to_owned());
+    let actual = faults_of(&built, &Checks::all());
+    let has_fault = actual
+        .iter()
+        .any(|fault| matches!(fault, Fault::MissingBaselineRetrieved { .. }));
+    assert_eq!(
+        has_fault, rejected,
+        "retrieved timestamp `{retrieved}` RFC 3339 rejection: expected {rejected}, got \
+         {has_fault}; {actual:?}"
     );
 }

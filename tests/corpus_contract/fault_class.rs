@@ -3,6 +3,8 @@
 //! The sort key depends only on content, never on manifest order, so
 //! permuting the cases of a manifest cannot change the rendered fault list.
 
+use std::cmp::Ordering;
+
 use crate::faults::{CitationSite, Fault};
 
 impl Fault {
@@ -35,6 +37,7 @@ impl Fault {
             Self::ArgumentCountMismatch { .. } => "argument-count-mismatch",
             Self::MalformedInvocation { .. } => "malformed-invocation",
             Self::MissingArgumentEncoding { .. } => "missing-argument-encoding",
+            Self::UnsupportedArgumentEncoding { .. } => "unsupported-argument-encoding",
             Self::UndecodableHexArgument { .. } => "undecodable-hex-argument",
             Self::DuplicateBaseline { .. } => "duplicate-baseline",
             Self::InvalidBaselinePin { .. } => "invalid-baseline-pin",
@@ -56,9 +59,19 @@ impl Fault {
         }
     }
 
+    /// Compare two faults by content only: site and class first, then the
+    /// remaining payload fields. Distinct faults that share a site and class
+    /// still have a deterministic order under case permutation.
+    pub(crate) fn sort_cmp(left: &Self, right: &Self) -> Ordering {
+        left.sort_key()
+            .cmp(&right.sort_key())
+            .then_with(|| left.cmp(right))
+    }
+
     /// Sorting key: case faults first by case identifier, then waiver and
     /// coverage faults, then orphan input files, then register faults. The
-    /// key depends on content only, never on manifest order.
+    /// key depends on content only, never on manifest order; `sort_cmp` adds
+    /// the payload tie-breaker.
     pub(crate) fn sort_key(&self) -> (u8, String, &'static str) {
         let (bucket, key) = self.sort_site();
         (bucket, key, self.kind())
@@ -114,6 +127,7 @@ impl Fault {
             | Self::ArgumentCountMismatch { case_id, .. }
             | Self::MalformedInvocation { case_id, .. }
             | Self::MissingArgumentEncoding { case_id, .. }
+            | Self::UnsupportedArgumentEncoding { case_id, .. }
             | Self::UndecodableHexArgument { case_id, .. } => Some(case_id.as_str()),
             _ => None,
         }

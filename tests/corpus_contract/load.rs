@@ -236,7 +236,7 @@ fn collect_dir(
             collect_dir(dir, &path, listing)?;
         } else {
             let bytes = dir.read(&path).map_err(|err| read_error(&path, &err))?;
-            listing.insert(path.to_string(), bytes);
+            listing.insert(listing_key(&path), bytes);
         }
     }
     Ok(())
@@ -248,6 +248,16 @@ fn read_error(path: &Utf8Path, err: &std::io::Error) -> LoadError {
         path: path.to_string(),
         reason: err.to_string(),
     }
+}
+
+/// Build a listing key with `/` separators on every platform. Replacing
+/// backslashes in the whole string would corrupt a Unix filename that
+/// contains a literal backslash.
+fn listing_key(path: &Utf8Path) -> String {
+    path.components()
+        .map(|component| component.as_str())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 /// Open the corpus directory `root` as a capability handle.

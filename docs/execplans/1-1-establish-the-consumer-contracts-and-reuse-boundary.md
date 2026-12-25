@@ -5,9 +5,13 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: BLOCKED (`EP-M1`–`EP-M4` are complete and hosted CI is green on
-`2ecdf7b`; `EP-M5` awaits the maintainer's acceptance instruction for ADR 0001,
-requested once and not yet given)
+Status: BLOCKED (`EP-M1`–`EP-M4` are complete and the CodeRabbit review
+findings are repaired; hosted CI is green on the blocked-state checkpoint
+`a8b138d`; `EP-M5` awaits the maintainer's acceptance instruction for ADR 0001,
+requested once and not yet given. Three maintainer decisions remain open
+alongside it: acceptance of ADR 0001 (`D6`, `D30`) and the tolerance
+escalations in `D21` and `D29`, asking to raise the code limit to 8,100 net
+lines and the file limit to 105)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -318,10 +322,19 @@ separately from passes.
   `make all`), and the CI step are in place; `tests/boundary_list.rs` asserts
   list equality and wiring; design §3, GAP1/GAP6, and Q4 cite the answer; no
   gap is closed.
+- [x] (2026-12-25 01:20Z) CodeRabbit review findings repaired on the
+  `EP-M4` checkpoint (`D31`): `deny.toml` enables `all-features` with an
+  `optional` control, the fault sort has a payload tie-breaker, duplicate-input
+  and argument-encoding faults are distinct and order-independent, calendar
+  dates and RFC 3339 ranges are validated, the canary and composed-fragment
+  witnesses are real, the NUL byte is removed from the non-UTF-8 fixture, the
+  script drops `CARGO_ENCODED_RUSTFLAGS` and uses an injected runner, and the
+  documentation claims and citation check are corrected.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
-      (`D6`, `D30`).
+      (`D6`, `D30`). The tolerance escalations in `D21` and `D29` are also
+      unanswered.
 
 ## Surprises & discoveries
 
@@ -425,8 +438,9 @@ separately from passes.
 - Observation (`EP-M1`): the design's host-only citation snippet has a
   SIGPIPE race. Evidence: under `set -o pipefail`, `grep -q .` closes the pipe
   on first match and `gh api` can report a broken pipe for an otherwise valid
-  citation. Impact: `docs/consumer-baselines.md` §5 uses `grep . >/dev/null`
-  and states why.
+  citation. Impact: `docs/consumer-baselines.md` §5 now uses an `awk` stage
+  that reads the whole file and requires the last cited line to exist, so a
+  range ending past the end of the file prints `STALE` too.
 
 - Observation (`EP-M1`): `docs/documentation-style-guide.md` matches
   `leynos/agent-helper-scripts` at `826ba3803b`, not the
@@ -496,12 +510,19 @@ separately from passes.
   `cargo deny --offline` runs `cargo metadata`, which needs every crate in
   `Cargo.lock` in the Cargo cache, and the fresh runner had fetched none of
   them: `failed to download winapi-util v0.1.11` and `encode_unicode v1.0.0`.
-  Evidence: run 51684329324, `build-test` job. The three controls passed
-  because they depend only on local path packages. Impact: the CI job runs
+  Evidence: run 51684329324, `build-test` job. The controls passed because they
+  depend only on local path packages. Impact: the CI job runs
   `cargo fetch --locked` before the boundary check (`D28`);
   `tests/boundary_list.rs` asserts the step is present, unconditional, and
   ordered before the check. The local `make all` passed because the host cache
   is warm.
+- Observation (`EP-M4`, review): the CodeRabbit milestone review found that
+  cargo-deny 0.22.1 defaults `[graph] all-features` to `false`, so an optional
+  banned dependency behind a non-default feature escaped the gate. Evidence: a
+  scratch probe with `opt = ["dep:regorus"]` exited 0 without `all-features`
+  and 2 with `error[banned]` once `all-features = true` was set. Impact: the
+  setting is enabled, the `optional` control is added, and
+  `tests/boundary_list.rs` asserts the setting and the control (`D31`).
 
 ## Decision log
 
@@ -721,8 +742,10 @@ separately from passes.
   file. Cargo resolves a `[lib] path` outside the package directory, confirmed
   by `cargo metadata` and by `make check-boundary`. Rejected alternative: three
   self-contained controls with path dependencies on a fourth package, which
-  adds files without changing what the controls prove. Date/Author: 2026-12-25,
-  implementing agent.
+  adds files without changing what the controls prove. Addendum after the
+  review repair (`D31`): the `optional` control adds one manifest, so the set
+  is seven files (one shared `lib.rs` and six manifests). Date/Author:
+  2026-12-25, implementing agent.
 - D27. Decision: the ADR's reuse inventory records the baseline and derived
   evidence state per row, and its serialized-boundary section states the
   maintainer's 2026-12-24 three-part answer while the ADR stays `Proposed`. The
@@ -749,7 +772,11 @@ separately from passes.
   tests in 27 modules, 40 corpus inputs, 28 script tests, 4 `boundary_list`
   tests, and 6 control fixtures. The maintainer is asked to raise the code
   tolerance to 7,500 and the file tolerance to 105. Date/Author: 2026-12-25,
-  implementing agent.
+  implementing agent. Addendum after the review repair (`D31`): the same
+  counting commands give code 7,992 net lines, 100 non-ExecPlan files,
+  configuration 99 of 180, and documentation 731 of 800; `src/` is still
+  unchanged. The maintainer is asked to raise the code tolerance to 8,100 (or
+  to direct trimming) and the file tolerance to 105.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -761,6 +788,27 @@ separately from passes.
   package is reported once with this handoff; on an acceptance instruction
   `EP-M5` runs as written, and on a decline the PR may merge with the ADR
   `Proposed` and task 1.1.2 open. Date/Author: 2026-12-25, implementing agent.
+- D31. Decision (review repair): repair the valid CodeRabbit milestone review
+  findings on the `EP-M4` checkpoint. The gate now enables
+  `[graph] all-features = true` and adds an `optional` control
+  (`opt = ["dep:regorus"]`) that must be rejected; `Fault::sort_cmp` adds a
+  payload tie-breaker after the site and class key; every referencing case
+  receives `DuplicateInputReference` so the fault set is order-independent; an
+  unsupported argument encoding tag is a new `UnsupportedArgumentEncoding`
+  fault instead of `MissingEncoding`; `is_date`, `is_clock`, `is_offset`, and
+  `is_rfc3339` validate calendar dates, numeric ranges, and a required timezone
+  designator; the canary stays in the case text during validation; the
+  composed-fragments witness is checked by fragment boundaries rather than a
+  line count; the non-UTF-8 fixture uses `fffe` (NUL-free) with its manifest
+  length; `msrv_check.py` drops `CARGO_ENCODED_RUSTFLAGS`, documents its public
+  helpers, and takes an injected executor (`make_runner`) instead of
+  monkey-patching `subprocess.run`; the consumer-baselines verbatim claim and
+  citation range check are corrected; the plan's own citation snippet and open
+  tolerance decisions are stated. Rationale: each finding weakened a stated
+  guarantee or contradicted a repository rule; the `S603` suppressions are
+  retained with justification because the commands are fixed literal vectors
+  and the test runner is the test's own interpreter. Date/Author: 2026-12-25,
+  implementing agent.
 
 ## Outcomes & retrospective
 
@@ -768,21 +816,22 @@ Partly delivered and blocked on `EP-M5`. The three observations promised in the
 purpose are in place: `docs/consumer-baselines.md` lists every consumer source
 with a full commit identifier, inspection date, and evidence state;
 `tests/corpus/` holds 40 byte-exact inputs and a manifest whose cases cover
-R1–R7 with one waiver and one recorded gap, validated by 137 tests including
-the document-agreement control; and ADR 0001 records the reuse inventory, the
-serialized-boundary answer, and the ban list, which `make check-boundary`
-enforces against the repository and four controls. Step 1.1.1 is ticked in
-`docs/roadmap.md`. Step 1.1.2 is not: ADR 0001 is still `Proposed`, the
-maintainer's acceptance instruction has not been given, and the design, terms
-of reference, and Q4 cite the serialized-boundary answer while leaving GAP1,
-GAP6, and Q4 open on the format. `make all`, `make audit`, `make msrv`,
-`make markdownlint`, `make nixie`, and hosted CI run 51690323513 pass on
-`2ecdf7b`. The tolerances are exceeded as recorded in `D21`, `D22`, and `D29`.
-No discovery contradicts `docs/terms-of-reference.md`,
-`docs/kumadori-design.md`, or the ADR; each correction to a planning-time
-assumption and each gate surprise is recorded in `Surprises & discoveries`. The
-status remains `BLOCKED` rather than `COMPLETE` until `EP-M5` records the
-maintainer's instruction.
+R1–R7 with one waiver and one recorded gap, validated by 154 `corpus_contract`
+tests including the document-agreement control; and ADR 0001 records the reuse
+inventory, the serialized-boundary answer, and the ban list, which
+`make check-boundary` enforces against the repository and four controls. Step
+1.1.1 is ticked in `docs/roadmap.md`. Step 1.1.2 is not: ADR 0001 is still
+`Proposed`, the maintainer's acceptance instruction has not been given, and the
+design, terms of reference, and Q4 cite the serialized-boundary answer while
+leaving GAP1, GAP6, and Q4 open on the format. `make all`, `make audit`,
+`make msrv`, `make markdownlint`, `make nixie`, and hosted CI run 51690323513
+pass on `2ecdf7b`; hosted CI run 51693272573 passes on the blocked-state
+checkpoint `a8b138d`, and the review-repair commit runs the full pull-request
+CI. The tolerances are exceeded as recorded in `D21`, `D22`, and `D29`. No
+discovery contradicts `docs/terms-of-reference.md`, `docs/kumadori-design.md`,
+or the ADR; each correction to a planning-time assumption and each gate
+surprise is recorded in `Surprises & discoveries`. The status remains `BLOCKED`
+rather than `COMPLETE` until `EP-M5` records the maintainer's instruction.
 
 ## Context and orientation
 
@@ -1063,9 +1112,10 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
 - `AXIOM-TOML`: the `toml` crate rejects malformed documents and, with
   `deny_unknown_fields`, unknown keys. Exercised by load tests on the real
   crate.
-- `AXIOM-DENY`: `cargo deny check bans` with `[graph] exclude-dev = true`
-  evaluates the normal dependency closure by package name. Exercised by the
-  three controls on the real tool; observed during planning.
+- `AXIOM-DENY`: `cargo deny check bans` with `[graph] exclude-dev = true` and
+  `all-features = true` evaluates the normal dependency closure by package name
+  across all features. Exercised by the four controls on the real tool;
+  observed during planning and the review repair.
 - `AXIOM-CONSUMER`: a cited source at its pin says what the case claims, and a
   `code` citation points at wired, executable code. Not machine-verified;
   checked by the host-only citation check and by consumer review.
@@ -1468,6 +1518,7 @@ Add `deny.toml`:
 ```toml
 [graph]
 exclude-dev = true
+all-features = true
 
 [bans]
 multiple-versions = "allow"
@@ -1484,15 +1535,17 @@ deny = [
 ```
 
 The final list is whatever the ADR records; `tests/boundary_list.rs` asserts
-the two are equal. Add three control packages under `tests/boundary-controls/`
-(`direct`, `transitive`, `dev-only`), each a minimal manifest with an empty
-`src/lib.rs`, using a local path package named `regorus`. Ignore
+the two are equal. Add four control packages under `tests/boundary-controls/`
+(`direct`, `transitive`, `optional`, `dev-only`), each a minimal manifest with
+an empty `src/lib.rs`, using a local path package named `regorus`. The
+`optional` control reaches `regorus` through a non-default feature, which
+`all-features = true` must include. Ignore
 `tests/boundary-controls/**/Cargo.lock` in `.gitignore`.
 
 Add `scripts/check-boundary.sh`, which runs `cargo deny --offline check bans`
 on the repository and on each control, and fails unless the repository and
-`dev-only` are accepted and `direct` and `transitive` exit with status 2 and
-print `error[banned]` naming `regorus`. Add the Makefile target
+`dev-only` are accepted and `direct`, `transitive`, and `optional` exit with
+status 2 and print `error[banned]` naming `regorus`. Add the Makefile target
 `check-boundary`, with a missing-tool hint in the style of `lint-yaml`, and add
 it to `all`. In `.github/workflows/ci.yml`, add a `cargo binstall` step for
 `cargo-deny` at the version used locally and a `make check-boundary` step that
@@ -1570,10 +1623,10 @@ If the maintainer declines or defers, leave the ADR `Proposed`, leave task
 - `EP-M4`: the decision package is reviewable and the gate can fail.
   Requirements and gaps: `REQ-BOUNDARY`, `REQ-NO-AUTHORITY`, `GAP-NO-GATE`,
   `GAP-ADR-PROPOSED`, `GAP-COMPILER-EVIDENCE`. Acceptance evidence:
-  `EV-M4-gate`. `make check-boundary` passes and its log shows both rejecting
-  controls and both accepting runs; `make all`, `make markdownlint`, and
-  `make nixie` pass; the ADR is `Proposed` with the new sections. Conformance
-  check:
+  `EV-M4-gate`. `make check-boundary` passes and its log shows all three
+  rejecting controls and both accepting runs; `make all`, `make markdownlint`,
+  and `make nixie` pass; the ADR is `Proposed` with the new sections.
+  Conformance check:
   - The ADR lists reuse candidates and exclusions, each with a baseline and
     state, and the three-part serialized-boundary answer as decided.
   - The ban list in `deny.toml` equals the list in the ADR.
@@ -1606,9 +1659,12 @@ register row and case citation, with its values substituted:
 
 ```sh
 check() { # owner/repo commit path first-line last-line
-  /usr/bin/gh api "repos/$1/commits/$2" --jq .sha | grep -qx "$2" &&
+  /usr/bin/gh api "repos/$1/commits/$2" --jq .sha | grep -x "$2" >/dev/null &&
     /usr/bin/gh api -H "Accept: application/vnd.github.raw" \
-      "repos/$1/contents/$3?ref=$2" | sed -n "$4,$5p" | grep -q . &&
+      "repos/$1/contents/$3?ref=$2" |
+      awk -v first="$4" -v last="$5" '
+        NR >= first && NR <= last && NF > 0 { seen = 1 }
+        END { exit (seen && NR >= last && first >= 1 && first <= last) ? 0 : 1 }' &&
     echo "ok $1 $3#L$4-L$5" || echo "STALE $1 $3#L$4-L$5"
 }
 ```
@@ -1802,10 +1858,10 @@ here by milestone.
 
 - `EP-M1` (2026-12-24): the plan's citation snippet could report a false
   `STALE` under `set -o pipefail` because `grep -q .` closes the pipe before
-  `gh api` finishes writing. `docs/consumer-baselines.md` §5 uses
-  `grep . >/dev/null` instead. The host-only check printed `ok` for all 42
-  cited ranges (Netsuke fixes, prototype wiring, snapshot callers, and the
-  cited design and RFC ranges).
+  `gh api` finishes writing. `docs/consumer-baselines.md` §5 now uses an `awk`
+  stage that reads the whole file and requires the last cited line to exist.
+  The host-only check printed `ok` for all 42 cited ranges (Netsuke fixes,
+  prototype wiring, snapshot callers, and the cited design and RFC ranges).
 - `EP-M1` (2026-12-24): the design pin table is now historical; the register
   holds the refreshed pins. `docs/kumadori-design.md` §1.1 points to it and
   corrects the sentence about tracker #1104 to match the tracker body.
@@ -1821,10 +1877,10 @@ here by milestone.
   other check's does not.
 - `EP-M2` (2026-12-24): script red transcript: with the restoration block
   removed, 6 tests fail, including the failing-build and failed-resolver rows
-  (`Cargo.lock` stays `resolved`); with it restored, all 28 pass, including the
-  stand-in environment assertions (`RUSTFLAGS` unset, `RUSTC` unset, resolver
-  `fallback`) and the two `--with` packages pinned in the `test-scripts` recipe.
-  `make msrv` prints
+  (`Cargo.lock` stays `resolved`); with it restored, all 32 pass, including the
+  stand-in environment assertions (`RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, and
+  `RUSTC` unset, resolver `fallback`) and the two `--with` packages pinned in
+  the `test-scripts` recipe. `make msrv` prints
   `no package.rust-version is
   declared; using the pinned channel nightly-2026-12-10 from
   rust-toolchain.toml (fresh-resolution build, not a declared minimum
@@ -1851,9 +1907,9 @@ here by milestone.
   `deny` array: `direct` and `transitive` were accepted (exit 0) so the script
   failed them, while the repository and `dev-only` passed; with the list
   restored the script exits 0 and prints `ok` for the repository, `direct`,
-  `transitive`, and `dev-only`. `tests/boundary_list.rs` has 4 tests; the ADR's
-  reuse inventory rows each name a baseline and state (`D27`). No gap or open
-  question is marked closed; the ADR status is still `Proposed`.
+  `transitive`, `optional`, and `dev-only`. `tests/boundary_list.rs` has 4
+  tests; the ADR's reuse inventory rows each name a baseline and state (`D27`).
+  No gap or open question is marked closed; the ADR status is still `Proposed`.
 - `EP-M4` repair (2026-12-25): hosted run 51684329324 on `903d3e7` failed the
   `Check the dependency boundary` step with
   `failed to download winapi-util v0.1.11` and `encode_unicode v1.0.0` from
@@ -1861,6 +1917,13 @@ here by milestone.
   `Fetch locked dependencies` (`cargo fetch --locked`) before the check, and
   `tests/boundary_list.rs` asserts the step's presence, lack of an `if:`
   condition, and order.
+- `EP-M4` review repair (2026-12-25): the CodeRabbit milestone review findings
+  are repaired (`D31`). `make check-boundary` now prints
+  `ok optional rejected (an optional normal dependency on regorus enabled by a
+  non-default feature)`;
+  the fault, register, input, witness, script, and documentation repairs are
+  covered by new tests, so `corpus_contract` has 154 tests, `boundary_list` 4
+  (158 nextest tests in total), and `test-scripts` 32.
 
 ## Interfaces and dependencies
 
@@ -1969,3 +2032,11 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   status to `BLOCKED` pending the maintainer's acceptance instruction for
   `EP-M5` (`D30`). The remaining work is `EP-M5` alone; no requirement,
   milestone, or milestone order changed.
+- 2026-12-25: Repaired the CodeRabbit milestone review findings (`D31`) on the
+  `EP-M4` checkpoint: `deny.toml` `all-features` with an `optional` control,
+  payload tie-breaker for fault sorting, order-independent duplicate-input
+  faults, a distinct unsupported-argument-encoding fault, calendar and RFC 3339
+  range validation, a real canary and composed-fragment witness, a NUL-free
+  non-UTF-8 fixture, `CARGO_ENCODED_RUSTFLAGS` removal and an injected script
+  runner, and corrected documentation claims and citation check. The D29
+  addendum records the post-repair counts; the status stays `BLOCKED`.

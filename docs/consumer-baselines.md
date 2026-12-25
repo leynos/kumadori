@@ -45,8 +45,12 @@ _Table 1: Consumer baseline register._[^1][^2][^3][^4]
 
 The Netsuke repository is ISC-licensed and `leynos/vtcode` is Apache-2.0 (its
 root `Cargo.toml` states `MIT OR Apache-2.0` for the Diapason packages). No
-consumer material was copied verbatim into Kumadori; see the licence note on
-corpus inputs in the [developer guide](developers-guide.md).
+consumer fixture, code, schema, or test table was copied into Kumadori; the
+corpus inputs are authored for Kumadori. The short attributed quotations in §2
+and §4 (the RFC and ADR status lines and the consumer `rust-toolchain.toml`
+files) are the verbatim excerpts the plan requires for the evidence-state rule
+and compiler record (`D3`, `EP-M1`), not copied fixtures. See the licence note
+in the [developer guide](developers-guide.md#shared-conformance-corpus).
 
 ### 1.2. Non-consumer sources cited by the design
 
@@ -414,16 +418,21 @@ it prints must read `ok`.
 
 ```sh
 check() { # owner/repo commit path first-line last-line
-  /usr/bin/gh api "repos/$1/commits/$2" --jq .sha | grep -qx "$2" &&
+  /usr/bin/gh api "repos/$1/commits/$2" --jq .sha | grep -x "$2" >/dev/null &&
     /usr/bin/gh api -H "Accept: application/vnd.github.raw" \
-      "repos/$1/contents/$3?ref=$2" | sed -n "$4,$5p" | grep . >/dev/null &&
+      "repos/$1/contents/$3?ref=$2" |
+      awk -v first="$4" -v last="$5" '
+        NR >= first && NR <= last && NF > 0 { seen = 1 }
+        END { exit (seen && NR >= last && first >= 1 && first <= last) ? 0 : 1 }' &&
     echo "ok $1 $3#L$4-L$5" || echo "STALE $1 $3#L$4-L$5"
 }
 ```
 
-Use `grep . >/dev/null` rather than `grep -q .` under `set -o pipefail`: the
-quiet form closes the pipe on its first match, which can send `gh` a broken
-pipe and turn a valid citation into a false `STALE`.
+The `awk` stage reads the whole file and requires at least one non-empty line
+in the range and that the last cited line exists, so a range ending past the
+end of the file prints `STALE`. Neither stage closes its input pipe early, so
+`set -o pipefail` cannot turn a valid citation into a false `STALE` (the earlier
+`grep -q .` form did exactly that).
 
 Refresh the baselines and check the cited programme items with:
 

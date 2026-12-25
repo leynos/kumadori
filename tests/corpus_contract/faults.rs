@@ -63,7 +63,7 @@ impl fmt::Display for CitationSite {
 
 /// One validation fault class. Each variant carries the site it concerns and
 /// no input bytes.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Error)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Error)]
 pub(crate) enum Fault {
     /// A consumer and requirement pair has neither a counting case nor a
     /// waiver.
@@ -207,10 +207,11 @@ pub(crate) enum Fault {
         /// The unreferenced file path.
         file: String,
     },
-    /// More than one case references the same input file.
+    /// More than one case references the same input file. Every referencing
+    /// case receives this fault, so the fault set is independent of order.
     #[error("case {case_id}: input file `{file}` is referenced more than once")]
     DuplicateInputReference {
-        /// Identifier of one of the referencing cases.
+        /// Identifier of a referencing case.
         case_id: String,
         /// The multiply referenced file path.
         file: String,
@@ -266,6 +267,15 @@ pub(crate) enum Fault {
     /// A structured invocation argument has no encoding tag.
     #[error("case {case_id}: input file `{file}` has an argument with no encoding tag")]
     MissingArgumentEncoding {
+        /// Identifier of the case.
+        case_id: String,
+        /// Declared file path.
+        file: String,
+    },
+    /// A structured invocation argument declares an encoding tag other than
+    /// `utf-8` or `hex`.
+    #[error("case {case_id}: input file `{file}` has an argument with an unsupported encoding")]
+    UnsupportedArgumentEncoding {
         /// Identifier of the case.
         case_id: String,
         /// Declared file path.

@@ -158,7 +158,8 @@ The library's normal dependency closure must not name any package in the list
 below. `deny.toml` records the same list, and `make check-boundary` enforces it
 with `cargo deny --offline check bans` against the repository and the controls
 in `tests/boundary-controls/`. Development dependencies are excluded from the
-ban check.
+ban check, and every feature is enabled for it, so an optional dependency
+behind a non-default feature is checked too.
 
 <!-- boundary-deny-list: start -->
 

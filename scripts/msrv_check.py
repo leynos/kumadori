@@ -76,6 +76,18 @@ class Compiler:
 def read_text(path: Path, kind: str) -> str:
     """Return the text of ``path``.
 
+    Parameters
+    ----------
+    path:
+        File to read as UTF-8.
+    kind:
+        Human-readable file kind used in the error message.
+
+    Returns
+    -------
+    str
+        The file's text.
+
     Raises
     ------
     ManifestError
@@ -89,7 +101,25 @@ def read_text(path: Path, kind: str) -> str:
 
 
 def parse_toml(text: str, source: str) -> dict[str, typ.Any]:
-    """Parse ``text`` as TOML, naming ``source`` on a grammar error."""
+    """Parse ``text`` as TOML, naming ``source`` on a grammar error.
+
+    Parameters
+    ----------
+    text:
+        TOML document to parse.
+    source:
+        Name used in the error message.
+
+    Returns
+    -------
+    dict[str, Any]
+        The decoded TOML document.
+
+    Raises
+    ------
+    ManifestError
+        When ``text`` is not valid TOML.
+    """
     try:
         return tomllib.loads(text)
     except tomllib.TOMLDecodeError as err:
@@ -99,6 +129,23 @@ def parse_toml(text: str, source: str) -> dict[str, typ.Any]:
 
 def parse_rust_version(text: str, source: str) -> str | None:
     """Return ``package.rust-version`` from manifest ``text``, or ``None``.
+
+    Parameters
+    ----------
+    text:
+        Manifest TOML text.
+    source:
+        Name used in error messages.
+
+    Returns
+    -------
+    str | None
+        The declared version, or ``None`` when the manifest declares none.
+
+    Raises
+    ------
+    ManifestError
+        When the manifest is not TOML or declares an unusable value.
 
     Examples
     --------
@@ -120,10 +167,22 @@ def parse_rust_version(text: str, source: str) -> str | None:
 def parse_channel(text: str, source: str) -> str:
     """Return the ``toolchain.channel`` pinned in rust-toolchain.toml.
 
+    Parameters
+    ----------
+    text:
+        Toolchain file TOML text.
+    source:
+        Name used in error messages.
+
+    Returns
+    -------
+    str
+        The pinned channel.
+
     Raises
     ------
     ManifestError
-        When the file names no channel.
+        When the file cannot be parsed or names no channel.
     """
     toolchain = parse_toml(text, source).get("toolchain", {})
     channel = toolchain.get("channel")
@@ -137,7 +196,25 @@ def resolve_compiler(
     repo: Path,
     reader: typ.Callable[[Path, str], str] = read_text,
 ) -> Compiler:
-    """Choose the compiler: the declared ``rust-version``, else the pinned channel."""
+    """Choose the compiler: the declared ``rust-version``, else the pinned channel.
+
+    Parameters
+    ----------
+    repo:
+        Repository root holding ``Cargo.toml`` and ``rust-toolchain.toml``.
+    reader:
+        Text reader injected by tests.
+
+    Returns
+    -------
+    Compiler
+        The chosen compiler and whether the manifest declared it.
+
+    Raises
+    ------
+    ManifestError
+        When the manifest or toolchain file is unreadable or malformed.
+    """
     manifest_path = repo / "Cargo.toml"
     declared = parse_rust_version(reader(manifest_path, "manifest"), "Cargo.toml")
     if declared is not None:
@@ -148,7 +225,18 @@ def resolve_compiler(
 
 
 def commands_for(version: str) -> list[list[str]]:
-    """Return the commands that install, resolve and build at ``version``."""
+    """Return the commands that install, resolve and build at ``version``.
+
+    Parameters
+    ----------
+    version:
+        Toolchain version passed to rustup and Cargo's ``+<version>`` selector.
+
+    Returns
+    -------
+    list[list[str]]
+        The install, lockfile-generation, and locked-check commands, in order.
+    """
     return [
         ["rustup", "toolchain", "install", version, "--profile", "minimal"],
         ["cargo", f"+{version}", "generate-lockfile"],
@@ -160,30 +248,80 @@ def commands_for(version: str) -> list[list[str]]:
 COMPILER_OVERRIDES: typ.Final = ("RUSTC", "CARGO_BUILD_RUSTC", "RUSTDOC", "CARGO_BUILD_RUSTDOC")
 
 #: Variables that replace the repository's own Cargo configuration flags.
-INHERITED_FLAG_VARIABLES: typ.Final = ("RUSTFLAGS",)
+#: ``CARGO_ENCODED_RUSTFLAGS`` takes precedence over ``RUSTFLAGS``, so both
+#: are dropped even when one is empty.
+INHERITED_FLAG_VARIABLES: typ.Final = ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS")
 
 
 def subprocess_environment(inherited: typ.Mapping[str, str]) -> dict[str, str]:
     """Return the environment a check command runs in.
 
-    An inherited ``RUSTFLAGS`` is dropped, not blanked: Cargo selects one
-    rustflags source, and an inherited value would replace both the
-    repository's ``.cargo/config.toml`` flags and the development flags the
-    Makefile uses. The resolver variable is set for every command; only
-    ``generate-lockfile`` reads it. An inherited compiler override is dropped:
-    Cargo honours ``RUSTC`` over the ``+<version>`` toolchain, so a newer
-    compiler in the caller's environment would let the check pass on code the
-    chosen version cannot build.
+    An inherited ``RUSTFLAGS`` or ``CARGO_ENCODED_RUSTFLAGS`` is dropped, not
+    blanked: Cargo selects one rustflags source, and an inherited value would
+    replace both the repository's ``.cargo/config.toml`` flags and the
+    development flags the Makefile uses. The resolver variable is set for
+    every command; only ``generate-lockfile`` reads it. An inherited compiler
+    override is dropped: Cargo honours ``RUSTC`` over the ``+<version>``
+    toolchain, so a newer compiler in the caller's environment would let the
+    check pass on code the chosen version cannot build.
+
+    Parameters
+    ----------
+    inherited:
+        Environment mapping to clean.
+
+    Returns
+    -------
+    dict[str, str]
+        A copy of ``inherited`` without the compiler and rustflags overrides,
+        with :data:`RESOLVER_VARIABLE` set to ``"fallback"``.
     """
     dropped = (*COMPILER_OVERRIDES, *INHERITED_FLAG_VARIABLES)
     kept = {key: value for key, value in inherited.items() if key not in dropped}
     return {**kept, RESOLVER_VARIABLE: "fallback"}
 
 
+def make_runner(
+    inherited: typ.Mapping[str, str],
+    execute: typ.Callable[..., object] = subprocess.run,
+) -> Runner:
+    """Return a :data:`Runner` that runs commands under the cleaned environment.
+
+    Parameters
+    ----------
+    inherited:
+        Environment mapping cleaned by :func:`subprocess_environment`.
+    execute:
+        Callable with the shape of :func:`subprocess.run`; tests inject a
+        recorder instead of spawning a process.
+
+    Returns
+    -------
+    Runner
+        A callable ``(command, repo) -> None`` that runs ``command`` in
+        ``repo`` with the cleaned environment and ``check=True``.
+    """
+    environment = subprocess_environment(inherited)
+
+    def run(command: list[str], repo: Path) -> None:
+        # The command is a fixed literal vector from `commands_for`; no
+        # caller input reaches it and no shell is invoked.
+        execute(command, cwd=repo, env=environment, check=True)  # noqa: S603
+
+    return run
+
+
 def run_in(command: list[str], repo: Path) -> None:
-    """Run one command in ``repo`` under `subprocess_environment`, failing loudly."""
-    environment = subprocess_environment(os.environ)
-    subprocess.run(command, cwd=repo, env=environment, check=True)  # noqa: S603
+    """Run one command in ``repo`` under `subprocess_environment`, failing loudly.
+
+    Parameters
+    ----------
+    command:
+        Argument vector to run.
+    repo:
+        Working directory for the command.
+    """
+    make_runner(os.environ)(command, repo)
 
 
 def check_fresh_resolution(
@@ -194,7 +332,21 @@ def check_fresh_resolution(
     """Build ``repo`` against a lockfile resolved without the committed one.
 
     The committed ``Cargo.lock`` is restored whatever happens: byte-identical
-    when it existed, and absent when it did not. Returns the compiler used.
+    when it existed, and absent when it did not.
+
+    Parameters
+    ----------
+    repo:
+        Repository root to check.
+    runner:
+        Command runner injected by tests.
+    reader:
+        Text reader injected by tests.
+
+    Returns
+    -------
+    Compiler
+        The compiler the run used.
     """
     compiler = resolve_compiler(repo, reader)
     lockfile = repo / "Cargo.lock"
@@ -215,10 +367,13 @@ def check_fresh_resolution(
 
 
 def main() -> int:
-    """Check the repository at the current directory; return the exit code.
+    """Check the repository at the current directory.
 
-    A manifest or toolchain problem is reported on stderr with exit code 2,
-    and a failed command propagates as exit code 1.
+    Returns
+    -------
+    int
+        ``0`` on success, ``2`` for a manifest or toolchain problem, and ``1``
+        for a failed command.
     """
     try:
         compiler = check_fresh_resolution(Path.cwd())

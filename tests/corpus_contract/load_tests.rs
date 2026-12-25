@@ -8,6 +8,8 @@
 //! the observation-kind enumeration with the table committed in
 //! `docs/consumer-baselines.md`.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use camino::Utf8Path;
 use rstest::rstest;
 
@@ -239,18 +241,28 @@ struct ScratchDir {
     path: camino::Utf8PathBuf,
 }
 
+/// Next serial number for an invocation-unique scratch directory name.
+static NEXT_SCRATCH: AtomicU64 = AtomicU64::new(0);
+
 impl ScratchDir {
-    /// Create a fresh scratch directory for `name`, emptying any previous
-    /// contents left by an interrupted run.
+    /// Create a fresh scratch directory for `name` with an invocation-unique
+    /// leaf. The parent is created if Cargo did not create it (for example
+    /// with an external `--target-dir`), and exclusive creation keeps
+    /// concurrent test processes from sharing a directory.
     fn create(name: &str) -> Result<Self, String> {
-        let target = crate::test_paths::repository_root().join("target");
+        let repo = crate::test_paths::repository_root();
+        let root = cap_std::fs_utf8::Dir::open_ambient_dir(&repo, cap_std::ambient_authority())
+            .map_err(|err| format!("cannot open {repo}: {err}"))?;
+        root.create_dir_all("target")
+            .map_err(|err| format!("cannot create {repo}/target: {err}"))?;
+        let target = repo.join("target");
         let base = cap_std::fs_utf8::Dir::open_ambient_dir(&target, cap_std::ambient_authority())
             .map_err(|err| format!("cannot open {target}: {err}"))?;
-        let leaf = format!("corpus-contract-scratch-{name}");
-        if base.exists(&leaf) {
-            base.remove_dir_all(&leaf)
-                .map_err(|err| format!("cannot clear {leaf}: {err}"))?;
-        }
+        let serial = NEXT_SCRATCH.fetch_add(1, Ordering::Relaxed);
+        let leaf = format!(
+            "corpus-contract-scratch-{name}-{}-{serial}",
+            std::process::id()
+        );
         base.create_dir(&leaf)
             .map_err(|err| format!("cannot create {leaf}: {err}"))?;
         let path = target.join(&leaf);

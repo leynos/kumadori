@@ -92,7 +92,7 @@ fn build(shape: &Shape, suffix: &str) -> Built {
 
 /// The predicted and actual sorted fault lists for `built`.
 fn compare(built: &Built, mut predicted: Vec<Fault>) -> Result<(), String> {
-    predicted.sort_by_key(Fault::sort_key);
+    predicted.sort_by(Fault::sort_cmp);
     let actual = match validate(&built.manifest, &built.inputs, &Checks::all()) {
         Ok(()) => Vec::new(),
         Err(faults) => faults,
@@ -117,11 +117,20 @@ fn check(built: &Built, predicted: Vec<Fault>) -> Result<(), TestCaseError> {
 /// `suffix` is a generated string that must not affect the outcome.
 fn property_for(mutation: Mutation) -> impl Strategy<Value = Result<(), TestCaseError>> {
     (shape_strategy(), "[a-z0-9]{1,8}").prop_map(move |(shape, suffix)| {
-        let mut built = build(&shape, &suffix);
-        if mutation == Mutation::DuplicateWaiver && !shape.use_waiver {
-            return Ok(());
-        }
+        // `DuplicateWaiver` needs an existing waiver to duplicate; forcing
+        // the waiver base keeps every generated case an applied check.
+        let use_waiver = shape.use_waiver || mutation == Mutation::DuplicateWaiver;
+        let waiver_shape = Shape {
+            use_waiver,
+            ..shape
+        };
+        let mut built = build(&waiver_shape, &suffix);
         let predicted = apply(&mut built, mutation);
+        if mutation == Mutation::DuplicateWaiver && predicted.is_empty() {
+            return Err(TestCaseError::fail(
+                "the duplicate-waiver mutation must predict a fault",
+            ));
+        }
         check(&built, predicted)
     })
 }
@@ -261,7 +270,7 @@ proptest! {
     ) {
         let mut built = admissible();
         let mut predicted = apply(&mut built, mutation);
-        predicted.sort_by_key(Fault::sort_key);
+        predicted.sort_by(Fault::sort_cmp);
         let before = match validate(&built.manifest, &built.inputs, &Checks::all()) {
             Ok(()) => Ok(()),
             Err(faults) => Err(faults),
@@ -285,10 +294,19 @@ proptest! {
 #[case(Mutation::MissingBaseline)]
 #[case(Mutation::BlankBehaviourOwner)]
 #[case(Mutation::ExtraGap)]
+#[case(Mutation::DuplicateWaiver)]
 fn each_mutation_class_has_a_deterministic_row(#[case] mutation: Mutation) {
-    let mut built = admissible();
+    let mut built = if mutation == Mutation::DuplicateWaiver {
+        admissible_with_diapason_r6_waiver()
+    } else {
+        admissible()
+    };
     let mut predicted = apply(&mut built, mutation);
-    predicted.sort_by_key(Fault::sort_key);
+    predicted.sort_by(Fault::sort_cmp);
+    assert!(
+        !predicted.is_empty(),
+        "the deterministic row for {mutation:?} must predict at least one fault"
+    );
     assert!(
         compare(&built, predicted).is_ok(),
         "the deterministic row for {mutation:?} must match the predicted fault set"

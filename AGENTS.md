@@ -306,9 +306,9 @@ cloned only on insertion, and error context is built lazily. See
   - `make check-boundary` runs `scripts/check-boundary.sh`, which invokes
     `cargo deny --offline check bans` over the repository and the control
     crates in `tests/boundary-controls/` with `deny.toml`: the repository and
-    the development-only control are accepted, and the direct and transitive
-    controls must exit 2 with `error[banned]` naming `regorus`. `make all`
-    includes it.
+    the development-only control are accepted, and the direct, transitive, and
+    optional-feature controls must exit 2 with `error[banned]` naming
+    `regorus`. `make all` includes it.
 - Clippy warnings MUST be disallowed.
 - Fix any warnings emitted during tests in the code itself rather than
   silencing them.

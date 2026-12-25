@@ -10,11 +10,10 @@ use crate::{
 /// `INV-5`: inputs exist, are referenced once, have the declared length,
 /// decode, and match their declared shape.
 pub(crate) fn check_input_integrity(manifest: &Manifest, inputs: &InputListing) -> Vec<Fault> {
+    let references = count_references(manifest);
     let mut faults = Vec::new();
-    let mut references: BTreeMap<&str, usize> = BTreeMap::new();
     for case in &manifest.cases {
         let file = case.input.file.as_str();
-        *references.entry(file).or_default() += 1;
         match inputs.get(file) {
             None => faults.push(Fault::MissingInputFile {
                 case_id: case.id.clone(),
@@ -35,6 +34,16 @@ pub(crate) fn check_input_integrity(manifest: &Manifest, inputs: &InputListing) 
         }
     }
     faults
+}
+
+/// Count how many cases reference each input file. Counting first makes the
+/// duplicate-reference fault independent of case order.
+fn count_references(manifest: &Manifest) -> BTreeMap<&str, usize> {
+    let mut references: BTreeMap<&str, usize> = BTreeMap::new();
+    for case in &manifest.cases {
+        *references.entry(case.input.file.as_str()).or_default() += 1;
+    }
+    references
 }
 
 /// One input file's length, encoding, and shape against its case.
@@ -107,6 +116,12 @@ fn check_structured_invocation(case: &CaseRecord, spec: &InputSpec, bytes: &[u8]
                 file,
             }];
         }
+        Err(InvocationFault::UnsupportedEncoding) => {
+            return vec![Fault::UnsupportedArgumentEncoding {
+                case_id: case.id.clone(),
+                file,
+            }];
+        }
         Err(InvocationFault::UndecodableHex) => {
             return vec![Fault::UndecodableHexArgument {
                 case_id: case.id.clone(),
@@ -130,6 +145,8 @@ pub(crate) enum InvocationFault {
     Malformed,
     /// An argument has no encoding tag.
     MissingEncoding,
+    /// An argument declares an encoding tag other than `utf-8` or `hex`.
+    UnsupportedEncoding,
     /// A hexadecimal value does not decode or is not even-length hex.
     UndecodableHex,
 }
@@ -158,7 +175,7 @@ fn decode_argument(value: &toml::Value) -> Result<Vec<u8>, InvocationFault> {
     match encoding {
         "utf-8" => Ok(raw.as_bytes().to_vec()),
         "hex" => decode_hex(raw),
-        _ => Err(InvocationFault::MissingEncoding),
+        _ => Err(InvocationFault::UnsupportedEncoding),
     }
 }
 

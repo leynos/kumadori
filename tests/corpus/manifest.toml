@@ -421,7 +421,7 @@ relation = "mirrors"
 case_owner = "kumadori-maintainers"
 behaviour_owner = "diapason-maintainers"
 citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [195, 200], document_status = "Draft target architecture; no implementation claim." }
-input = { kind = "structured-invocation", file = "cases/diapason-r1-non-utf-8-argument.toml", length = 143, encoding = "utf-8", argument_count = 3 }
+input = { kind = "structured-invocation", file = "cases/diapason-r1-non-utf-8-argument.toml", length = 141, encoding = "utf-8", argument_count = 3 }
 observation = { kind = "argument-boundaries-preserved", statement = "A non-UTF-8 argument is retained with its explicit encoding tag and has no shell source span." }
 
 [[case]]

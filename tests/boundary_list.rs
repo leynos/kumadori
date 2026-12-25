@@ -1,10 +1,10 @@
 //! `INV-7` list equality and wiring checks for the dependency-boundary gate.
 //!
 //! `deny.toml` and ADR 0001 each carry the ban list; this target asserts the
-//! two lists are equal, that the three controls reach the local `regorus`
-//! package through the dependency kinds the gate expects, and that the gate is
-//! wired into `make all` and the CI workflow for every pull request. Every
-//! file is read through `cap_std`, and no test spawns a process.
+//! two lists are equal, that the controls reach the local `regorus` package
+//! through the dependency kinds the gate expects, and that the gate is wired
+//! into `make all` and the CI workflow for every pull request. Every file is
+//! read through `cap_std`, and no test spawns a process.
 
 use camino::{Utf8Path, Utf8PathBuf};
 use cap_std::{ambient_authority, fs_utf8::Dir};
@@ -123,6 +123,15 @@ fn the_deny_policy_checks_only_the_normal_closure() {
         Some(true),
         "[graph] exclude-dev must be true so development dependencies are excluded"
     );
+    let all_features = document
+        .get("graph")
+        .and_then(|graph| graph.get("all-features"))
+        .and_then(toml::Value::as_bool);
+    pretty_assert_eq!(
+        all_features,
+        Some(true),
+        "[graph] all-features must be true so optional dependencies are checked"
+    );
     let multiple_versions = document
         .get("bans")
         .and_then(|bans| bans.get("multiple-versions"))
@@ -134,24 +143,22 @@ fn the_deny_policy_checks_only_the_normal_closure() {
     );
 }
 
+/// Read and parse the manifest of the control in `tests/boundary-controls/<name>`.
+fn control_manifest(name: &str) -> Result<toml::Value, String> {
+    let file = format!("tests/boundary-controls/{name}/Cargo.toml");
+    let text = read_file(&file)?;
+    parse_toml(&text, &file)
+}
+
 #[test]
 fn the_controls_reach_regorus_through_the_expected_dependency_kinds() {
-    let direct = parse_toml(
-        &read_file("tests/boundary-controls/direct/Cargo.toml")
-            .expect("the direct control manifest must be readable"),
-        "direct/Cargo.toml",
-    )
-    .expect("the direct control manifest must parse");
+    let direct = control_manifest("direct").expect("the direct control manifest must load");
     assert!(
         has_dependency(&direct, "dependencies", "regorus"),
         "the direct control must depend on regorus in [dependencies]"
     );
-    let transitive = parse_toml(
-        &read_file("tests/boundary-controls/transitive/Cargo.toml")
-            .expect("the transitive control manifest must be readable"),
-        "transitive/Cargo.toml",
-    )
-    .expect("the transitive control manifest must parse");
+    let transitive =
+        control_manifest("transitive").expect("the transitive control manifest must load");
     assert!(
         has_dependency(&transitive, "dependencies", "boundary-control-mid"),
         "the transitive control must depend on the middle control in [dependencies]"
@@ -160,22 +167,12 @@ fn the_controls_reach_regorus_through_the_expected_dependency_kinds() {
         !has_dependency(&transitive, "dependencies", "regorus"),
         "the transitive control must reach regorus only through the middle control"
     );
-    let middle = parse_toml(
-        &read_file("tests/boundary-controls/middle/Cargo.toml")
-            .expect("the middle control manifest must be readable"),
-        "middle/Cargo.toml",
-    )
-    .expect("the middle control manifest must parse");
+    let middle = control_manifest("middle").expect("the middle control manifest must load");
     assert!(
         has_dependency(&middle, "dependencies", "regorus"),
         "the middle control must depend on regorus in [dependencies]"
     );
-    let dev_only = parse_toml(
-        &read_file("tests/boundary-controls/dev-only/Cargo.toml")
-            .expect("the dev-only control manifest must be readable"),
-        "dev-only/Cargo.toml",
-    )
-    .expect("the dev-only control manifest must parse");
+    let dev_only = control_manifest("dev-only").expect("the dev-only control manifest must load");
     assert!(
         has_dependency(&dev_only, "dev-dependencies", "regorus"),
         "the dev-only control must depend on regorus in [dev-dependencies]"
@@ -184,12 +181,35 @@ fn the_controls_reach_regorus_through_the_expected_dependency_kinds() {
         !has_dependency(&dev_only, "dependencies", "regorus"),
         "the dev-only control must not depend on regorus in [dependencies]"
     );
-    let regorus = parse_toml(
-        &read_file("tests/boundary-controls/regorus/Cargo.toml")
-            .expect("the regorus control manifest must be readable"),
-        "regorus/Cargo.toml",
-    )
-    .expect("the regorus control manifest must parse");
+    let optional = control_manifest("optional").expect("the optional control manifest must load");
+    assert!(
+        has_dependency(&optional, "dependencies", "regorus"),
+        "the optional control must depend on regorus in [dependencies]"
+    );
+    let is_optional = optional
+        .get("dependencies")
+        .and_then(|deps| deps.get("regorus"))
+        .and_then(|regorus| regorus.get("optional"))
+        .and_then(toml::Value::as_bool);
+    pretty_assert_eq!(
+        is_optional,
+        Some(true),
+        "the optional control's regorus dependency must be optional"
+    );
+    let enables_regorus = optional
+        .get("features")
+        .and_then(|features| features.get("opt"))
+        .and_then(toml::Value::as_array)
+        .is_some_and(|items| {
+            items
+                .iter()
+                .any(|item| item.as_str() == Some("dep:regorus"))
+        });
+    assert!(
+        enables_regorus,
+        "the optional control's `opt` feature must enable `dep:regorus`"
+    );
+    let regorus = control_manifest("regorus").expect("the regorus control manifest must load");
     let name = regorus
         .get("package")
         .and_then(|package| package.get("name"))

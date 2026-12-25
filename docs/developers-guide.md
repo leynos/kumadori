@@ -71,13 +71,14 @@ built.
 aside, resolves a new lockfile with Cargo's `rust-version`-aware fallback
 resolver (`CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback`), builds every
 target and feature with `--locked`, and restores the committed file byte for
-byte on every exit path. It drops any inherited `RUSTFLAGS` and compiler
-override so the repository's own Cargo configuration and the chosen compiler
-are used. The compiler is the declared `package.rust-version` when the manifest
-declares one. Kumadori declares none yet: the compiler promise is roadmap task
-1.2.1. Until then the script uses the channel pinned in `rust-toolchain.toml`
-and prints that it is running a fresh-resolution build on the pinned channel,
-not testing a declared minimum supported Rust version.
+byte on every exit path. It drops any inherited `RUSTFLAGS`,
+`CARGO_ENCODED_RUSTFLAGS`, and compiler override so the repository's own Cargo
+configuration and the chosen compiler are used. The compiler is the declared
+`package.rust-version` when the manifest declares one. Kumadori declares none
+yet: the compiler promise is roadmap task 1.2.1. Until then the script uses the
+channel pinned in `rust-toolchain.toml` and prints that it is running a
+fresh-resolution build on the pinned channel, not testing a declared minimum
+supported Rust version.
 
 `make msrv` needs the registry, so it is separate from `make all` and runs as
 its own, non-required `msrv` CI job. `make test-scripts` runs the script's
@@ -114,18 +115,26 @@ outside that table is a fault. A case whose relation is
 change their bytes, and `typos.local.toml` excludes corpus inputs and snapshot
 files from the spelling gate.
 
+Licence note: the corpus inputs are authored for Kumadori, not copied from a
+consumer repository. The register and the cited programme items in
+[consumer baselines](consumer-baselines.md) quote short passages (status lines
+and `rust-toolchain.toml` files) with their source pinned; Netsuke is
+ISC-licensed and `leynos/vtcode` is Apache-2.0. Any further verbatim consumer
+material needs an explicit maintainer licence decision first.
+
 ### Dependency boundary
 
 `make check-boundary` runs `scripts/check-boundary.sh`, which invokes
 `cargo deny --offline check bans` (cargo-deny 0.22.1) against the repository's
 own manifest and against the control crates in `tests/boundary-controls/`.
-`deny.toml` sets `[graph] exclude-dev = true`, so only the library's normal
-dependency closure is checked, and lists the excluded packages. The check
-passes when the repository and the `dev-only` control are accepted (exit 0),
-and the `direct` and `transitive` controls fail with exit status 2 and an
-`error[banned]` diagnostic naming `regorus`. A missing tool, a manifest error,
-or any other exit status fails the gate; rejection is recognized only by the
-status code and the diagnostic text.
+`deny.toml` sets `[graph] exclude-dev = true` and `all-features = true`, so
+only the library's normal dependency closure is checked and optional
+dependencies behind non-default features are included, and it lists the
+excluded packages. The check passes when the repository and the `dev-only`
+control are accepted (exit 0), and the `direct`, `transitive`, and `optional`
+controls fail with exit status 2 and an `error[banned]` diagnostic naming
+`regorus`. A missing tool, a manifest error, or any other exit status fails the
+gate; rejection is recognized only by the status code and the diagnostic text.
 
 `make check-boundary` is part of `make all` and runs in CI for every pull
 request, Dependabot included. The CI job runs `cargo fetch --locked` before it,

@@ -53,7 +53,7 @@ pub(crate) fn validate(
 }
 
 /// Sort faults by content only, so permutation cannot change the result.
-pub(crate) fn sort_faults(faults: &mut [Fault]) { faults.sort_by_key(Fault::sort_key); }
+pub(crate) fn sort_faults(faults: &mut [Fault]) { faults.sort_by(Fault::sort_cmp); }
 
 /// A required string is present and not only whitespace.
 pub(crate) fn is_present(value: &str) -> bool { !value.trim().is_empty() }

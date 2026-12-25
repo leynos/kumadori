@@ -10,10 +10,11 @@ use rstest::rstest;
 use crate::{
     checks::Checks,
     faults::Fault,
-    model::InputKind,
+    model::{Consumer, InputKind, Requirement},
     support::invocation_text,
     support_manifest::{Built, admissible},
     validate::validate,
+    validate_inputs::parse_invocation,
 };
 
 /// Validate and flatten to the fault list.
@@ -155,11 +156,38 @@ fn two_cases_sharing_an_input_file_is_a_fault() {
         second.input.file = file;
     }
     let actual = faults_of(&built);
+    let flagged: Vec<&str> = actual
+        .iter()
+        .filter_map(|fault| match fault {
+            Fault::DuplicateInputReference { case_id, .. } => Some(case_id.as_str()),
+            _ => None,
+        })
+        .collect();
+    let first = built
+        .manifest
+        .cases
+        .first()
+        .map_or("", |case| case.id.as_str());
+    let second = built
+        .manifest
+        .cases
+        .get(1)
+        .map_or("", |case| case.id.as_str());
+    assert_eq!(
+        flagged.len(),
+        2,
+        "both referencing cases must receive DuplicateInputReference, got {actual:?}"
+    );
     assert!(
-        actual
-            .iter()
-            .any(|fault| matches!(fault, Fault::DuplicateInputReference { .. })),
-        "a shared input file must be DuplicateInputReference, got {actual:?}"
+        flagged.contains(&first) && flagged.contains(&second),
+        "both `{first}` and `{second}` must be named, got {flagged:?}"
+    );
+    let mut reversed = built.clone();
+    reversed.manifest.cases.reverse();
+    assert_eq!(
+        actual,
+        faults_of(&reversed),
+        "duplicate-input faults must not depend on case order"
     );
 }
 
@@ -240,6 +268,50 @@ fn an_undecodable_hex_argument_is_a_fault() {
             .iter()
             .any(|fault| matches!(fault, Fault::UndecodableHexArgument { .. })),
         "a bad hex argument must be UndecodableHexArgument, got {actual:?}"
+    );
+}
+
+#[test]
+fn an_unsupported_argument_encoding_is_a_fault() {
+    let mut built = admissible();
+    let text = "[[argument]]\nencoding = \"base64\"\nvalue = \"AAAA\"\n";
+    add_invocation_case(&mut built, text, 1);
+    let actual = faults_of(&built);
+    assert!(
+        actual
+            .iter()
+            .any(|fault| matches!(fault, Fault::UnsupportedArgumentEncoding { .. })),
+        "an unsupported encoding tag must be UnsupportedArgumentEncoding, got {actual:?}"
+    );
+}
+
+#[test]
+fn the_standard_diapason_r1_case_carries_a_decodable_invocation() {
+    let built = admissible();
+    let case = built
+        .manifest
+        .cases
+        .iter()
+        .find(|case| {
+            case.consumer == Consumer::Diapason && case.requirements.contains(&Requirement::R1)
+        })
+        .expect("the admissible manifest must carry a Diapason R1 case");
+    assert_eq!(
+        case.input.kind,
+        InputKind::StructuredInvocation,
+        "Diapason R1 must use a structured-invocation input, got {:?}",
+        case.input.kind
+    );
+    let bytes = built
+        .inputs
+        .get(&case.input.file)
+        .expect("the standard case's input must be listed");
+    let text = std::str::from_utf8(bytes).expect("the standard invocation is UTF-8");
+    let arguments = parse_invocation(text).expect("the standard invocation must decode");
+    assert_eq!(
+        Some(arguments.len()),
+        case.input.argument_count,
+        "the standard invocation must decode to the declared argument count"
     );
 }
 

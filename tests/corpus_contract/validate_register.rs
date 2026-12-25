@@ -132,12 +132,39 @@ fn is_commit_pin(value: &str) -> bool {
             .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// A `YYYY-MM-DD` date whose month and day are in range.
+/// The timezone designator closing an RFC 3339 timestamp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Designator<'a> {
+    /// `Z`, UTC.
+    Utc,
+    /// A signed `HH:MM` numeric offset.
+    Offset(&'a str),
+}
+
+/// A `YYYY-MM-DD` date in the Gregorian calendar within the supported years.
 fn is_date(value: &str) -> bool {
     let Some((year, month, day)) = split_date(value) else {
         return false;
     };
-    (1900..=9999).contains(&year) && (1..=12).contains(&month) && (1..=31).contains(&day)
+    (1900..=9999).contains(&year)
+        && (1..=12).contains(&month)
+        && (1..=days_in_month(year, month)).contains(&day)
+}
+
+/// Number of days in `month` of Gregorian `year`, or zero for a bad month.
+fn days_in_month(year: u32, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if is_leap_year(year) => 29,
+        2 => 28,
+        _ => 0,
+    }
+}
+
+/// Whether `year` is a Gregorian leap year.
+fn is_leap_year(year: u32) -> bool {
+    year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400))
 }
 
 /// Split a `YYYY-MM-DD` date into three numbers, or `None` if malformed.
@@ -171,7 +198,8 @@ fn parse_digits(value: &str) -> Option<u32> {
     })
 }
 
-/// An RFC 3339 timestamp: a date, `T`, a clock, and `Z` or a `±HH:MM` offset.
+/// An RFC 3339 timestamp: a calendar date, `T`, a clock, and a timezone
+/// designator. An unqualified local time is not RFC 3339.
 fn is_rfc3339(value: &str) -> bool {
     let Some((date, time)) = value.split_once('T') else {
         return false;
@@ -179,50 +207,72 @@ fn is_rfc3339(value: &str) -> bool {
     if !is_date(date) {
         return false;
     }
-    let (clock, offset) = split_time_offset(time);
-    is_clock(clock) && offset.is_none_or(is_offset)
+    let Some((clock, designator)) = split_time_offset(time) else {
+        return false;
+    };
+    is_clock(clock)
+        && match designator {
+            Designator::Utc => true,
+            Designator::Offset(offset) => is_offset(offset),
+        }
 }
 
-/// Split a time into its clock and optional numeric offset.
-fn split_time_offset(time: &str) -> (&str, Option<&str>) {
+/// Split a time into its clock and timezone designator, or `None` when the
+/// designator is missing.
+fn split_time_offset(time: &str) -> Option<(&str, Designator<'_>)> {
     if let Some(clock) = time.strip_suffix('Z') {
-        return (clock, None);
+        return Some((clock, Designator::Utc));
     }
-    match time.rsplit_once(['+', '-']) {
-        Some((clock, offset)) => (clock, Some(offset)),
-        None => (time, None),
-    }
+    time.rsplit_once(['+', '-'])
+        .map(|(clock, offset)| (clock, Designator::Offset(offset)))
 }
 
-/// A `HH:MM:SS` clock, optionally with a fractional part.
+/// A `HH:MM:SS` clock within RFC 3339 ranges, optionally with a fractional
+/// part. Seconds may be 60 for a leap second.
 fn is_clock(value: &str) -> bool {
     let (hms, fraction) = match value.split_once('.') {
         Some((hms, fraction)) => (hms, Some(fraction)),
         None => (value, None),
     };
     let parts: Vec<&str> = hms.split(':').collect();
-    let [hours, minutes, seconds] = parts.as_slice() else {
+    let [hour_text, minute_text, second_text] = parts.as_slice() else {
         return false;
     };
-    hours.len() == 2
-        && minutes.len() == 2
-        && seconds.len() == 2
-        && [hours, minutes, seconds]
-            .iter()
-            .all(|part| parse_digits(part).is_some())
+    let Some((hours, minutes, seconds)) = clock_values(hour_text, minute_text, second_text) else {
+        return false;
+    };
+    hours <= 23
+        && minutes <= 59
+        && seconds <= 60
         && fraction
             .is_none_or(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
-/// A `HH:MM` numeric offset.
+/// Parse the three two-digit clock fields.
+fn clock_values(hours: &str, minutes: &str, seconds: &str) -> Option<(u32, u32, u32)> {
+    if ![hours, minutes, seconds]
+        .iter()
+        .all(|field| field.len() == 2)
+    {
+        return None;
+    }
+    Some((
+        parse_digits(hours)?,
+        parse_digits(minutes)?,
+        parse_digits(seconds)?,
+    ))
+}
+
+/// A `HH:MM` numeric offset within RFC 3339 ranges.
 fn is_offset(offset: &str) -> bool {
     let Some((hours, minutes)) = offset.split_once(':') else {
         return false;
     };
-    hours.len() == 2
-        && minutes.len() == 2
-        && parse_digits(hours).is_some()
-        && parse_digits(minutes).is_some()
+    if hours.len() != 2 || minutes.len() != 2 {
+        return false;
+    }
+    parse_digits(hours).is_some_and(|value| value <= 23)
+        && parse_digits(minutes).is_some_and(|value| value <= 59)
 }
 
 /// A waiver's reason is non-blank and its citation is well-formed.
