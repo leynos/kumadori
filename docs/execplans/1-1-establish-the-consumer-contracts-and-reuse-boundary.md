@@ -5,13 +5,13 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: BLOCKED (`EP-M1`–`EP-M4` are complete; the CodeRabbit review findings
-and the CodeScene code-health findings are repaired; hosted CI is green on the
-blocked-state checkpoint `a8b138d`; `EP-M5` awaits the maintainer's acceptance
-instruction for ADR 0001, requested once and not yet given. Three maintainer
-decisions remain open alongside it: acceptance of ADR 0001 (`D6`, `D30`) and
-the tolerance escalations in `D21` and `D29`, asking to raise the code limit to
-8,200 net lines and the file limit to 105)
+Status: BLOCKED (`EP-M1`–`EP-M4` are complete; the CodeRabbit review findings,
+the CodeScene code-health findings, and the pre-merge documentation warning are
+repaired; hosted CI and CodeScene are green on `ef56c80`; `EP-M5` awaits the
+maintainer's acceptance instruction for ADR 0001, requested once and not yet
+given. Three maintainer decisions remain open alongside it: acceptance of ADR
+0001 (`D6`, `D30`) and the tolerance escalations in `D21` and `D29`, asking to
+raise the code limit to 8,200 net lines and the file limit to 105)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -333,8 +333,11 @@ separately from passes.
 - [x] (2026-12-25 02:40Z) CodeScene code-health findings repaired on the
   review-repair head (`D32`): the nine named test modules are refactored
   without behaviour change, `cs delta origin/main` reports no issues, and the
-  full local gate sequence passes; the hosted check on the new head is observed
-  next.
+  full local gate sequence passes; hosted run 51708906097 and the CodeScene
+  check pass on `ef56c80`.
+- [x] (2026-12-25 03:35Z) Pre-merge `User-Facing Documentation` warning
+  repaired (`D33`): `docs/users-guide.md` documents `make test-scripts`,
+  `make msrv`, the tracked `Cargo.lock`, and the `make all` gates.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -795,6 +798,10 @@ separately from passes.
   lines, 102 non-ExecPlan files, configuration 99 of 180, and documentation 731
   of 800; `src/` is still unchanged. The maintainer is asked to raise the code
   tolerance to 8,200 (or to direct trimming) and the file tolerance to 105.
+  Third addendum after the pre-merge documentation repair (`D33`): the same
+  counting commands give code 8,098 net lines, 102 non-ExecPlan files,
+  configuration 99 of 180, and documentation 743 of 800; `src/` is still
+  unchanged. The code and file requests are unchanged.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -852,6 +859,18 @@ separately from passes.
   repair is one more round after the green round 6 on `0bacf00`, and the code
   tolerance request in `D29` rises to 8,200 net lines. Date/Author: 2026-12-25,
   implementing agent.
+- D33. Decision (pre-merge documentation repair): repair the CodeRabbit
+  `User-Facing Documentation` pre-merge warning raised on head `ef56c80`.
+  `docs/users-guide.md` now lists `make test-scripts` (the script pytest suite
+  against a stand-in for `cargo`, part of `make all`) and `make msrv` (fresh
+  lockfile, restores the tracked `Cargo.lock`, needs the registry, non-required
+  `msrv` CI job), names script tests and the dependency boundary check in the
+  `make all` bullet, and states in the validation policy that `Cargo.lock` is
+  tracked and that `make msrv` restores it. Rationale: the warning is valid —
+  the branch adds these public targets and the lockfile policy. Validation:
+  `make fmt`, `make check-fmt`, `make markdownlint` (including spelling), and
+  `make nixie` pass; the docs-only change alters no test. Date/Author:
+  2026-12-25, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -869,10 +888,11 @@ design, terms of reference, and Q4 cite the serialized-boundary answer while
 leaving GAP1, GAP6, and Q4 open on the format. `make all`, `make audit`,
 `make msrv`, `make markdownlint`, `make nixie`, and hosted CI run 51690323513
 pass on `2ecdf7b`; hosted CI run 51693272573 passes on the blocked-state
-checkpoint `a8b138d`, the review-repair commit `0bacf00` passes the hosted CI
-build jobs, and its nine CodeScene code-health findings are repaired in `D32`
-with the new head's hosted check observed next. The tolerances are exceeded as
-recorded in `D21`, `D22`, `D29`, and `D32`. No discovery contradicts
+checkpoint `a8b138d`; the CodeScene repair `ef56c80` passes hosted CI run
+51708906097 and the hosted CodeScene check after the review-repair `0bacf00`
+passed CI and failed CodeScene (`D32`). The `User-Facing Documentation`
+pre-merge warning is repaired in `D33`. The tolerances are exceeded as recorded
+in `D21`, `D22`, `D29`, `D32`, and `D33`. No discovery contradicts
 `docs/terms-of-reference.md`, `docs/kumadori-design.md`, or the ADR; each
 correction to a planning-time assumption and each gate surprise is recorded in
 `Surprises & discoveries`. The status remains `BLOCKED` rather than `COMPLETE`
@@ -2089,3 +2109,8 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   (`D32`) by extracting named helpers in the test modules; the local
   `cs delta origin/main` reports no issues, the second D29 addendum records the
   post-repair counts, and no requirement, milestone, or milestone order changed.
+- 2026-12-25: Repaired the CodeRabbit `User-Facing Documentation` pre-merge
+  warning (`D33`) by documenting `make test-scripts`, `make msrv`, the tracked
+  `Cargo.lock`, and the `make all` gates in `docs/users-guide.md`; the third
+  D29 addendum records the documentation count, and no requirement, milestone,
+  or milestone order changed.

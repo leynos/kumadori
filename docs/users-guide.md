@@ -109,6 +109,10 @@ test runner and separately runs all-feature workspace doctests with Rustdoc
 warnings denied. A warning from normal tests, the documentation build, or a
 doctest therefore fails the command.
 
+`Cargo.lock` is tracked, so local gates and CI resolve the same dependencies.
+`make msrv` never commits or leaves behind its fresh resolution: it restores
+the tracked `Cargo.lock` on every exit path.
+
 ### Migrate an existing project
 
 1. Copy the current `[lints.clippy]`, `[lints.rust]`, and `[lints.rustdoc]`
@@ -135,8 +139,8 @@ doctest therefore fails the command.
 The generated `Makefile` exposes these public targets:
 
 - `make all` runs formatting checks, linting, tests, compile-time contract
-  tests, and workflow contracts, then runs spelling last, after those
-  prerequisites.
+  tests, script tests, workflow contracts, and the dependency boundary check,
+  then runs spelling last, after those prerequisites.
 - `make check-fmt` verifies Rust formatting and Markdown table formatting.
 - `make fmt` formats Rust and Markdown sources.
 - `make lint` runs the strict YAML, GitHub Actions, and shell gates, then
@@ -160,8 +164,16 @@ The generated `Makefile` exposes these public targets:
   them. The hosted coverage job deselects them in the project's nextest profile
   after the UI lane, so their nested Cargo builds are never instrumented and
   their `[[test]]` declarations keep pointing at existing files.
+- `make test-scripts` runs the `scripts/msrv_check.py` pytest suite against a
+  stand-in for `cargo`. It is part of `make all`.
 - `make test-workflow-contracts` runs the pinned shared CV-005 checker over the
   repository, using the selection in `.github/cv005.toml`.
+- `make msrv` moves the committed `Cargo.lock` aside, resolves a fresh
+  lockfile, and builds every target and feature against it with the compiler
+  `package.rust-version` declares, or with the pinned channel while the
+  manifest declares none. It restores `Cargo.lock` byte for byte on every exit
+  path. It needs the registry, so it is not part of `make all` and runs in the
+  non-required `msrv` CI job (`Fresh-resolution build`).
 - `make install-build-tools` installs the pinned `mold` release, verified
   against `tools/mold/SHA256SUMS`, and the pinned toolchain.
 - `make check-build-tools`, `make check-rust-toolchain`, and
