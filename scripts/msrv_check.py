@@ -45,6 +45,10 @@ class ManifestError(Exception):
     """Raised when a manifest or toolchain file cannot be read or understood."""
 
 
+class RestoreError(Exception):
+    """Raised when the committed lockfile cannot be restored; the backup stays."""
+
+
 class Compiler:
     """The compiler a run uses and why it was chosen.
 
@@ -74,25 +78,7 @@ class Compiler:
 
 
 def read_text(path: Path, kind: str) -> str:
-    """Return the text of ``path``.
-
-    Parameters
-    ----------
-    path:
-        File to read as UTF-8.
-    kind:
-        Human-readable file kind used in the error message.
-
-    Returns
-    -------
-    str
-        The file's text.
-
-    Raises
-    ------
-    ManifestError
-        When the file cannot be read.
-    """
+    """Return the UTF-8 text of ``path``, naming ``kind`` if it cannot be read."""
     try:
         return path.read_text(encoding="utf-8")
     except OSError as err:
@@ -101,25 +87,7 @@ def read_text(path: Path, kind: str) -> str:
 
 
 def parse_toml(text: str, source: str) -> dict[str, typ.Any]:
-    """Parse ``text`` as TOML, naming ``source`` on a grammar error.
-
-    Parameters
-    ----------
-    text:
-        TOML document to parse.
-    source:
-        Name used in the error message.
-
-    Returns
-    -------
-    dict[str, Any]
-        The decoded TOML document.
-
-    Raises
-    ------
-    ManifestError
-        When ``text`` is not valid TOML.
-    """
+    """Parse ``text`` as TOML, naming ``source`` on a grammar error."""
     try:
         return tomllib.loads(text)
     except tomllib.TOMLDecodeError as err:
@@ -130,22 +98,8 @@ def parse_toml(text: str, source: str) -> dict[str, typ.Any]:
 def parse_rust_version(text: str, source: str) -> str | None:
     """Return ``package.rust-version`` from manifest ``text``, or ``None``.
 
-    Parameters
-    ----------
-    text:
-        Manifest TOML text.
-    source:
-        Name used in error messages.
-
-    Returns
-    -------
-    str | None
-        The declared version, or ``None`` when the manifest declares none.
-
-    Raises
-    ------
-    ManifestError
-        When the manifest is not TOML or declares an unusable value.
+    Raises ``ManifestError`` when the manifest is not TOML or declares an
+    unusable value.
 
     Examples
     --------
@@ -165,25 +119,7 @@ def parse_rust_version(text: str, source: str) -> str | None:
 
 
 def parse_channel(text: str, source: str) -> str:
-    """Return the ``toolchain.channel`` pinned in rust-toolchain.toml.
-
-    Parameters
-    ----------
-    text:
-        Toolchain file TOML text.
-    source:
-        Name used in error messages.
-
-    Returns
-    -------
-    str
-        The pinned channel.
-
-    Raises
-    ------
-    ManifestError
-        When the file cannot be parsed or names no channel.
-    """
+    """Return the ``toolchain.channel`` pinned in ``source``, or raise."""
     toolchain = parse_toml(text, source).get("toolchain", {})
     channel = toolchain.get("channel")
     if not isinstance(channel, str) or not channel:
@@ -196,25 +132,7 @@ def resolve_compiler(
     repo: Path,
     reader: typ.Callable[[Path, str], str] = read_text,
 ) -> Compiler:
-    """Choose the compiler: the declared ``rust-version``, else the pinned channel.
-
-    Parameters
-    ----------
-    repo:
-        Repository root holding ``Cargo.toml`` and ``rust-toolchain.toml``.
-    reader:
-        Text reader injected by tests.
-
-    Returns
-    -------
-    Compiler
-        The chosen compiler and whether the manifest declared it.
-
-    Raises
-    ------
-    ManifestError
-        When the manifest or toolchain file is unreadable or malformed.
-    """
+    """Choose the declared ``rust-version``, else the pinned channel."""
     manifest_path = repo / "Cargo.toml"
     declared = parse_rust_version(reader(manifest_path, "manifest"), "Cargo.toml")
     if declared is not None:
@@ -324,6 +242,22 @@ def run_in(command: list[str], repo: Path) -> None:
     make_runner(os.environ)(command, repo)
 
 
+def restore_lockfile(lockfile: Path, backup: Path, had_lockfile: bool) -> None:
+    """Put the committed lockfile back, or remove the generated one.
+
+    When the copy fails the backup is kept and named on the raised
+    :class:`RestoreError`, and the caller must not remove its directory.
+    """
+    if not had_lockfile:
+        lockfile.unlink(missing_ok=True)
+        return
+    try:
+        shutil.copy2(backup, lockfile)
+    except OSError as err:
+        message = f"cannot restore {lockfile}; original kept at {backup}: {err}"
+        raise RestoreError(message) from err
+
+
 def check_fresh_resolution(
     repo: Path,
     runner: Runner = run_in,
@@ -334,23 +268,22 @@ def check_fresh_resolution(
     The committed ``Cargo.lock`` is moved out of the repository before Cargo
     runs, so ``generate-lockfile`` cannot reuse its resolution, and restored
     whatever happens: byte-identical when it existed, and absent when it did
-    not. ``runner`` and ``reader`` are injected by tests.
+    not. If restoration fails, the backup directory is left in place so the
+    only copy survives. ``runner`` and ``reader`` are injected by tests.
     """
     compiler = resolve_compiler(repo, reader)
     lockfile = repo / "Cargo.lock"
     had_lockfile = lockfile.exists()
-    with tempfile.TemporaryDirectory() as scratch:
-        backup = Path(scratch) / "Cargo.lock"
-        if had_lockfile:
-            shutil.move(lockfile, backup)
-        try:
-            for command in commands_for(compiler.version):
-                runner(command, repo)
-        finally:
-            if had_lockfile:
-                shutil.copy2(backup, lockfile)
-            else:
-                lockfile.unlink(missing_ok=True)
+    scratch = Path(tempfile.mkdtemp(prefix="msrv-lockfile-"))
+    backup = scratch / "Cargo.lock"
+    if had_lockfile:
+        shutil.move(lockfile, backup)
+    try:
+        for command in commands_for(compiler.version):
+            runner(command, repo)
+    finally:
+        restore_lockfile(lockfile, backup, had_lockfile)
+        shutil.rmtree(scratch, ignore_errors=True)
     return compiler
 
 
@@ -366,8 +299,8 @@ def run_check(
 ) -> int:
     """Run the check for ``repo``, reporting to ``streams``'s out and err.
 
-    Returns ``0`` on success, ``2`` for a manifest or toolchain problem, and
-    ``1`` for a failed command.
+    Returns ``0`` on success, ``2`` for a manifest or toolchain problem, ``1``
+    for a failed command, and ``3`` when the lockfile cannot be restored.
     """
     out, err = streams
     try:
@@ -378,6 +311,9 @@ def run_check(
     except subprocess.CalledProcessError as err_obj:
         err.write(f"msrv_check: {' '.join(err_obj.cmd)} failed with {err_obj.returncode}\n")
         return 1
+    except RestoreError as err_obj:
+        err.write(f"msrv_check: {err_obj}\n")
+        return 3
     out.write(f"msrv_check: {compiler.report()}\n")
     out.write("msrv_check: built every target and feature against a fresh lockfile; Cargo.lock restored\n")
     return 0

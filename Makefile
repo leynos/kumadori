@@ -93,7 +93,7 @@ UV ?= uv
 MSRV_SCRIPT ?= scripts/msrv_check.py
 PYTEST_VERSION ?= 9.0.2
 PYYAML_VERSION ?= 6.0.3
-SCRIPT_TESTS := scripts/tests/test_msrv_check.py
+SCRIPT_TESTS := scripts/tests/test_msrv_check.py scripts/tests/test_msrv_restore.py
 # The script tests use a stand-in for `cargo`, so `--no-project` keeps them
 # independent of the Rust build and of any workspace environment.
 SCRIPT_PYTEST = $(UV) run --no-project --python 3.13 \

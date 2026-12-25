@@ -1,1 +1,1 @@
-printf '%s\n' "$label" > report.txt
+printf '%s\n' "$label" > "report.txt"

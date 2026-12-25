@@ -434,9 +434,9 @@ evidence_state = "proposed"
 relation = "mirrors"
 case_owner = "kumadori-maintainers"
 behaviour_owner = "diapason-maintainers"
-citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [224, 230], document_status = "Draft target architecture; no implementation claim." }
-input = { kind = "shell-source", file = "cases/diapason-r1-redirection.sh", length = 36, encoding = "utf-8" }
-observation = { kind = "syntactic-role-reported", statement = "A redirection is an action independent of external calls: `> report.txt` can truncate a file without running a program." }
+citation = { class = "document", path = "docs/design/diapason-shell-policy-design.md", lines = [211, 230], document_status = "Draft target architecture; no implementation claim." }
+input = { kind = "shell-source", file = "cases/diapason-r1-redirection.sh", length = 38, encoding = "utf-8" }
+observation = { kind = "syntactic-role-reported", statement = "A redirection is an action independent of external calls: the operand of `> \"report.txt\"` is its own attempted file opening with its quote context, distinct from the command, and can truncate a file without running a program." }
 
 [[case]]
 id = "diapason-r2-unknown-status"

@@ -103,6 +103,18 @@ fn has_newline_in_nested_region(source: Source<'_>) -> bool {
     })
 }
 
+/// Whether the source has a `>` redirection whose operand is a double-quoted
+/// word distinct from the command.
+fn has_quoted_redirection_operand(source: Source<'_>) -> bool {
+    let Some((_, after)) = source.0.split_once('>') else {
+        return false;
+    };
+    after
+        .trim_start()
+        .strip_prefix('"')
+        .is_some_and(|rest| rest.contains('"'))
+}
+
 /// Whether `word` is a decimal status other than zero, possibly trailing `;`.
 fn is_non_zero(word: &str) -> bool {
     let digits = word.trim_end_matches(';');
@@ -130,17 +142,20 @@ struct CheckedCase {
 
 impl CheckedCase {
     /// The committed input text of this case, from `built`.
+    ///
+    /// `what` names the case in the assertion that every listed case is
+    /// present, so a missing case fails with its identifier.
     fn input<'a>(&self, built: &'a crate::support_manifest::Built) -> &'a str {
         let case = built
             .manifest
             .cases
             .iter()
             .find(|case| case.id == self.case_id)
-            .unwrap_or_else(|| panic!("the corpus must carry case {}", self.case_id));
+            .expect("every listed precondition case must be present in the corpus");
         let bytes = built
             .inputs
             .get(&case.input.file)
-            .unwrap_or_else(|| panic!("case {} must list its input", self.case_id));
+            .expect("every listed precondition case must have its input");
         std::str::from_utf8(bytes).expect("a shell-source input must be UTF-8")
     }
 }
@@ -166,6 +181,13 @@ const CASES: &[CheckedCase] = &[
         preconditions: &[Precondition {
             what: "Unicode whitespace inside an unquoted heredoc delimiter word and its terminator",
             holds: has_unicode_delimiter_whitespace,
+        }],
+    },
+    CheckedCase {
+        case_id: "diapason-r1-redirection",
+        preconditions: &[Precondition {
+            what: "a redirection whose operand is a quoted word distinct from the command",
+            holds: has_quoted_redirection_operand,
         }],
     },
     CheckedCase {
@@ -198,6 +220,7 @@ const WITHOUT_CONDITION: &[&str] = &[
     "cat <<'EOF'\nbody line\nEOF\n",
     "printf '%s\\n' ok # comment\ncat <<'EOF'\nbody\nEOF\n",
     "printf '%s\\n' ok # comment\ncat <<'EOF'\nbody\nEOF\n",
+    "printf '%s\\n' ok > report.txt\n",
 ];
 
 #[test]

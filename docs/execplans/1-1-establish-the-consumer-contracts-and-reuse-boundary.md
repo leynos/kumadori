@@ -12,7 +12,7 @@ CI and CodeScene are green on `3aab604`; `EP-M5` awaits the maintainer's
 acceptance instruction for ADR 0001, requested once and not yet given. Three
 maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
 `D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
-code limit to 8,750 net lines; the file count is at the requested 105)
+code limit to 8,750 net lines and the file tolerance to 107)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -352,6 +352,13 @@ separately from passes.
   expanded for the pre-merge `Module-Level Documentation` error, `run_check`
   takes a `Streams` tuple, and `corpus_preconditions.rs` uses `Source`/`Line`
   newtypes; local `cs delta origin/main` reports no issues.
+- [x] (2026-12-25 06:05Z) CodeRabbit ExecPlan completeness assessment follow-up
+  findings repaired (`D37`): the property tests drive `TestRunner` with a
+  literal configuration and proptest's `fork` and `timeout` features are
+  disabled, the generated domain spans 2–6 baselines, 14–24 cases, and 0–7
+  waivers with an `rstest` row for all 22 mutation classes, a failed lockfile
+  restoration keeps and names the backup, and the redirection case carries a
+  quoted operand with a precondition. `cs delta origin/main` reports no issues.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -817,11 +824,18 @@ separately from passes.
   configuration 99 of 180, and documentation 743 of 800; `src/` is still
   unchanged. The code and file requests are unchanged. Fourth addendum after
   the assessment repair (`D34`), the module-documentation repair (`D35`), and
-  the CodeScene follow-up repair (`D36`): the same counting commands with the
-  repair uncommitted give code 8,671 net lines, 105 non-ExecPlan files,
+  the CodeScene follow-up repair (`D36`): the same counting commands give code
+  8,631 net lines on the committed head `fbbf192`, 105 non-ExecPlan files,
   configuration 99 of 180, and documentation 745 of 800; `src/` is still
-  unchanged. The code request rises to 8,750; the file count is 105, exactly
-  the tolerance requested in the first addendum.
+  unchanged. The earlier figure of 8,671 in this addendum counted the repair
+  twice, once from the dirty worktree and once inside the inclusive diff; the
+  committed figure is 8,631 and the code request is 8,710. Fifth addendum after
+  the assessment-follow-up repair (`D37`): the same counting commands with the
+  new files added to the index give code 8,724 net lines, 107 non-ExecPlan
+  files, configuration 99 of 180, and documentation 749 of 800; `src/` is still
+  unchanged. The code request stays 8,750, and the file tolerance request rises
+  to 107 from the 105 asked for in the first addendum, because the follow-up
+  added the restoration test module and the committed regression file.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -937,6 +951,29 @@ separately from passes.
   arguments, and introduce `Source`/`Line` newtypes with free predicate
   functions so the precondition tables hold no raw string arguments.
   `cs delta origin/main` reports no issues. No behaviour changes. Date/Author:
+  2026-12-25, implementing agent.
+- D37. Decision (assessment follow-up repair, reply 8056325719 on `84b7110`):
+  (1) `proptest!` reapplies `PROPTEST_*` variables after the block's own
+  configuration, so `mutation_property.rs` no longer uses the macro: it builds
+  `TestRunner` from a literal `Config` with every field written out (no
+  `Config::default()` call), and `Cargo.toml` disables proptest's `fork` and
+  `timeout` features so `PROPTEST_FORK` and `PROPTEST_TIMEOUT` have no effect
+  and no subprocess can be started. (2) The shape strategy reaches 2–6
+  baselines (referenced baselines kept, extra netsuke baselines added to the
+  top), 14–24 cases (redundant netsuke R1 cases added to the floor), and 0–7
+  waivers (netsuke R6 and R7 may be waived, plus 0–6 Diapason pairs other than
+  R1); an `rstest` case covers each of the 22 mutation classes. (3) A failed
+  restoration now raises `RestoreError` naming the retained backup, the backup
+  directory is removed only after a successful restore, and `run_check` exits 3
+  with that message; `scripts/tests/test_msrv_restore.py` covers the path. (4)
+  `diapason-r1-redirection.sh` now quotes the operand (`> "report.txt"`), the
+  statement records the operand's quote context as distinct from the command
+  alongside the independent-action claim, the citation is broadened to design
+  lines 211–230 (quoting as expansion metadata, redirections independent of
+  calls), and `corpus_preconditions.rs` checks the quoted operand with a
+  negative control. Validation: `corpus_contract` (167 tests),
+  `make test-scripts` (35 tests including the new module), `cargo fmt`,
+  `cargo clippy`, and `cs delta origin/main` on the repair head. Date/Author:
   2026-12-25, implementing agent.
 
 ## Outcomes & retrospective

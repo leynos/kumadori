@@ -111,7 +111,8 @@ doctest therefore fails the command.
 
 `Cargo.lock` is tracked, so local gates and CI resolve the same dependencies.
 `make msrv` never commits or leaves behind its fresh resolution: it restores
-the tracked `Cargo.lock` on every exit path.
+the tracked `Cargo.lock` on every exit path. If restoring it fails, `make msrv`
+names the retained backup path in its error and exits non-zero.
 
 ### Migrate an existing project
 
