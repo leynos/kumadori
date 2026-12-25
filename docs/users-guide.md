@@ -110,11 +110,14 @@ warnings denied. A warning from normal tests, the documentation build, or a
 doctest therefore fails the command.
 
 `Cargo.lock` is tracked, so local gates and CI resolve the same dependencies.
-`make msrv` never commits or leaves behind its fresh resolution: it attempts to
-restore the tracked `Cargo.lock` after every run, whether the build passes or
-fails. If the repository path cannot be restored, `make msrv` leaves the
-committed bytes in a retained backup directory, names that directory in its
-error, and exits `3`.
+`make msrv` never commits its fresh resolution: it attempts to restore the
+tracked `Cargo.lock` after every run, whether the build passes or fails. If the
+repository path cannot be restored, `make msrv` leaves the committed bytes in a
+retained backup directory, names that directory in its error, and exits `3`; a
+generated or partial `Cargo.lock` can remain at the repository path alongside
+that backup, so recover the committed bytes from the named backup. If no
+lockfile was committed and the generated one cannot be removed, the error names
+the file left behind and exits `3`; there is no backup because none existed.
 
 ### Migrate an existing project
 
@@ -174,11 +177,14 @@ The generated `Makefile` exposes these public targets:
 - `make msrv` moves the committed `Cargo.lock` aside, resolves a fresh
   lockfile, and builds every target and feature against it with the compiler
   `package.rust-version` declares, or with the pinned channel while the
-  manifest declares none. It restores `Cargo.lock` byte for byte after every
-  run. If the repository path cannot be restored, the committed bytes stay in a
-  retained backup directory whose path the error names, and the command exits
-  `3`. It needs the registry, so it is not part of `make all` and runs in the
-  non-required `msrv` CI job (`Fresh-resolution build`).
+  manifest declares none. It attempts to restore `Cargo.lock` byte for byte
+  after every run. If the repository path cannot be restored, the committed
+  bytes stay in a retained backup directory whose path the error names, a
+  generated or partial `Cargo.lock` can remain at the repository path, and the
+  command exits `3`. If no lockfile was committed and the generated one cannot
+  be removed, the error names the file left behind and exits `3` with no
+  backup. It needs the registry, so it is not part of `make all` and runs in
+  the non-required `msrv` CI job (`Fresh-resolution build`).
 - `make install-build-tools` installs the pinned `mold` release, verified
   against `tools/mold/SHA256SUMS`, and the pinned toolchain.
 - `make check-build-tools`, `make check-rust-toolchain`, and

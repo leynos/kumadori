@@ -5,9 +5,12 @@ and CI build uses. A downstream project ignores that lockfile and resolves its
 own, so a new dependency release can break it without any check noticing.
 This script moves the committed lockfile aside, resolves a new one with
 Cargo's ``rust-version``-aware fallback resolver, builds every target and
-feature with the chosen compiler, and restores the committed file byte for
-byte after every run. If the destination cannot be restored, the committed
-bytes stay in a retained backup directory named in the error.
+feature with the chosen compiler, and attempts to restore the committed file
+byte for byte after every run. If restoration fails, the committed bytes stay
+in a retained backup directory named in the error, and a generated or partial
+lockfile can remain at the repository path. If no lockfile was committed and
+the generated one cannot be removed, the error names the file left behind and
+no backup exists.
 
 The compiler is the declared ``package.rust-version`` when the manifest
 declares one. Kumadori is a library that has not yet promised a minimum
@@ -26,6 +29,7 @@ Examples
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import shutil
 import subprocess
@@ -41,6 +45,9 @@ RESOLVER_VARIABLE: typ.Final = "CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS"
 #: Signature of the function that runs one command in the repository.
 Runner: typ.TypeAlias = typ.Callable[[list[str], Path], None]
 
+#: Signature of the function that copies the backup over the lockfile path.
+CopyFile: typ.TypeAlias = typ.Callable[[Path, Path], object]
+
 
 class ManifestError(Exception):
     """Raised when a manifest or toolchain file cannot be read or understood."""
@@ -48,6 +55,10 @@ class ManifestError(Exception):
 
 class RestoreError(Exception):
     """Raised when the committed lockfile cannot be restored; the backup stays."""
+
+
+class RemovalError(Exception):
+    """Raised when a generated lockfile cannot be removed; there is no backup."""
 
 
 class Compiler:
@@ -243,20 +254,32 @@ def run_in(command: list[str], repo: Path) -> None:
     make_runner(os.environ)(command, repo)
 
 
-def restore_lockfile(lockfile: Path, backup: Path, had_lockfile: bool) -> None:
+def restore_lockfile(
+    lockfile: Path,
+    backup: Path,
+    had_lockfile: bool,
+    copy: CopyFile = shutil.copy2,
+) -> None:
     """Put the committed lockfile back, or remove the generated one.
 
     When the copy fails the backup is kept and named on the raised
-    :class:`RestoreError`, and the caller must not remove its directory.
+    :class:`RestoreError`, and the caller must not remove its directory. When
+    no lockfile was committed and the generated one cannot be removed, the
+    raised :class:`RemovalError` names the file left behind and claims no
+    backup.
     """
     if not had_lockfile:
-        lockfile.unlink(missing_ok=True)
+        try:
+            lockfile.unlink(missing_ok=True)
+        except OSError as err:
+            message = f"cannot remove generated {lockfile}: {err}"
+            raise RemovalError(message) from err
         return
     if lockfile.is_dir():
         message = f"cannot restore {lockfile}: destination is a directory; original kept at {backup}"
         raise RestoreError(message)
     try:
-        shutil.copy2(backup, lockfile)
+        copy(backup, lockfile)
     except OSError as err:
         message = f"cannot restore {lockfile}; original kept at {backup}: {err}"
         raise RestoreError(message) from err
@@ -266,15 +289,18 @@ def check_fresh_resolution(
     repo: Path,
     runner: Runner = run_in,
     reader: typ.Callable[[Path, str], str] = read_text,
+    copy: CopyFile = shutil.copy2,
 ) -> Compiler:
     """Build ``repo`` against a lockfile resolved without the committed one.
 
     The committed ``Cargo.lock`` is moved out of the repository before Cargo
-    runs, so ``generate-lockfile`` cannot reuse its resolution, and restored
-    after every run: byte-identical when it existed, and absent when it did
-    not. If the destination cannot be restored, the backup directory is left
-    in place and named on the raised :class:`RestoreError`. ``runner`` and
-    ``reader`` are injected by tests.
+    runs, so ``generate-lockfile`` cannot reuse its resolution. Restoration is
+    attempted after every run: byte-identical when the file existed, and absent
+    when it did not. If the destination cannot be restored, the backup
+    directory is left in place and named on the raised :class:`RestoreError`.
+    If no lockfile was committed and the generated one cannot be removed, the
+    raised :class:`RemovalError` names the file that remains. ``runner``,
+    ``reader``, and ``copy`` are injected by tests.
     """
     compiler = resolve_compiler(repo, reader)
     lockfile = repo / "Cargo.lock"
@@ -287,8 +313,16 @@ def check_fresh_resolution(
         for command in commands_for(compiler.version):
             runner(command, repo)
     finally:
-        restore_lockfile(lockfile, backup, had_lockfile)
-        shutil.rmtree(scratch, ignore_errors=True)
+        keep_backup = False
+        try:
+            restore_lockfile(lockfile, backup, had_lockfile, copy)
+        except RestoreError:
+            # The retained backup is the only copy of the committed lockfile.
+            keep_backup = True
+            raise
+        finally:
+            if not keep_backup:
+                shutil.rmtree(scratch, ignore_errors=True)
     return compiler
 
 
@@ -296,27 +330,44 @@ def check_fresh_resolution(
 Streams: typ.TypeAlias = tuple[typ.TextIO, typ.TextIO]
 
 
-def run_check(
-    repo: Path,
-    runner: Runner,
-    reader: typ.Callable[[Path, str], str],
-    streams: Streams,
-) -> int:
+@dataclasses.dataclass(frozen=True)
+class Collaborators:
+    """The effects a check run depends on, each replaceable by a test.
+
+    Attributes
+    ----------
+    runner:
+        Runs one check command in the repository.
+    reader:
+        Reads a manifest or toolchain file as UTF-8.
+    copy:
+        Copies the backup lockfile over the repository path.
+    """
+
+    runner: Runner = run_in
+    reader: typ.Callable[[Path, str], str] = read_text
+    copy: CopyFile = shutil.copy2
+
+
+def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int:
     """Run the check for ``repo``, reporting to ``streams``'s out and err.
 
     Returns ``0`` on success, ``2`` for a manifest or toolchain problem, ``1``
-    for a failed command, and ``3`` when the lockfile cannot be restored.
+    for a failed command, and ``3`` when the lockfile cannot be restored or a
+    generated lockfile cannot be removed.
     """
     out, err = streams
     try:
-        compiler = check_fresh_resolution(repo, runner, reader)
+        compiler = check_fresh_resolution(
+            repo, collaborators.runner, collaborators.reader, collaborators.copy
+        )
     except ManifestError as err_obj:
         err.write(f"msrv_check: {err_obj}\n")
         return 2
     except subprocess.CalledProcessError as err_obj:
         err.write(f"msrv_check: {' '.join(err_obj.cmd)} failed with {err_obj.returncode}\n")
         return 1
-    except RestoreError as err_obj:
+    except (RestoreError, RemovalError) as err_obj:
         err.write(f"msrv_check: {err_obj}\n")
         return 3
     out.write(f"msrv_check: {compiler.report()}\n")
@@ -326,7 +377,7 @@ def run_check(
 
 def main() -> int:
     """Check the repository at the current directory."""
-    return run_check(Path.cwd(), run_in, read_text, (sys.stdout, sys.stderr))
+    return run_check(Path.cwd(), Collaborators(), (sys.stdout, sys.stderr))
 
 
 if __name__ == "__main__":

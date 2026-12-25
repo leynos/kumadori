@@ -3,7 +3,7 @@
 The check resolves a lockfile without the committed one and builds against it
 with the declared ``rust-version`` or, when none is declared, the channel in
 ``rust-toolchain.toml``. These tests hold the order of its steps, that the
-committed lockfile survives every exit path, that the chosen compiler is
+committed lockfile is restored after every run, that the chosen compiler is
 reported, and that ``make msrv`` and the ``msrv`` CI job keep running it.
 """
 
@@ -310,7 +310,7 @@ def run_check(repo: Path, fail_on: str | None = None) -> tuple[int, str, str, Re
     out = io.StringIO()
     err = io.StringIO()
     recorder = Recorder(fail_on=fail_on)
-    status = msrv_check.run_check(repo, recorder, msrv_check.read_text, (out, err))
+    status = msrv_check.run_check(repo, msrv_check.Collaborators(runner=recorder), (out, err))
     return status, out.getvalue(), err.getvalue(), recorder
 
 

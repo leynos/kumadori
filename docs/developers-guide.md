@@ -75,13 +75,17 @@ byte for byte after every run, pass or fail. It does not report success unless
 the file is restored. If the repository path is a directory or the copy fails,
 the script keeps the backup directory, names the retained path on standard
 error, and exits `3`, so the only copy of a local lockfile change is never
-lost. It drops any inherited `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, and
-compiler override so the repository's own Cargo configuration and the chosen
-compiler are used. The compiler is the declared `package.rust-version` when the
-manifest declares one. Kumadori declares none yet: the compiler promise is
-roadmap task 1.2.1. Until then the script uses the channel pinned in
-`rust-toolchain.toml` and prints that it is running a fresh-resolution build on
-the pinned channel, not testing a declared minimum supported Rust version.
+lost; a generated or partial `Cargo.lock` can remain at the repository path
+alongside the backup. When no lockfile was committed and the generated one
+cannot be removed, the script names the file left behind and exits `3`; there
+is no backup to retain. It drops any inherited `RUSTFLAGS`,
+`CARGO_ENCODED_RUSTFLAGS`, and compiler override so the repository's own Cargo
+configuration and the chosen compiler are used. The compiler is the declared
+`package.rust-version` when the manifest declares one. Kumadori declares none
+yet: the compiler promise is roadmap task 1.2.1. Until then the script uses the
+channel pinned in `rust-toolchain.toml` and prints that it is running a
+fresh-resolution build on the pinned channel, not testing a declared minimum
+supported Rust version.
 
 `make msrv` needs the registry, so it is separate from `make all` and runs as
 its own, non-required `msrv` CI job. `make test-scripts` runs the script's

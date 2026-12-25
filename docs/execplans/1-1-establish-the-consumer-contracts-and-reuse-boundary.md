@@ -8,11 +8,11 @@ be kept up to date as work proceeds.
 Status: BLOCKED (`EP-M1`–`EP-M4` are complete; the CodeRabbit review findings,
 the CodeScene code-health findings, the pre-merge documentation warning, and
 the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
-CI and CodeScene are green on `3aab604`; `EP-M5` awaits the maintainer's
+CI and CodeScene are green on `4e47e79`; `EP-M5` awaits the maintainer's
 acceptance instruction for ADR 0001, requested once and not yet given. Three
 maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
 `D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
-code limit to 8,750 net lines and the file tolerance to 107)
+code limit to 8,847 net lines and the file tolerance to 107)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -365,6 +365,14 @@ separately from passes.
   quoted-operand precondition, the guides and script state the restoration
   guarantee precisely, and the fifth D29 addendum is reconciled with the
   committed count. Full local gates pass on the repair head.
+- [x] (2026-12-25 07:10Z) Third CodeRabbit ExecPlan assessment follow-up
+  repaired (`D39`): a generated lockfile that cannot be removed is reported
+  distinctly through exit `3` without claiming a backup, a copy failure is
+  injected and asserted to keep the named backup with its original bytes and
+  exit `3`, the guides and script docstring say restoration is attempted and
+  state what can remain on failure, and the sixth D29 addendum documentation
+  count is corrected to the measured figure with a seventh addendum on the
+  repair head. Full local gates pass on the repair head.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -844,8 +852,14 @@ separately from passes.
   added the restoration test module and the committed regression file. Sixth
   addendum after the second assessment follow-up repair (`D38`): the same
   counting commands give code 8,735 net lines, 107 non-ExecPlan files,
-  configuration 99 of 180, and documentation 754 of 800; `src/` is still
-  unchanged. The code request remains 8,750 and the file request is 107.
+  configuration 99 of 180, and documentation 753 of 800; `src/` is still
+  unchanged. The sixth addendum's first draft recorded 754 documentation lines;
+  the committed measurement is 753, and this correction is recorded in `D39`.
+  The code request remains 8,750 and the file request is 107. Seventh addendum
+  after the third assessment follow-up repair (`D39`): the same counting
+  commands give code 8,847 net lines, 107 non-ExecPlan files, configuration 99
+  of 180, and documentation 763 of 800; `src/` is still unchanged. The code
+  request rises to 8,847 and the file request stays 107.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1002,11 +1016,30 @@ separately from passes.
   is corrected to the committed `ad7f9d5` count (code 8,727 net lines, 107
   non-ExecPlan files, configuration 99 of 180, documentation 748 of 800), and
   the sixth addendum on this repair head records code 8,735 net lines, 107
-  non-ExecPlan files, configuration 99 of 180, documentation 754 of 800, `src/`
+  non-ExecPlan files, configuration 99 of 180, documentation 753 of 800, `src/`
   unchanged; the code request remains 8,750 and the file request
   107. Validation: `corpus_contract` (167 tests), `make test-scripts` (35
   tests), and the full local gate sequence on the repair head. Date/Author:
   2026-12-25, implementing agent.
+- D39. Decision (third assessment follow-up repair, replies 8058552661 and
+  8058609540 on `4e47e79`): (1) `restore_lockfile` wraps the removal of a
+  generated lockfile when none was committed: an `OSError` becomes a
+  `RemovalError` naming the file left behind, without claiming a backup, and
+  `run_check` maps it to exit `3`; the backup directory is removed only when no
+  `RestoreError` is propagating. (2) `check_fresh_resolution` and `run_check`
+  accept an injected `copy` seam, and `scripts/tests/test_msrv_restore.py`
+  injects a failing copy to assert exit `3`, the named backup, the committed
+  bytes, and the generated file left at the repository path. (3) The user
+  guide, developer guide, and script docstring say restoration is attempted, no
+  longer claim the fresh resolution is never left behind, and state that a
+  generated or partial lockfile can remain alongside the retained backup and
+  that a removal failure exits `3` with no backup. (4) The sixth D29 addendum
+  documentation count is corrected from 754 to the measured 753, with a seventh
+  addendum on the repair head: code 8,847 net lines, 107 non-ExecPlan files,
+  configuration 99 of 180, documentation 763 of 800; the code request rises to
+  8,847 and the file request stays 107. Validation: `make test-scripts` (38
+  tests), `make fmt`, `make check-fmt`, and the full local gate sequence on the
+  repair head. Date/Author: 2026-12-25, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1400,9 +1433,11 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
   every run, including the build-failure, resolver-failure and absent-lockfile
   cases, is a finite set of cases, and a test must not reach the registry. When
   the destination cannot be restored, the script keeps the backup and exits `3`
-  rather than report success (`D38`). Domain: build passes; build fails;
-  resolver fails; no `Cargo.lock` to begin with; `rust-version` declared;
-  `rust-version` absent. Artefact: `scripts/msrv_check.py`,
+  rather than report success (`D38`); a copy failure is injected to assert the
+  same, and a generated lockfile that cannot be removed exits `3` naming the
+  file with no backup (`D39`). Domain: build passes; build fails; resolver
+  fails; no `Cargo.lock` to begin with; `rust-version` declared; `rust-version`
+  absent. Artefact: `scripts/msrv_check.py`,
   `scripts/tests/test_msrv_check.py`, and a `make test-scripts` target that
   `make all` includes. Evidence: red, a script that does not restore the
   lockfile fails the failing-build row; green, every row leaves the committed
@@ -2039,11 +2074,13 @@ unit without affecting an earlier plateau. Negative controls are committed
 fixtures or test parameters, so no temporary defect is ever applied to the
 working tree. `scripts/check-boundary.sh` leaves only ignored lockfiles behind.
 `make msrv` attempts to restore the committed `Cargo.lock` after every run,
-pass or fail (`D38`); if it is interrupted by a signal,
+pass or fail (`D38`, `D39`); if it is interrupted by a signal,
 `git checkout -- Cargo.lock` recovers the file, and if the repository path
 cannot be restored the script retains the backup directory, names it, and exits
-`3`. If a gate fails midway, fix the cause and re-run that gate, then the
-remainder in order.
+`3`, leaving any generated or partial lockfile at the repository path; if no
+lockfile was committed and the generated one cannot be removed, the error names
+the file and exits `3` with no backup. If a gate fails midway, fix the cause
+and re-run that gate, then the remainder in order.
 
 ## Artefacts and notes
 

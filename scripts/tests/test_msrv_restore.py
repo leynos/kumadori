@@ -2,8 +2,9 @@
 
 The check moves the committed ``Cargo.lock`` out of the repository before
 Cargo resolves a fresh one. If copying it back fails, the backup must still
-exist and be named, so a local lockfile change is never lost to temporary
-directory cleanup.
+exist and be named, and a generated lockfile can remain at the repository
+path. If no lockfile was committed and the generated one cannot be removed,
+the error names the file left behind and claims no backup.
 """
 
 from __future__ import annotations
@@ -27,19 +28,29 @@ SPEC.loader.exec_module(msrv_check)
 CHANNEL = "nightly-2026-12-10"
 
 
-def make_repo(root: Path) -> Path:
-    """Write a manifest, toolchain file and committed lockfile into ``root``."""
+def make_repo(root: Path, committed: bool = True) -> Path:
+    """Write a manifest, toolchain file and optional committed lockfile."""
     (root / "Cargo.toml").write_text('[package]\nname = "x"\nversion = "0.1.0"\n')
     (root / "rust-toolchain.toml").write_text(f'[toolchain]\nchannel = "{CHANNEL}"\n')
-    (root / "Cargo.lock").write_text("committed\n")
+    if committed:
+        (root / "Cargo.lock").write_text("committed\n")
     return root
 
 
-class DirectoryBlocker:
+class ResolvingRecorder:
+    """A runner that writes a resolved lockfile on ``generate-lockfile``."""
+
+    def __call__(self, command: list[str], repo: Path) -> None:
+        """Write the resolved lockfile when Cargo resolves."""
+        if "generate-lockfile" in command:
+            (repo / "Cargo.lock").write_text("resolved\n")
+
+
+class DirectoryBlocker(ResolvingRecorder):
     """A runner that replaces the lockfile path with an empty directory."""
 
     def __call__(self, command: list[str], repo: Path) -> None:
-        """Record the command, write a resolved lockfile, then make it a directory."""
+        """Write a resolved lockfile, then make the path a directory instead."""
         target = repo / "Cargo.lock"
         if "generate-lockfile" in command:
             if target.is_file():
@@ -47,8 +58,17 @@ class DirectoryBlocker:
             target.mkdir()
 
 
+class FailingCopy:
+    """A copy stand-in that fails as a read-only filesystem would."""
+
+    def __call__(self, backup: Path, destination: Path) -> None:
+        """Raise the failure a full or read-only filesystem would give."""
+        message = f"simulated copy failure from {backup} to {destination}"
+        raise OSError(message)
+
+
 def test_a_failed_restore_keeps_the_backup_and_names_it(tmp_path: Path) -> None:
-    """When the copy back fails, the only copy of the committed lockfile survives."""
+    """When the destination is a directory, the committed lockfile survives."""
     repo = make_repo(tmp_path)
 
     with pytest.raises(msrv_check.RestoreError) as caught:
@@ -64,13 +84,54 @@ def test_a_failed_restore_keeps_the_backup_and_names_it(tmp_path: Path) -> None:
     assert (tmp_path / "Cargo.lock").is_dir(), "the destination must stay as it was found"
 
 
-def test_a_failed_restore_exits_with_three_and_names_the_backup(tmp_path: Path) -> None:
-    """The entry point reports a restoration failure distinctly from a build failure."""
+def test_a_failed_copy_keeps_the_backup_and_names_it(tmp_path: Path) -> None:
+    """When the copy raises, the backup survives and the generated file remains."""
     repo = make_repo(tmp_path)
+
+    with pytest.raises(msrv_check.RestoreError) as caught:
+        msrv_check.check_fresh_resolution(
+            repo, ResolvingRecorder(), copy=FailingCopy()
+        )
+
+    message = str(caught.value)
+    assert "simulated copy failure" in message, "the error must carry the copy failure"
+    backup = Path(message.split("original kept at ", 1)[1].split(": ", 1)[0])
+    assert backup.is_file(), "the backup must survive a failed copy"
+    assert backup.read_text() == "committed\n", "the backup must hold the committed bytes"
+    assert (tmp_path / "Cargo.lock").read_text() == "resolved\n", (
+        "the generated lockfile can remain when the copy fails"
+    )
+
+
+@pytest.mark.parametrize(
+    ("committed", "collaborators", "expected"),
+    [
+        (True, msrv_check.Collaborators(runner=DirectoryBlocker()), "destination is a directory"),
+        (
+            True,
+            msrv_check.Collaborators(runner=ResolvingRecorder(), copy=FailingCopy()),
+            "simulated copy failure",
+        ),
+        (False, msrv_check.Collaborators(runner=DirectoryBlocker()), "cannot remove generated"),
+    ],
+    ids=["directory-destination", "copy-failure", "removal-failure"],
+)
+def test_a_recovery_failure_exits_with_three(
+    tmp_path: Path,
+    committed: bool,
+    collaborators: msrv_check.Collaborators,
+    expected: str,
+) -> None:
+    """Every recovery failure exits 3 with its cause; only a backup names one."""
+    repo = make_repo(tmp_path, committed=committed)
     out = io.StringIO()
     err = io.StringIO()
 
-    status = msrv_check.run_check(repo, DirectoryBlocker(), msrv_check.read_text, (out, err))
+    status = msrv_check.run_check(repo, collaborators, (out, err))
 
-    assert status == 3, "a failed restoration must exit 3"
-    assert "original kept at" in err.getvalue(), "the error must name the retained backup"
+    assert status == 3, "a recovery failure must exit 3"
+    assert expected in err.getvalue(), "the error must name the failure"
+    has_backup = committed
+    assert ("original kept at" in err.getvalue()) is has_backup, (
+        "a backup is named only when a committed lockfile existed"
+    )
