@@ -1,4 +1,11 @@
-//! Baseline resolution (`INV-3`).
+//! Baseline resolution (`INV-3`): every case names a registered baseline of its
+//! own consumer.
+//!
+//! `check_baseline_resolution` looks each case's `baseline` up in the register
+//! and reports an unknown identifier (`UnknownBaseline`) or a baseline that
+//! belongs to the other consumer (`BaselineConsumerMismatch`). `validate` in
+//! `validate.rs` composes this check under `CheckKind::BaselineResolution`; the
+//! identifier format and the register's own shape belong to `validate_register`.
 
 use std::collections::BTreeMap;
 

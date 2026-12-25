@@ -1,4 +1,12 @@
 //! The evidence-state rule, divergence citations, and gap statements (`INV-4`).
+//!
+//! `check_state_rule` derives the state Table 3 assigns to each case's baseline
+//! kind and citation class, reporting an unlisted pairing
+//! (`UnlistedCitationPairing`) or a declared state that differs
+//! (`StateMismatch`); a divergence must carry a second document citation, and
+//! only a gap case may carry a gap statement. `validate` in `validate.rs`
+//! composes this check under `CheckKind::StateRule`; `is_present` is shared
+//! from `validate.rs`.
 
 use std::collections::BTreeMap;
 

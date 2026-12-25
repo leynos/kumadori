@@ -1,8 +1,8 @@
 //! Closed-vocabulary classification for load errors.
 //!
-//! `serde` reports an unknown enumeration value as
-//! `unknown variant \`x\`, expected ...`. Echoing `x` back would copy
-//! arbitrary manifest text, which may hold a protected value, into a
+//! `serde` reports an unknown enumeration value by naming the rejected text
+//! and listing the expected variants. Echoing the rejected text back would
+//! copy arbitrary manifest text, which may hold a protected value, into a
 //! diagnostic. This module recovers only which closed vocabulary rejected the
 //! value by matching the first variant spelling `serde` lists; the rejected
 //! text is never stored or rendered.

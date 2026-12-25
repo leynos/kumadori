@@ -912,6 +912,16 @@ separately from passes.
   contract suite, `make fmt`, `make check-fmt`, `make all`, `make audit`,
   `make msrv`, `make markdownlint`, and `make nixie` run on the repair head.
   Date/Author: 2026-12-25, implementing agent.
+- D35. Decision (pre-merge module documentation repair): expand the module
+  docstrings of `validate_baseline.rs`, `validate_coverage.rs`,
+  `validate_inputs.rs`, and `validate_state.rs` to state each check's purpose,
+  the faults it reports, and its composition in `validate.rs`. Rationale: the
+  updated CodeRabbit pre-merge summary raised a `Module-Level Documentation`
+  error for these four single-line headers, separate from the repaired
+  `User-Facing Documentation` warning. Also reword the `load_vocabulary.rs`
+  module doc so its quoted text does not nest backticks, which
+  `clippy::doc_markdown` rejects. No behaviour changes. Date/Author:
+  2026-12-25, implementing agent.
 
 ## Outcomes & retrospective
 

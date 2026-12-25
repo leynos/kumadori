@@ -1,4 +1,11 @@
-//! Input file integrity (`INV-5`).
+//! Input file integrity (`INV-5`): every case input exists, is referenced once,
+//! has the declared length, decodes, and matches its declared shape.
+//!
+//! `check_input_integrity` reports missing, duplicated, and orphan files, a
+//! length mismatch, encoding faults, and invalid UTF-8; `parse_invocation`
+//! decodes a structured invocation into its argument vectors and reports each
+//! argument fault. `validate` in `validate.rs` composes this check under
+//! `CheckKind::InputIntegrity`.
 
 use std::collections::BTreeMap;
 

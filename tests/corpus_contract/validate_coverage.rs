@@ -1,4 +1,11 @@
-//! Coverage of every consumer and requirement by a counting case or one waiver (`INV-1`).
+//! Coverage of every consumer and requirement by a counting case or exactly one
+//! waiver (`INV-1`).
+//!
+//! `check_coverage` compares the pairs a counting case covers with the pairs a
+//! waiver names, reporting an uncovered pair (`UncoveredRequirement`), a pair
+//! with both (`CaseAndWaiver`), or a pair with two waivers (`DuplicateWaiver`).
+//! `validate` in `validate.rs` composes this check under `CheckKind::Coverage`;
+//! `is_counting_case` is shared with the document-agreement test.
 
 use std::collections::{BTreeMap, BTreeSet};
 
