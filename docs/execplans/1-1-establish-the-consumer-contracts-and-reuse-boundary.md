@@ -811,10 +811,11 @@ separately from passes.
   counting commands give code 8,098 net lines, 102 non-ExecPlan files,
   configuration 99 of 180, and documentation 743 of 800; `src/` is still
   unchanged. The code and file requests are unchanged. Fourth addendum after
-  the assessment repair (`D34`): the same counting commands give code 8,594 net
-  lines, 105 non-ExecPlan files, configuration 99 of 180, and documentation 746
-  of 800; `src/` is still unchanged. The code request rises to 8,650; the file
-  count is 105, exactly the tolerance requested in the first addendum.
+  the assessment repair (`D34`) and the module-documentation repair (`D35`):
+  the same counting commands on `e4bc230` give code 8,591 net lines, 105
+  non-ExecPlan files, configuration 99 of 180, and documentation 745 of 800;
+  `src/` is still unchanged. The code request rises to 8,650; the file count is
+  105, exactly the tolerance requested in the first addendum.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
