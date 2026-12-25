@@ -110,9 +110,11 @@ warnings denied. A warning from normal tests, the documentation build, or a
 doctest therefore fails the command.
 
 `Cargo.lock` is tracked, so local gates and CI resolve the same dependencies.
-`make msrv` never commits or leaves behind its fresh resolution: it restores
-the tracked `Cargo.lock` on every exit path. If restoring it fails, `make msrv`
-names the retained backup path in its error and exits non-zero.
+`make msrv` never commits or leaves behind its fresh resolution: it attempts to
+restore the tracked `Cargo.lock` after every run, whether the build passes or
+fails. If the repository path cannot be restored, `make msrv` leaves the
+committed bytes in a retained backup directory, names that directory in its
+error, and exits `3`.
 
 ### Migrate an existing project
 
@@ -172,8 +174,10 @@ The generated `Makefile` exposes these public targets:
 - `make msrv` moves the committed `Cargo.lock` aside, resolves a fresh
   lockfile, and builds every target and feature against it with the compiler
   `package.rust-version` declares, or with the pinned channel while the
-  manifest declares none. It restores `Cargo.lock` byte for byte on every exit
-  path. It needs the registry, so it is not part of `make all` and runs in the
+  manifest declares none. It restores `Cargo.lock` byte for byte after every
+  run. If the repository path cannot be restored, the committed bytes stay in a
+  retained backup directory whose path the error names, and the command exits
+  `3`. It needs the registry, so it is not part of `make all` and runs in the
   non-required `msrv` CI job (`Fresh-resolution build`).
 - `make install-build-tools` installs the pinned `mold` release, verified
   against `tools/mold/SHA256SUMS`, and the pinned toolchain.

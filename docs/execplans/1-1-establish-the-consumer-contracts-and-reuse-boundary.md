@@ -359,6 +359,12 @@ separately from passes.
   waivers with an `rstest` row for all 22 mutation classes, a failed lockfile
   restoration keeps and names the backup, and the redirection case carries a
   quoted operand with a precondition. `cs delta origin/main` reports no issues.
+- [x] (2026-12-25 06:45Z) Second CodeRabbit ExecPlan assessment follow-up
+  repaired (`D38`): a directory at the `Cargo.lock` destination is rejected and
+  the backup retained, the redirection negative control is paired with the
+  quoted-operand precondition, the guides and script state the restoration
+  guarantee precisely, and the fifth D29 addendum is reconciled with the
+  committed count. Full local gates pass on the repair head.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -830,12 +836,16 @@ separately from passes.
   unchanged. The earlier figure of 8,671 in this addendum counted the repair
   twice, once from the dirty worktree and once inside the inclusive diff; the
   committed figure is 8,631 and the code request is 8,710. Fifth addendum after
-  the assessment-follow-up repair (`D37`): the same counting commands with the
-  new files added to the index give code 8,724 net lines, 107 non-ExecPlan
-  files, configuration 99 of 180, and documentation 749 of 800; `src/` is still
+  the assessment-follow-up repair (`D37`): the same counting commands on the
+  committed head `ad7f9d5` give code 8,727 net lines, 107 non-ExecPlan files,
+  configuration 99 of 180, and documentation 748 of 800; `src/` is still
   unchanged. The code request stays 8,750, and the file tolerance request rises
   to 107 from the 105 asked for in the first addendum, because the follow-up
-  added the restoration test module and the committed regression file.
+  added the restoration test module and the committed regression file. Sixth
+  addendum after the second assessment follow-up repair (`D38`): the same
+  counting commands give code 8,735 net lines, 107 non-ExecPlan files,
+  configuration 99 of 180, and documentation 754 of 800; `src/` is still
+  unchanged. The code request remains 8,750 and the file request is 107.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -974,6 +984,28 @@ separately from passes.
   negative control. Validation: `corpus_contract` (167 tests),
   `make test-scripts` (35 tests including the new module), `cargo fmt`,
   `cargo clippy`, and `cs delta origin/main` on the repair head. Date/Author:
+  2026-12-25, implementing agent.
+- D38. Decision (second assessment follow-up repair, reply 8058156379 on
+  `ad7f9d5`): (1) `restore_lockfile` rejects a directory at the `Cargo.lock`
+  destination before copying, because `shutil.copy2` would copy into it and
+  report success at `Cargo.lock/Cargo.lock`; the destination directory, the
+  retained backup, and the exit-3 path are asserted by
+  `scripts/tests/test_msrv_restore.py`. (2) The negative-control table in
+  `corpus_preconditions.rs` is ordered so the unquoted redirection is the
+  control for the quoted-operand precondition, matching the flattened
+  `preconditions` order, with the two comment-line controls for the
+  quoted-region and nested-region checks. (3) The user guide, developer guide,
+  and script docstring now say the script attempts restoration after every run
+  and, when the repository path cannot be restored, retains and names the
+  backup and exits `3` rather than report success; this reconciles `INV-10`
+  with the approved plan's restoration requirement. (4) The fifth D29 addendum
+  is corrected to the committed `ad7f9d5` count (code 8,727 net lines, 107
+  non-ExecPlan files, configuration 99 of 180, documentation 748 of 800), and
+  the sixth addendum on this repair head records code 8,735 net lines, 107
+  non-ExecPlan files, configuration 99 of 180, documentation 754 of 800, `src/`
+  unchanged; the code request remains 8,750 and the file request
+  107. Validation: `corpus_contract` (167 tests), `make test-scripts` (35
+  tests), and the full local gate sequence on the repair head. Date/Author:
   2026-12-25, implementing agent.
 
 ## Outcomes & retrospective
@@ -1364,17 +1396,20 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
 
 - Obligation: `INV-10`.
   Method: `pytest` tables over the script with a stand-in for `cargo`, plus the
-  real `make msrv` run on the host and in CI. Rationale: restoration on every
-  exit path is a finite set of cases, and a test must not reach the registry.
-  Domain: build passes; build fails; resolver fails; no `Cargo.lock` to begin
-  with; `rust-version` declared; `rust-version` absent. Artefact:
-  `scripts/msrv_check.py`, `scripts/tests/test_msrv_check.py`, and a
-  `make test-scripts` target that `make all` includes. Evidence: red, a script
-  that does not restore the lockfile fails the failing-build row; green, every
-  row leaves the committed bytes in place. Non-vacuity: the stand-in overwrites
-  `Cargo.lock` with different bytes on every call, so a script that never moved
-  the file aside cannot pass; the stand-in records the compiler it was asked
-  for, so the fallback to the pinned channel is asserted, not assumed.
+  real `make msrv` run on the host and in CI. Rationale: restoration after
+  every run, including the build-failure, resolver-failure and absent-lockfile
+  cases, is a finite set of cases, and a test must not reach the registry. When
+  the destination cannot be restored, the script keeps the backup and exits `3`
+  rather than report success (`D38`). Domain: build passes; build fails;
+  resolver fails; no `Cargo.lock` to begin with; `rust-version` declared;
+  `rust-version` absent. Artefact: `scripts/msrv_check.py`,
+  `scripts/tests/test_msrv_check.py`, and a `make test-scripts` target that
+  `make all` includes. Evidence: red, a script that does not restore the
+  lockfile fails the failing-build row; green, every row leaves the committed
+  bytes in place. Non-vacuity: the stand-in overwrites `Cargo.lock` with
+  different bytes on every call, so a script that never moved the file aside
+  cannot pass; the stand-in records the compiler it was asked for, so the
+  fallback to the pinned channel is asserted, not assumed.
 
 ### Formal verification decision
 
@@ -2003,10 +2038,12 @@ blanket accept. Each milestone is one or more commits that can be reverted as a
 unit without affecting an earlier plateau. Negative controls are committed
 fixtures or test parameters, so no temporary defect is ever applied to the
 working tree. `scripts/check-boundary.sh` leaves only ignored lockfiles behind.
-`make msrv` restores the committed `Cargo.lock` on every exit path; if it is
-interrupted by a signal, `git checkout -- Cargo.lock` recovers the file. If a
-gate fails midway, fix the cause and re-run that gate, then the remainder in
-order.
+`make msrv` attempts to restore the committed `Cargo.lock` after every run,
+pass or fail (`D38`); if it is interrupted by a signal,
+`git checkout -- Cargo.lock` recovers the file, and if the repository path
+cannot be restored the script retains the backup directory, names it, and exits
+`3`. If a gate fails midway, fix the cause and re-run that gate, then the
+remainder in order.
 
 ## Artefacts and notes
 

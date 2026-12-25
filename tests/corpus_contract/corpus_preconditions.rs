@@ -213,14 +213,16 @@ fn preconditions() -> impl Iterator<Item = &'static Precondition> {
 }
 
 /// Content for the negative control of each precondition, in
-/// `preconditions` order.
+/// `preconditions` order. The unquoted redirection is the control for the
+/// quoted-operand check; the two comment lines are controls for the quoted
+/// and nested-region checks, whose newlines sit outside any quote or `$(`.
 const WITHOUT_CONDITION: &[&str] = &[
     "eval 'eval \"printf %s hi\"'\n",
     "printf '%s\\n' 'entry content'\n",
     "cat <<'EOF'\nbody line\nEOF\n",
-    "printf '%s\\n' ok # comment\ncat <<'EOF'\nbody\nEOF\n",
-    "printf '%s\\n' ok # comment\ncat <<'EOF'\nbody\nEOF\n",
     "printf '%s\\n' ok > report.txt\n",
+    "printf '%s\\n' ok # comment\ncat <<'EOF'\nbody\nEOF\n",
+    "printf '%s\\n' ok # comment\ncat <<'EOF'\nbody\nEOF\n",
 ];
 
 #[test]

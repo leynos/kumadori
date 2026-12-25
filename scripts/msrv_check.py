@@ -6,7 +6,8 @@ own, so a new dependency release can break it without any check noticing.
 This script moves the committed lockfile aside, resolves a new one with
 Cargo's ``rust-version``-aware fallback resolver, builds every target and
 feature with the chosen compiler, and restores the committed file byte for
-byte on every exit path.
+byte after every run. If the destination cannot be restored, the committed
+bytes stay in a retained backup directory named in the error.
 
 The compiler is the declared ``package.rust-version`` when the manifest
 declares one. Kumadori is a library that has not yet promised a minimum
@@ -251,6 +252,9 @@ def restore_lockfile(lockfile: Path, backup: Path, had_lockfile: bool) -> None:
     if not had_lockfile:
         lockfile.unlink(missing_ok=True)
         return
+    if lockfile.is_dir():
+        message = f"cannot restore {lockfile}: destination is a directory; original kept at {backup}"
+        raise RestoreError(message)
     try:
         shutil.copy2(backup, lockfile)
     except OSError as err:
@@ -267,9 +271,10 @@ def check_fresh_resolution(
 
     The committed ``Cargo.lock`` is moved out of the repository before Cargo
     runs, so ``generate-lockfile`` cannot reuse its resolution, and restored
-    whatever happens: byte-identical when it existed, and absent when it did
-    not. If restoration fails, the backup directory is left in place so the
-    only copy survives. ``runner`` and ``reader`` are injected by tests.
+    after every run: byte-identical when it existed, and absent when it did
+    not. If the destination cannot be restored, the backup directory is left
+    in place and named on the raised :class:`RestoreError`. ``runner`` and
+    ``reader`` are injected by tests.
     """
     compiler = resolve_compiler(repo, reader)
     lockfile = repo / "Cargo.lock"

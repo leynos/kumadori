@@ -36,18 +36,15 @@ def make_repo(root: Path) -> Path:
 
 
 class DirectoryBlocker:
-    """A runner that turns the lockfile path into a directory after resolving."""
+    """A runner that replaces the lockfile path with an empty directory."""
 
     def __call__(self, command: list[str], repo: Path) -> None:
-        """Record the command, write a resolved lockfile, then block restoration."""
+        """Record the command, write a resolved lockfile, then make it a directory."""
         target = repo / "Cargo.lock"
         if "generate-lockfile" in command:
             if target.is_file():
                 target.unlink()
             target.mkdir()
-            # A directory at the destination name makes the copy fail rather
-            # than land inside the directory the lockfile path was replaced by.
-            (target / "Cargo.lock").mkdir()
 
 
 def test_a_failed_restore_keeps_the_backup_and_names_it(tmp_path: Path) -> None:
@@ -58,9 +55,13 @@ def test_a_failed_restore_keeps_the_backup_and_names_it(tmp_path: Path) -> None:
         msrv_check.check_fresh_resolution(repo, DirectoryBlocker())
 
     message = str(caught.value)
+    assert "destination is a directory" in message, (
+        "the error must name the directory destination"
+    )
     backup = Path(message.split("original kept at ", 1)[1].split(": ", 1)[0])
     assert backup.is_file(), "the backup must survive a failed restoration"
     assert backup.read_text() == "committed\n", "the backup must hold the committed bytes"
+    assert (tmp_path / "Cargo.lock").is_dir(), "the destination must stay as it was found"
 
 
 def test_a_failed_restore_exits_with_three_and_names_the_backup(tmp_path: Path) -> None:
