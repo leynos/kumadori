@@ -18,8 +18,9 @@ supported Rust version (MSRV), so until it does the script uses the channel
 pinned in ``rust-toolchain.toml`` and says so: the run is a fresh-resolution
 build on the pinned channel, not a test of a declared minimum.
 
-A complete backup is accompanied by ``backup.txt``, naming its repository and
-digest, so a backup left by a terminating signal can be found and verified.
+A complete backup is accompanied by ``backup.txt``, naming its repository, run,
+creation time, and digest, so a backup left by a terminating signal can be
+found and verified.
 
 The check is adapted from ``leynos/pg-embed-setup-unpriv`` (ISC-licensed),
 with the pinned-channel fallback and the compiler report added.
@@ -33,6 +34,7 @@ Examples
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import hashlib
 import os
 import shutil
@@ -214,9 +216,15 @@ def run_in(command: list[str], repo: Path) -> None:
 
 
 def record_backup(scratch: Path, repo: Path, backup: Path) -> None:
-    """Record the repository path and digest of a complete backup in ``backup.txt``."""
+    """Record repository, run identity, creation time, and digest in ``backup.txt``."""
     digest = hashlib.sha256(backup.read_bytes()).hexdigest()
-    record = f"repository: {repo.resolve()}\ndigest: {digest}\n"
+    created = datetime.datetime.now(datetime.UTC).isoformat(timespec="microseconds")
+    record = (
+        f"repository: {repo.resolve()}\n"
+        f"run: {scratch.name}\n"
+        f"created: {created}\n"
+        f"digest: {digest}\n"
+    )
     (scratch / "backup.txt").write_text(record, encoding="utf-8")
 
 
@@ -276,11 +284,19 @@ def restore_lockfile(
     copy_back(lockfile, backup, copy)
 
 
+@dataclasses.dataclass(frozen=True)
+class RestoreOptions:
+    """How the backup is copied back and where its scratch directory lives."""
+
+    copy: CopyFile = shutil.copy2
+    temp_dir: Path | None = None
+
+
 def check_fresh_resolution(
     repo: Path,
     runner: Runner = run_in,
     reader: typ.Callable[[Path, str], str] = read_text,
-    copy: CopyFile = shutil.copy2,
+    options: RestoreOptions = RestoreOptions(),
 ) -> Compiler:
     """Build ``repo`` against a lockfile resolved without the committed one.
 
@@ -291,13 +307,13 @@ def check_fresh_resolution(
     the destination cannot be restored, the backup directory is left in place
     and named on the raised :class:`RestoreError`. If no lockfile was committed
     and the generated one cannot be removed, the raised :class:`RemovalError`
-    names the file that remains. ``runner``, ``reader``, and ``copy`` are
+    names the file that remains. ``runner``, ``reader``, and ``options`` are
     injected by tests.
     """
     compiler = resolve_compiler(repo, reader)
     lockfile = repo / "Cargo.lock"
     had_lockfile = lockfile.exists()
-    scratch = Path(tempfile.mkdtemp(prefix="msrv-lockfile-"))
+    scratch = Path(tempfile.mkdtemp(prefix="msrv-lockfile-", dir=options.temp_dir))
     backup = scratch / "Cargo.lock"
     if had_lockfile:
         shutil.move(lockfile, backup)
@@ -309,7 +325,7 @@ def check_fresh_resolution(
     finally:
         restored = False
         try:
-            restore_lockfile(lockfile, backup, had_lockfile, copy)
+            restore_lockfile(lockfile, backup, had_lockfile, options.copy)
             restored = True
         finally:
             # Delete the backup only after restoration succeeds; an interruption
@@ -325,21 +341,12 @@ Streams: typ.TypeAlias = tuple[typ.TextIO, typ.TextIO]
 
 @dataclasses.dataclass(frozen=True)
 class Collaborators:
-    """The effects a check run depends on, each replaceable by a test.
-
-    Attributes
-    ----------
-    runner:
-        Runs one check command in the repository.
-    reader:
-        Reads a manifest or toolchain file as UTF-8.
-    copy:
-        Copies the backup lockfile over the repository path.
-    """
+    """The effects a check run depends on, each replaceable by a test."""
 
     runner: Runner = run_in
     reader: typ.Callable[[Path, str], str] = read_text
     copy: CopyFile = shutil.copy2
+    temp_dir: Path | None = None
 
 
 def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int:
@@ -352,7 +359,10 @@ def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int
     out, err = streams
     try:
         compiler = check_fresh_resolution(
-            repo, collaborators.runner, collaborators.reader, collaborators.copy
+            repo,
+            collaborators.runner,
+            collaborators.reader,
+            RestoreOptions(collaborators.copy, collaborators.temp_dir),
         )
     except ManifestError as err_obj:
         err.write(f"msrv_check: {err_obj}\n")

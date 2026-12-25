@@ -12,7 +12,7 @@ CI and CodeScene are green on `1058491`; `EP-M5` awaits the maintainer's
 acceptance instruction for ADR 0001, requested once and not yet given. Three
 maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
 `D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
-code limit to 8,926 net lines and the file tolerance to 107)
+code limit to 8,961 net lines and the file tolerance to 107)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -392,6 +392,14 @@ separately from passes.
   backup by its new `backup.txt` repository path and SHA-256 digest. A
   runner-interruption test and a backup-record test are added. Full local gates
   pass on the repair head.
+- [x] (2026-12-25 07:55Z) Seventh CodeRabbit ExecPlan assessment follow-up
+  and Developer Documentation warning repaired (`D43`, `D44`): every restore
+  test keeps its scratch backup under `tmp_path` through an injected
+  `temp_dir`, the backup record gains `run` and `created` so backups from
+  repeated runs are distinguishable, and the recovery lookup covers `/usr/tmp`
+  and the working directory. `docs/developers-guide.md` lists `cargo-deny` and
+  `uv` with the `uv`/Python 3.13 and pytest/PyYAML pins. Full local gates pass
+  on the repair head.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -890,7 +898,11 @@ separately from passes.
   assessment follow-up repair (`D42`): the same counting commands give code
   8,926 net lines, 107 non-ExecPlan files, configuration 99 of 180, and
   documentation 765 of 800; `src/` is still unchanged. The code request rises
-  to 8,926 and the file request stays 107.
+  to 8,926 and the file request stays 107. Eleventh addendum after the seventh
+  assessment follow-up and documentation repair (`D43`, `D44`): the same
+  counting commands give code 8,961 net lines, 107 non-ExecPlan files,
+  configuration 99 of 180, and documentation 773 of 800; `src/` is still
+  unchanged. The code request rises to 8,961 and the file request stays 107.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1132,6 +1144,38 @@ separately from passes.
   8,926 and the file request stays 107. Validation: `make test-scripts` (42
   tests), `make fmt`, `make check-fmt`, and the full local gate sequence on the
   repair head. Date/Author: 2026-12-25, implementing agent.
+- D43. Decision (seventh assessment follow-up repair, reply 8059847619 on
+  `71bff27`): (1) `check_fresh_resolution` and `Collaborators` accept an
+  injected `temp_dir` for the scratch parent; every test in
+  `scripts/tests/test_msrv_restore.py` passes a `tmp_path`-owned scratch
+  directory through a fixture that removes it even on failure, and the
+  interrupted-runner test no longer scans the system temporary directory. (2)
+  `record_backup` adds `run` (the scratch directory name) and `created` (RFC
+  3339 UTC time) beside `repository` and `digest`, so repeated failed runs of
+  one repository can be told apart; the tests assert the new fields. (3) The
+  terminating-signal recovery guidance now covers `/usr/tmp` and the current
+  working directory as well as `TMPDIR`, `TEMP`, `TMP`, `/tmp`, and `/var/tmp`,
+  lists the full `backup.txt` format, keeps every candidate until the correct
+  one is verified by its `run` name and digest, and says to remove a directory
+  only after the copy. Every test in the restore module keeps its retained
+  backups under `tmp_path`, so the suite no longer accumulates
+  `/tmp/msrv-lockfile-*` directories. Eleventh D29 addendum on the repair head:
+  code 8,961 net lines, 107 non-ExecPlan files, configuration 99 of 180,
+  documentation 773 of 800; the code request rises to 8,961 and the file
+  request stays 107. Validation: `make test-scripts` (42 tests), `make fmt`,
+  `make check-fmt`, and the full local gate sequence on the repair head.
+  Date/Author: 2026-12-25, implementing agent.
+- D44. Decision (pre-merge Developer Documentation warning repair): repair
+  the `Developer Documentation` warning raised on `71bff27`, which asked for
+  the tooling prerequisites to match the Makefile and user guide.
+  `docs/developers-guide.md` now lists `uv` and `cargo-deny` with the other
+  prerequisites, states that `make check-boundary` fails without `cargo-deny`
+  and how to install it (`cargo binstall cargo-deny`, CI pins 0.22.1), that
+  `make all` includes that target, and that `make msrv` and `make test-scripts`
+  need `uv` with Python 3.13 and the Makefile's pinned `pytest` (9.0.2) and
+  `pyyaml` (6.0.3). Validation: `make fmt`, `make check-fmt`,
+  `make markdownlint`, and the full local gate sequence. Date/Author:
+  2026-12-25, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -2182,25 +2226,39 @@ Recovery depends on when the interruption happens.
   local bytes back from its `Cargo.lock` file, then remove the directory.
 - A signal that terminates the process without running the handler (`SIGTERM`,
   `SIGKILL`) leaves the backup in an `msrv-lockfile-*` directory created by
-  `tempfile.mkdtemp`, which searches `TMPDIR`, `TEMP`, `TMP`, and then platform
-  directories such as `/tmp` and `/var/tmp`.
-  `git status --ignored --porcelain Cargo.lock` shows the missing or replaced
-  file. A complete backup carries a `backup.txt` beside `Cargo.lock` with the
-  repository path and the SHA-256 digest of the backup bytes. Find candidates
-  with:
+  `tempfile.mkdtemp`. On POSIX `tempfile` tries `TMPDIR`, `TEMP`, and `TMP`
+  first, then `/tmp`, `/var/tmp`, and `/usr/tmp`, and finally the current
+  working directory (`D43`). `git status --ignored --porcelain Cargo.lock`
+  shows the missing or replaced file. A complete backup carries a `backup.txt`
+  beside `Cargo.lock` with these lines:
+
+  ```text
+  repository: <resolved repository path>
+  run: msrv-lockfile-<unique suffix>
+  created: <RFC 3339 UTC time>
+  digest: <SHA-256 of the Cargo.lock bytes>
+  ```
+
+  The `run` value is the backup directory's own name, so each run is
+  identifiable even when the same repository has several retained backups. Find
+  candidates with:
 
   ```sh
-  for d in "${TMPDIR:-/tmp}" "${TEMP:-/tmp}" "${TMP:-/tmp}" /tmp /var/tmp; do
-    find "$d" -maxdepth 1 -name 'msrv-lockfile-*' 2>/dev/null
+  for d in "${TMPDIR:-/tmp}" "${TEMP:-/tmp}" "${TMP:-/tmp}" /tmp /var/tmp /usr/tmp "$PWD"; do
+    [ -d "$d" ] && find "$d" -maxdepth 1 -name 'msrv-lockfile-*' 2>/dev/null
   done
   ```
 
-  Keep only those whose `backup.txt` names this repository, and confirm the
-  digest with `sha256sum <dir>/Cargo.lock`. Copy that `Cargo.lock` over the
-  repository file and remove the directory. A directory without `backup.txt`
-  was interrupted before its backup was recorded: inspect its `Cargo.lock` (or
-  its absence) before copying, and copy only if it holds the expected committed
-  bytes.
+  Keep every candidate whose `backup.txt` names this repository; a repeated
+  failed run can leave two, so do not delete any until the correct backup is
+  verified. Choose the backup whose `run` matches the directory name and whose
+  `created` time best matches the interrupted run (the newest when in doubt,
+  after checking the local change you expect), and confirm its digest with
+  `sha256sum <dir>/Cargo.lock`. Copy that `Cargo.lock` over the repository file
+  and remove the directory only after the copy. A directory without
+  `backup.txt` was interrupted before its backup was recorded: inspect its
+  `Cargo.lock` (or its absence) before copying, and copy only if it holds the
+  expected committed bytes.
 
 `git checkout -- Cargo.lock` recovers only the tracked version and discards any
 uncommitted local change, so use it only when the working lockfile had no local

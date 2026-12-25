@@ -10,11 +10,13 @@ backup.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import importlib.util
 import io
+import shutil
 import sys
-import tempfile
+import typing as typ
 from pathlib import Path
 
 import pytest
@@ -33,11 +35,21 @@ CHANNEL = "nightly-2026-12-10"
 
 def make_repo(root: Path, committed: bool = True) -> Path:
     """Write a manifest, toolchain file and optional committed lockfile."""
+    root.mkdir(parents=True, exist_ok=True)
     (root / "Cargo.toml").write_text('[package]\nname = "x"\nversion = "0.1.0"\n')
     (root / "rust-toolchain.toml").write_text(f'[toolchain]\nchannel = "{CHANNEL}"\n')
     if committed:
         (root / "Cargo.lock").write_text("committed\n")
     return root
+
+
+@pytest.fixture
+def scratch_parent(tmp_path: Path) -> typ.Iterator[Path]:
+    """A test-owned scratch parent, removed after the test even on failure."""
+    parent = tmp_path / "scratch"
+    parent.mkdir()
+    yield parent
+    shutil.rmtree(parent, ignore_errors=True)
 
 
 class ResolvingRecorder:
@@ -89,17 +101,40 @@ class InterruptedRunner(ResolvingRecorder):
             raise KeyboardInterrupt
 
 
+@dataclasses.dataclass(frozen=True)
+class CopyCase:
+    """A failing or interrupted copy and the destination state it leaves."""
+
+    copy: object
+    expected: str
+    destination_after: str
+
+
+@dataclasses.dataclass(frozen=True)
+class RecoveryCase:
+    """One recovery failure: whether a lockfile existed and what it reports."""
+
+    committed: bool
+    runner: object
+    copy: object
+    expected: str
+
+
 def backup_named_in(message: str) -> Path:
     """The backup path the error message names after ``original kept at``."""
     return Path(message.split("original kept at ", 1)[1].split(": ", 1)[0])
 
 
-def test_a_directory_destination_keeps_the_backup_and_names_it(tmp_path: Path) -> None:
+def test_a_directory_destination_keeps_the_backup_and_names_it(
+    tmp_path: Path, scratch_parent: Path
+) -> None:
     """When the destination is a directory, the committed lockfile survives."""
     repo = make_repo(tmp_path)
 
     with pytest.raises(msrv_check.RestoreError) as caught:
-        msrv_check.check_fresh_resolution(repo, DirectoryBlocker())
+        msrv_check.check_fresh_resolution(
+            repo, DirectoryBlocker(), options=msrv_check.RestoreOptions(temp_dir=scratch_parent)
+        )
 
     message = str(caught.value)
     assert "destination is a directory" in message, (
@@ -112,33 +147,32 @@ def test_a_directory_destination_keeps_the_backup_and_names_it(tmp_path: Path) -
 
 
 def test_an_interrupted_runner_restores_and_removes_the_backup(
-    tmp_path: Path,
+    tmp_path: Path, scratch_parent: Path
 ) -> None:
     """A KeyboardInterrupt during the build restores the file and keeps nothing."""
-    repo = make_repo(tmp_path)
+    repo = make_repo(tmp_path / "repo")
 
     with pytest.raises(KeyboardInterrupt):
-        msrv_check.check_fresh_resolution(repo, InterruptedRunner())
+        msrv_check.check_fresh_resolution(
+            repo, InterruptedRunner(), options=msrv_check.RestoreOptions(temp_dir=scratch_parent)
+        )
 
     assert (repo / "Cargo.lock").read_text() == "committed\n", (
         "a runner interruption must still restore the committed lockfile"
     )
-    scratch = Path(tempfile.gettempdir()).glob("msrv-lockfile-*")
-    leftovers = [
-        path
-        for path in scratch
-        if (path / "backup.txt").exists()
-        and str(tmp_path.resolve()) in (path / "backup.txt").read_text(encoding="utf-8")
-    ]
-    assert not leftovers, "no scratch backup for this repository may remain"
+    assert not list(scratch_parent.iterdir()), "no scratch backup may remain"
 
 
-def test_a_complete_backup_records_repository_and_digest(tmp_path: Path) -> None:
+def test_a_complete_backup_records_repository_and_digest(
+    tmp_path: Path, scratch_parent: Path
+) -> None:
     """A backup left by a terminating signal can be verified from backup.txt."""
     repo = make_repo(tmp_path)
 
     with pytest.raises(msrv_check.RestoreError) as caught:
-        msrv_check.check_fresh_resolution(repo, DirectoryBlocker())
+        msrv_check.check_fresh_resolution(
+            repo, DirectoryBlocker(), options=msrv_check.RestoreOptions(temp_dir=scratch_parent)
+        )
 
     backup = backup_named_in(str(caught.value))
     record = (backup.parent / "backup.txt").read_text(encoding="utf-8")
@@ -146,6 +180,10 @@ def test_a_complete_backup_records_repository_and_digest(tmp_path: Path) -> None
     assert f"repository: {tmp_path.resolve()}\n" in record, (
         "the record must name the repository the backup belongs to"
     )
+    assert f"run: {backup.parent.name}\n" in record, (
+        "the record must carry the run's scratch directory name"
+    )
+    assert "created: " in record, "the record must carry the backup creation time"
     assert f"digest: {expected}\n" in record, "the record must carry the backup digest"
     assert hashlib.sha256(backup.read_bytes()).hexdigest() == expected, (
         "the recorded digest must match the backup bytes"
@@ -153,71 +191,58 @@ def test_a_complete_backup_records_repository_and_digest(tmp_path: Path) -> None
 
 
 @pytest.mark.parametrize(
-    ("copy_stand_in", "expected", "destination_after"),
+    "case",
     [
-        (FailingCopy(), "simulated copy failure", "resolved\n"),
-        (InterruptedCopy(), "interrupted (KeyboardInterrupt)", "partial"),
+        CopyCase(FailingCopy(), "simulated copy failure", "resolved\n"),
+        CopyCase(InterruptedCopy(), "interrupted (KeyboardInterrupt)", "partial"),
     ],
     ids=["copy-failure", "interrupted-copy"],
 )
 def test_a_failed_or_interrupted_copy_keeps_the_backup_and_names_it(
-    tmp_path: Path,
-    copy_stand_in: object,
-    expected: str,
-    destination_after: str,
+    tmp_path: Path, scratch_parent: Path, case: CopyCase
 ) -> None:
     """A copy that raises or is interrupted leaves the backup and the destination."""
     repo = make_repo(tmp_path)
+    options = msrv_check.RestoreOptions(copy=case.copy, temp_dir=scratch_parent)
 
     with pytest.raises(msrv_check.RestoreError) as caught:
-        msrv_check.check_fresh_resolution(
-            repo, ResolvingRecorder(), copy=copy_stand_in
-        )
+        msrv_check.check_fresh_resolution(repo, ResolvingRecorder(), options=options)
 
     message = str(caught.value)
-    assert expected in message, "the error must name the failure or interruption"
+    assert case.expected in message, "the error must name the failure or interruption"
     backup = backup_named_in(message)
     assert backup.is_file(), "the backup must survive a failed or interrupted copy"
     assert backup.read_text() == "committed\n", "the backup must hold the committed bytes"
-    assert (tmp_path / "Cargo.lock").read_text() == destination_after, (
+    assert (tmp_path / "Cargo.lock").read_text() == case.destination_after, (
         "the destination must hold what the failed or interrupted copy left"
     )
 
 
 @pytest.mark.parametrize(
-    ("committed", "collaborators", "expected"),
+    "case",
     [
-        (True, msrv_check.Collaborators(runner=DirectoryBlocker()), "destination is a directory"),
-        (
-            True,
-            msrv_check.Collaborators(runner=ResolvingRecorder(), copy=FailingCopy()),
-            "simulated copy failure",
-        ),
-        (
-            True,
-            msrv_check.Collaborators(runner=ResolvingRecorder(), copy=InterruptedCopy()),
-            "interrupted",
-        ),
-        (False, msrv_check.Collaborators(runner=DirectoryBlocker()), "cannot remove generated"),
+        RecoveryCase(True, DirectoryBlocker(), msrv_check.shutil.copy2, "destination is a directory"),
+        RecoveryCase(True, ResolvingRecorder(), FailingCopy(), "simulated copy failure"),
+        RecoveryCase(True, ResolvingRecorder(), InterruptedCopy(), "interrupted"),
+        RecoveryCase(False, DirectoryBlocker(), msrv_check.shutil.copy2, "cannot remove generated"),
     ],
     ids=["directory-destination", "copy-failure", "interrupted-copy", "removal-failure"],
 )
 def test_a_recovery_failure_exits_with_three(
-    tmp_path: Path,
-    committed: bool,
-    collaborators: msrv_check.Collaborators,
-    expected: str,
+    tmp_path: Path, scratch_parent: Path, case: RecoveryCase
 ) -> None:
     """Every recovery failure exits 3 with its cause; only a backup names one."""
-    repo = make_repo(tmp_path, committed=committed)
+    repo = make_repo(tmp_path, committed=case.committed)
     out = io.StringIO()
     err = io.StringIO()
+    collaborators = msrv_check.Collaborators(
+        runner=case.runner, copy=case.copy, temp_dir=scratch_parent
+    )
 
     status = msrv_check.run_check(repo, collaborators, (out, err))
 
     assert status == 3, "a recovery failure must exit 3"
-    assert expected in err.getvalue(), "the error must name the failure"
-    has_backup = committed
-    assert ("original kept at" in err.getvalue()) is has_backup, (
+    assert case.expected in err.getvalue(), "the error must name the failure"
+    assert ("original kept at" in err.getvalue()) is case.committed, (
         "a backup is named only when a committed lockfile existed"
     )

@@ -89,7 +89,10 @@ supported Rust version.
 
 `make msrv` needs the registry, so it is separate from `make all` and runs as
 its own, non-required `msrv` CI job. `make test-scripts` runs the script's
-`pytest` suite against a stand-in for `cargo`; `make all` includes it.
+`pytest` suite against a stand-in for `cargo`; `make all` includes it. Both
+targets run through `uv` with Python 3.13
+(`uv run --no-project --python 3.13`), with `pytest` pinned to `PYTEST_VERSION`
+(9.0.2) and `pyyaml` to `PYYAML_VERSION` (6.0.3) in the Makefile.
 
 ### Shared conformance corpus
 
@@ -225,8 +228,13 @@ runs. Each dispatch has a group of its own, so a newer dispatch never replaces
 an older pending one. `actionlint` and the workflow contracts cover the shape;
 no test pins the block's text.
 
-Install `clang`, `lld`, `mold`, `python3`, and `cargo-audit` before running the
-full generated workflow locally on Linux.
+Install `clang`, `lld`, `mold`, `python3`, `uv`, `cargo-audit`, and
+`cargo-deny` before running the full generated workflow locally on Linux.
+`make check-boundary` fails with an install message when `cargo-deny` is
+missing; install it with `cargo binstall cargo-deny` (CI pins 0.22.1), and
+`make all` includes that target, so `cargo-deny` is required for `make all` as
+well. `make msrv` and `make test-scripts` additionally need `uv` with Python
+3.13 available.
 
 ## Consumer check
 
