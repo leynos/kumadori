@@ -18,6 +18,9 @@ supported Rust version (MSRV), so until it does the script uses the channel
 pinned in ``rust-toolchain.toml`` and says so: the run is a fresh-resolution
 build on the pinned channel, not a test of a declared minimum.
 
+A complete backup is accompanied by ``backup.txt``, naming its repository and
+digest, so a backup left by a terminating signal can be found and verified.
+
 The check is adapted from ``leynos/pg-embed-setup-unpriv`` (ISC-licensed),
 with the pinned-channel fallback and the compiler report added.
 
@@ -30,6 +33,7 @@ Examples
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import os
 import shutil
 import subprocess
@@ -172,27 +176,13 @@ INHERITED_FLAG_VARIABLES: typ.Final = ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS")
 
 
 def subprocess_environment(inherited: typ.Mapping[str, str]) -> dict[str, str]:
-    """Return the environment a check command runs in.
+    """Return a copy of ``inherited`` without overrides, resolver set.
 
-    An inherited ``RUSTFLAGS`` or ``CARGO_ENCODED_RUSTFLAGS`` is dropped, not
-    blanked: Cargo selects one rustflags source, and an inherited value would
-    replace both the repository's ``.cargo/config.toml`` flags and the
-    development flags the Makefile uses. The resolver variable is set for
-    every command; only ``generate-lockfile`` reads it. An inherited compiler
-    override is dropped: Cargo honours ``RUSTC`` over the ``+<version>``
-    toolchain, so a newer compiler in the caller's environment would let the
-    check pass on code the chosen version cannot build.
-
-    Parameters
-    ----------
-    inherited:
-        Environment mapping to clean.
-
-    Returns
-    -------
-    dict[str, str]
-        A copy of ``inherited`` without the compiler and rustflags overrides,
-        with :data:`RESOLVER_VARIABLE` set to ``"fallback"``.
+    ``RUSTFLAGS`` and ``CARGO_ENCODED_RUSTFLAGS`` are dropped, not blanked, so
+    the repository's own flags apply, and compiler overrides are dropped
+    because Cargo honours ``RUSTC`` over ``+<version>``. Only
+    ``generate-lockfile`` reads :data:`RESOLVER_VARIABLE`, set for every
+    command.
     """
     dropped = (*COMPILER_OVERRIDES, *INHERITED_FLAG_VARIABLES)
     kept = {key: value for key, value in inherited.items() if key not in dropped}
@@ -203,21 +193,10 @@ def make_runner(
     inherited: typ.Mapping[str, str],
     execute: typ.Callable[..., object] = subprocess.run,
 ) -> Runner:
-    """Return a :data:`Runner` that runs commands under the cleaned environment.
+    """Return a :data:`Runner` running commands under the cleaned environment.
 
-    Parameters
-    ----------
-    inherited:
-        Environment mapping cleaned by :func:`subprocess_environment`.
-    execute:
-        Callable with the shape of :func:`subprocess.run`; tests inject a
-        recorder instead of spawning a process.
-
-    Returns
-    -------
-    Runner
-        A callable ``(command, repo) -> None`` that runs ``command`` in
-        ``repo`` with the cleaned environment and ``check=True``.
+    ``execute`` has the shape of :func:`subprocess.run`; tests inject a
+    recorder instead of spawning a process.
     """
     environment = subprocess_environment(inherited)
 
@@ -230,16 +209,15 @@ def make_runner(
 
 
 def run_in(command: list[str], repo: Path) -> None:
-    """Run one command in ``repo`` under `subprocess_environment`, failing loudly.
-
-    Parameters
-    ----------
-    command:
-        Argument vector to run.
-    repo:
-        Working directory for the command.
-    """
+    """Run ``command`` in ``repo`` with the cleaned environment, failing loudly."""
     make_runner(os.environ)(command, repo)
+
+
+def record_backup(scratch: Path, repo: Path, backup: Path) -> None:
+    """Record the repository path and digest of a complete backup in ``backup.txt``."""
+    digest = hashlib.sha256(backup.read_bytes()).hexdigest()
+    record = f"repository: {repo.resolve()}\ndigest: {digest}\n"
+    (scratch / "backup.txt").write_text(record, encoding="utf-8")
 
 
 def remove_generated_lockfile(lockfile: Path) -> None:
@@ -307,13 +285,14 @@ def check_fresh_resolution(
     """Build ``repo`` against a lockfile resolved without the committed one.
 
     The committed ``Cargo.lock`` is moved out of the repository before Cargo
-    runs, so ``generate-lockfile`` cannot reuse its resolution. Restoration is
-    attempted after every run: byte-identical when the file existed, and absent
-    when it did not. If the destination cannot be restored, the backup
-    directory is left in place and named on the raised :class:`RestoreError`.
-    If no lockfile was committed and the generated one cannot be removed, the
-    raised :class:`RemovalError` names the file that remains. ``runner``,
-    ``reader``, and ``copy`` are injected by tests.
+    runs, so ``generate-lockfile`` cannot reuse its resolution; a complete
+    backup is recorded in ``backup.txt``. Restoration is attempted after every
+    run: byte-identical when the file existed, and absent when it did not. If
+    the destination cannot be restored, the backup directory is left in place
+    and named on the raised :class:`RestoreError`. If no lockfile was committed
+    and the generated one cannot be removed, the raised :class:`RemovalError`
+    names the file that remains. ``runner``, ``reader``, and ``copy`` are
+    injected by tests.
     """
     compiler = resolve_compiler(repo, reader)
     lockfile = repo / "Cargo.lock"
@@ -323,6 +302,8 @@ def check_fresh_resolution(
     if had_lockfile:
         shutil.move(lockfile, backup)
     try:
+        if had_lockfile:
+            record_backup(scratch, repo, backup)
         for command in commands_for(compiler.version):
             runner(command, repo)
     finally:

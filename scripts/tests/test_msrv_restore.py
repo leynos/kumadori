@@ -10,9 +10,11 @@ backup.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import io
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -77,6 +79,16 @@ class InterruptedCopy:
         raise KeyboardInterrupt
 
 
+class InterruptedRunner(ResolvingRecorder):
+    """A runner interrupted during the build, after resolving a lockfile."""
+
+    def __call__(self, command: list[str], repo: Path) -> None:
+        """Resolve the lockfile, then raise the interruption on the check."""
+        super().__call__(command, repo)
+        if "check" in command:
+            raise KeyboardInterrupt
+
+
 def backup_named_in(message: str) -> Path:
     """The backup path the error message names after ``original kept at``."""
     return Path(message.split("original kept at ", 1)[1].split(": ", 1)[0])
@@ -97,6 +109,47 @@ def test_a_directory_destination_keeps_the_backup_and_names_it(tmp_path: Path) -
     assert backup.is_file(), "the backup must survive a failed restoration"
     assert backup.read_text() == "committed\n", "the backup must hold the committed bytes"
     assert (tmp_path / "Cargo.lock").is_dir(), "the destination must stay as it was found"
+
+
+def test_an_interrupted_runner_restores_and_removes_the_backup(
+    tmp_path: Path,
+) -> None:
+    """A KeyboardInterrupt during the build restores the file and keeps nothing."""
+    repo = make_repo(tmp_path)
+
+    with pytest.raises(KeyboardInterrupt):
+        msrv_check.check_fresh_resolution(repo, InterruptedRunner())
+
+    assert (repo / "Cargo.lock").read_text() == "committed\n", (
+        "a runner interruption must still restore the committed lockfile"
+    )
+    scratch = Path(tempfile.gettempdir()).glob("msrv-lockfile-*")
+    leftovers = [
+        path
+        for path in scratch
+        if (path / "backup.txt").exists()
+        and str(tmp_path.resolve()) in (path / "backup.txt").read_text(encoding="utf-8")
+    ]
+    assert not leftovers, "no scratch backup for this repository may remain"
+
+
+def test_a_complete_backup_records_repository_and_digest(tmp_path: Path) -> None:
+    """A backup left by a terminating signal can be verified from backup.txt."""
+    repo = make_repo(tmp_path)
+
+    with pytest.raises(msrv_check.RestoreError) as caught:
+        msrv_check.check_fresh_resolution(repo, DirectoryBlocker())
+
+    backup = backup_named_in(str(caught.value))
+    record = (backup.parent / "backup.txt").read_text(encoding="utf-8")
+    expected = hashlib.sha256(b"committed\n").hexdigest()
+    assert f"repository: {tmp_path.resolve()}\n" in record, (
+        "the record must name the repository the backup belongs to"
+    )
+    assert f"digest: {expected}\n" in record, "the record must carry the backup digest"
+    assert hashlib.sha256(backup.read_bytes()).hexdigest() == expected, (
+        "the recorded digest must match the backup bytes"
+    )
 
 
 @pytest.mark.parametrize(

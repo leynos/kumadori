@@ -8,11 +8,11 @@ be kept up to date as work proceeds.
 Status: BLOCKED (`EP-M1`–`EP-M4` are complete; the CodeRabbit review findings,
 the CodeScene code-health findings, the pre-merge documentation warning, and
 the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
-CI and CodeScene are green on `ea2fbb5`; `EP-M5` awaits the maintainer's
+CI and CodeScene are green on `1058491`; `EP-M5` awaits the maintainer's
 acceptance instruction for ADR 0001, requested once and not yet given. Three
 maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
 `D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
-code limit to 8,892 net lines and the file tolerance to 107)
+code limit to 8,926 net lines and the file tolerance to 107)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -384,6 +384,14 @@ separately from passes.
   400-line file limit, and the plan's signal-recovery procedure now separates
   recovering the tracked lockfile from recovering local backup bytes. Full
   local gates pass on the repair head.
+- [x] (2026-12-25 07:40Z) Sixth CodeRabbit ExecPlan assessment follow-up
+  repaired (`D42`): the interruption guidance distinguishes an interrupted
+  build runner (restoration succeeds, backup removed, interruption propagates)
+  from an interrupted restore copy, and the terminating-signal lookup searches
+  every temporary directory `tempfile.mkdtemp` may use and verifies a complete
+  backup by its new `backup.txt` repository path and SHA-256 digest. A
+  runner-interruption test and a backup-record test are added. Full local gates
+  pass on the repair head.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -878,7 +886,11 @@ separately from passes.
   assessment follow-up repair (`D41`): the same counting commands give code
   8,892 net lines, 107 non-ExecPlan files, configuration 99 of 180, and
   documentation 765 of 800; `src/` is still unchanged. The code request drops
-  to 8,892 and the file request stays 107.
+  to 8,892 and the file request stays 107. Tenth addendum after the sixth
+  assessment follow-up repair (`D42`): the same counting commands give code
+  8,926 net lines, 107 non-ExecPlan files, configuration 99 of 180, and
+  documentation 765 of 800; `src/` is still unchanged. The code request rises
+  to 8,926 and the file request stays 107.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1096,6 +1108,28 @@ separately from passes.
   addendum on the repair head: code 8,892 net lines, 107 non-ExecPlan files,
   configuration 99 of 180, documentation 765 of 800; the code request drops to
   8,892 and the file request stays 107. Validation: `make test-scripts` (40
+  tests), `make fmt`, `make check-fmt`, and the full local gate sequence on the
+  repair head. Date/Author: 2026-12-25, implementing agent.
+- D42. Decision (sixth assessment follow-up repair, replies 8059627485 and
+  8059657855 on `1058491`): (1) The recovery guidance said an interruption
+  names a retained backup; that holds only when the restore copy is
+  interrupted. A `KeyboardInterrupt` raised by the build runner is followed by
+  a successful restore, removal of the backup directory, and propagation of the
+  interruption, so no backup remains; the plan now states each case separately,
+  and `scripts/tests/test_msrv_restore.py` injects an interrupted runner and
+  asserts the restored bytes and the absence of a scratch backup. (2)
+  `tempfile.mkdtemp` can pick `TMPDIR`, `TEMP`, `TMP`, or a platform directory,
+  so the single-directory lookup was unreliable and could not tell runs apart.
+  `check_fresh_resolution` now writes `backup.txt` beside the moved lockfile
+  with the repository path and SHA-256 digest of the backup bytes
+  (`record_backup`); the plan gives a `find` loop over the candidate
+  directories, says to keep the record naming this repository, verifies the
+  digest with `sha256sum`, and warns that a directory without `backup.txt` was
+  interrupted before its backup was recorded. The restore test module asserts
+  the record and its digest; the script suite has 42 tests. Tenth D29 addendum
+  on the repair head: code 8,926 net lines, 107 non-ExecPlan files,
+  configuration 99 of 180, documentation 765 of 800; the code request rises to
+  8,926 and the file request stays 107. Validation: `make test-scripts` (42
   tests), `make fmt`, `make check-fmt`, and the full local gate sequence on the
   repair head. Date/Author: 2026-12-25, implementing agent.
 
@@ -2132,17 +2166,42 @@ unit without affecting an earlier plateau. Negative controls are committed
 fixtures or test parameters, so no temporary defect is ever applied to the
 working tree. `scripts/check-boundary.sh` leaves only ignored lockfiles behind.
 `make msrv` attempts to restore the committed `Cargo.lock` after every run,
-pass or fail (`D38`, `D39`, `D40`). If the repository path cannot be restored
-or the copy is interrupted, the script retains the backup directory, names it,
-and exits `3`, leaving any generated or partial lockfile at the repository
-path; if no lockfile was committed and the generated one cannot be removed, the
-error names the file and exits `3` with no backup. Recovery after a signal has
-two cases. A `KeyboardInterrupt` runs the handler: the error names the backup
-directory, and the local bytes are copied back from its `Cargo.lock` file. A
-signal that terminates the process without running the handler (`SIGTERM`,
-`SIGKILL`) leaves the backup in a `msrv-lockfile-*` directory under the system
-temporary directory; locate it with `ls -dt "${TMPDIR:-/tmp}"/msrv-lockfile-*`,
-copy its `Cargo.lock` back to the repository, and then remove the directory.
+pass or fail (`D38`, `D39`, `D40`, `D42`). If the repository path cannot be
+restored or the restore copy is interrupted, the script retains the backup
+directory, names it, and exits `3`, leaving any generated or partial lockfile
+at the repository path; if no lockfile was committed and the generated one
+cannot be removed, the error names the file and exits `3` with no backup.
+Recovery depends on when the interruption happens.
+
+- A `KeyboardInterrupt` raised by the build runner, before restoration
+  starts, is followed by a normal restore: the committed file is back, the
+  backup directory is removed, and the interruption propagates. No backup
+  remains to recover (`D42`).
+- A `KeyboardInterrupt` raised inside the restore copy is reported as a
+  `RestoreError` whose message names the retained backup directory; copy the
+  local bytes back from its `Cargo.lock` file, then remove the directory.
+- A signal that terminates the process without running the handler (`SIGTERM`,
+  `SIGKILL`) leaves the backup in an `msrv-lockfile-*` directory created by
+  `tempfile.mkdtemp`, which searches `TMPDIR`, `TEMP`, `TMP`, and then platform
+  directories such as `/tmp` and `/var/tmp`.
+  `git status --ignored --porcelain Cargo.lock` shows the missing or replaced
+  file. A complete backup carries a `backup.txt` beside `Cargo.lock` with the
+  repository path and the SHA-256 digest of the backup bytes. Find candidates
+  with:
+
+  ```sh
+  for d in "${TMPDIR:-/tmp}" "${TEMP:-/tmp}" "${TMP:-/tmp}" /tmp /var/tmp; do
+    find "$d" -maxdepth 1 -name 'msrv-lockfile-*' 2>/dev/null
+  done
+  ```
+
+  Keep only those whose `backup.txt` names this repository, and confirm the
+  digest with `sha256sum <dir>/Cargo.lock`. Copy that `Cargo.lock` over the
+  repository file and remove the directory. A directory without `backup.txt`
+  was interrupted before its backup was recorded: inspect its `Cargo.lock` (or
+  its absence) before copying, and copy only if it holds the expected committed
+  bytes.
+
 `git checkout -- Cargo.lock` recovers only the tracked version and discards any
 uncommitted local change, so use it only when the working lockfile had no local
 changes, or when the tracked version is what is wanted. If a gate fails midway,
