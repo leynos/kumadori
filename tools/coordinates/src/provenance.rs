@@ -32,11 +32,14 @@ impl Document<'_> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct MarkerOrdinal(usize);
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Origin {
     Wrapper,
     Copy(Span),
-    Marker(usize, Span),
+    Marker(MarkerOrdinal, Span),
 }
 
 #[derive(Clone)]
@@ -109,7 +112,7 @@ fn compose(text: &str, stage: Stage, replacement: &str) -> View {
         start = at + marker.len();
         view.append(
             replacement,
-            Origin::Marker(number, Span(AUTHORED, at..start)),
+            Origin::Marker(MarkerOrdinal(number), Span(AUTHORED, at..start)),
         );
     }
     view.append(
@@ -132,7 +135,13 @@ fn associations(text: &str, view: &View, replacement: &str) -> bool {
     let expected = text
         .match_indices(MARKER)
         .enumerate()
-        .map(|(n, (start, m))| (n, Span(AUTHORED, start..start + m.len()), Some(replacement)));
+        .map(|(n, (start, m))| {
+            (
+                MarkerOrdinal(n),
+                Span(AUTHORED, start..start + m.len()),
+                Some(replacement),
+            )
+        });
     let found = view.regions.iter().filter_map(|Region(output, origin)| {
         let Origin::Marker(number, span) = origin else {
             return None;
@@ -189,15 +198,16 @@ mod tests {
         let Origin::Marker(_, span) = view.regions[second].1.clone() else {
             panic!("missing marker")
         };
-        view.regions[second].1 = Origin::Marker(0, span.clone());
+        view.regions[second].1 = Origin::Marker(MarkerOrdinal(0), span.clone());
         assert!(!valid(&view), "duplicated ordinal accepted");
         let Origin::Marker(_, first) = view.regions[markers[0]].1.clone() else {
             panic!("missing first marker")
         };
-        view.regions[markers[0]].1 = Origin::Marker(1, first);
+        view.regions[markers[0]].1 = Origin::Marker(MarkerOrdinal(1), first);
         assert!(!valid(&view), "swapped ordinals accepted");
-        view.regions[second].1 = Origin::Marker(1, span);
-        view.regions[markers[0]].1 = Origin::Marker(0, Span(AUTHORED, 0..MARKER.len()));
+        view.regions[second].1 = Origin::Marker(MarkerOrdinal(1), span);
+        view.regions[markers[0]].1 =
+            Origin::Marker(MarkerOrdinal(0), Span(AUTHORED, 0..MARKER.len()));
         assert!(!valid(&view), "wrong authored extent accepted");
     }
 
@@ -234,7 +244,10 @@ mod tests {
             let regions = [
                 Region(Span(id, 0..1), Origin::Wrapper),
                 Region(Span(id, 1..3), Origin::Copy(Span(authored, 0..2))),
-                Region(Span(id, 3..tail), Origin::Marker(0, Span(authored, 2..7))),
+                Region(
+                    Span(id, 3..tail),
+                    Origin::Marker(MarkerOrdinal(0), Span(authored, 2..7)),
+                ),
                 Region(Span(id, tail..text.len()), Origin::Wrapper),
             ];
             let lookup = |q: &Span| trace(&source, &dest, &regions, q);
@@ -274,7 +287,7 @@ mod tests {
             Span(id, 2..6),
         ] {
             let mut bad = regions.clone();
-            bad[2].1 = Origin::Marker(0, invalid);
+            bad[2].1 = Origin::Marker(MarkerOrdinal(0), invalid);
             assert!(rejects(&bad), "invalid origin accepted");
         }
     }
