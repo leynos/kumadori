@@ -123,6 +123,19 @@ no test pins the block's text.
 Install `clang`, `lld`, `mold`, `python3`, and `cargo-audit` before running the
 full generated workflow locally on Linux.
 
+## Source coordinate experiment
+
+The standalone workspace in `tools/coordinates/` owns its `Cargo.lock`. Run it
+separately from `make all`, which covers only the root package. The
+[reproduction commands](coordinate-qualification.md#reproduction) use Rust
+1.93.0 and `nightly-2026-11-10`, Python 3, and Linux `taskset`. The optional
+`stats_alloc` feature instruments the allocation pass only. Keep the timing and
+allocation binaries separate when repeating the run. Run the `warm_ui` example
+offline with the same toolchain, flags, and features as the release tests. Use
+`cargo test --example warm_ui` so Cargo gives the example a fingerprint that
+`trybuild` can read. The example primes the offline target for the private
+coordinate type diagnostics.
+
 ## Consumer check
 
 `[package.metadata.df12.consumer]` in `Cargo.toml` declares how the crate is

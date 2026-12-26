@@ -50,6 +50,7 @@ compact and omits build output such as `target/`.
 ├── tests/
 │   └── stub.rs
 ├── tools/
+│   ├── coordinates/
 │   └── mold/
 │       ├── SHA256SUMS
 │       └── VERSION
@@ -127,6 +128,8 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
   behaviour.
 - `tests/stub.rs`: Keeps the generated test directory valid until real tests
   replace it.
+- `tools/coordinates/` owns the standalone source qualification workspace,
+  fixtures, benchmark driver, and raw measurements.
 - `tools/mold/`: Pins the `mold` release version and the checksums the
   installer verifies.
 - `.yamllint.yml`: Extends the shared estate configuration with local ignores

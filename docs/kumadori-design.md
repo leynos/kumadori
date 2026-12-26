@@ -193,6 +193,12 @@ provenance and evidence needs.[^2][^9]
 
 ## 4. Source, input, coordinates, and composition
 
+The [source qualification](coordinate-qualification.md) supports standard UTF-8
+validation and scalar sparse checkpoints when conversion is required. Prefer a
+safe ASCII shortcut for frequent conversions. Defer Rogue Unit, `simdutf8`,
+explicit vector classification, and dense tables until consumer measurements
+justify their costs. No public dependency change follows.
+
 ### 4.1. Distinct input kinds and identities
 
 A shell request contains exact source, a source identity, dialect and parser
