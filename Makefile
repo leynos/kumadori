@@ -144,7 +144,7 @@ test-scripts: ## Run the Python script tests with a stand-in for Cargo
 # The fresh-resolution check needs the registry, so it is not in `all`. It
 # moves Cargo.lock aside, resolves a new one and builds every target and
 # feature, then attempts to restore Cargo.lock after every run; a failed copy
-# retains and names the backup and exits 3; SIGTERM/SIGKILL cannot report that.
+# or record retains and names the backup, exiting 3; SIGTERM/SIGKILL cannot.
 msrv: ## Build against a freshly resolved lockfile and restore Cargo.lock
 	$(UV) run --no-project --python 3.13 scripts/msrv_check.py
 

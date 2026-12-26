@@ -72,13 +72,14 @@ built.
 aside, resolves a new lockfile with Cargo's `rust-version`-aware fallback
 resolver (`CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback`), builds every
 target and feature with `--locked`, and attempts to restore the pre-run file
-byte for byte after every run, pass or fail. It does not report success unless
-the file is restored. If the path is a directory or the copy fails or is
-interrupted, the script keeps the backup directory, names the retained path on
-standard error, and exits `3`, so the only copy of a local lockfile change is
-never lost; a generated or partial `Cargo.lock` can remain alongside it. A
-`SIGTERM` or `SIGKILL` that interrupts the copy cannot report exit `3` or name
-the backup; follow the
+byte for byte after every run, pass or fail. It reports success only when the
+file is restored and recorded. If the path is a directory, the copy fails or is
+interrupted, or `backup.txt` cannot be written, the script keeps the backup
+directory, names the retained path on standard error, and exits `3`, so the
+only copy of a local lockfile change is never lost; a generated or partial
+`Cargo.lock` can remain alongside it. A failed restore is reported over a
+record failure. A `SIGTERM` or `SIGKILL` that interrupts the copy cannot report
+exit `3` or name the backup; follow the
 [recovery procedure](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md#idempotence-and-recovery).
 When no lockfile was committed and the generated one cannot be removed, the
 script names the file left behind and exits `3`; there is no backup to retain.

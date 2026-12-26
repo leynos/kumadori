@@ -172,7 +172,7 @@ jobs:
         uses: astral-sh/setup-uv@12d13f90bc3a5a1971bebad4beb09a4dfa962e91
       # `scripts/msrv_check.py` resolves a lockfile with the rust-version-aware
       # fallback resolver, builds every target with the chosen compiler, and
-      # attempts to restore Cargo.lock after every run; a failed copy retains
-      # and names the backup and exits 3 (SIGTERM/SIGKILL cannot report it).
+      # attempts to restore Cargo.lock after every run; a failed copy or record
+      # retains and names the backup and exits 3 (SIGTERM/SIGKILL cannot report).
       - name: Build against a fresh resolution
         run: make msrv

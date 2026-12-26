@@ -112,10 +112,11 @@ doctest therefore fails the command.
 `Cargo.lock` is tracked, so local gates and CI resolve the same dependencies.
 `make msrv` never commits its fresh resolution: it attempts to restore the
 pre-run `Cargo.lock` after every run, pass or fail. If restoration fails or is
-interrupted, it leaves the pre-run bytes in a retained backup directory, names
-it, and exits `3`; a generated or partial `Cargo.lock` can remain, so recover
-from the named backup. A `SIGTERM` or `SIGKILL` that interrupts the copy cannot
-report exit `3` or name the backup; follow the
+interrupted, or writing the backup's `backup.txt` record fails, it leaves the
+pre-run bytes in a retained backup directory, names it, and exits `3`; a
+generated or partial `Cargo.lock` can remain, so recover from the named backup.
+A `SIGTERM` or `SIGKILL` that interrupts the copy cannot report exit `3` or
+name the backup; follow the
 [recovery procedure](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md#idempotence-and-recovery).
 If no lockfile was committed and the generated one cannot be removed, the
 error names it and exits `3`; there is no backup. A second `make msrv` on the
@@ -179,10 +180,10 @@ The generated `Makefile` exposes these public targets:
 - `make msrv` moves the pre-run `Cargo.lock` aside, resolves a fresh lockfile,
   and builds every target and feature with the declared `package.rust-version`
   or, when none is declared, the pinned channel. It attempts to restore the
-  file byte for byte after every run. A failed or interrupted restore keeps a
-  backup named in its error and exits `3`; a generated or partial lockfile may
-  remain. A `SIGTERM` or `SIGKILL` during the copy cannot report exit `3` or
-  name the backup; see the
+  file byte for byte after every run. A failed or interrupted restore, or a
+  failed `backup.txt` record, keeps a backup named in its error and exits `3`;
+  a generated or partial lockfile may remain. A `SIGTERM` or `SIGKILL` during
+  the copy cannot report exit `3` or name the backup; see the
   [recovery procedure](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md#idempotence-and-recovery).
   If no lockfile was committed and the generated one cannot be removed, the
   error names it and exits `3` with no backup. A concurrent run exits `4`

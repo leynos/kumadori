@@ -20,7 +20,8 @@ struct Source<'a>(&'a str);
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Line<'a>(&'a str);
 
-/// Whether one line invokes `eval` in a connected chain deeper than the limit.
+/// Whether one command segment has a chain of `eval` words deeper than the
+/// limit.
 fn has_eval_nesting_at_limit(source: Source<'_>) -> bool {
     source
         .0
@@ -28,19 +29,17 @@ fn has_eval_nesting_at_limit(source: Source<'_>) -> bool {
         .any(|line| longest_eval_chain(line) > EVAL_LIMIT)
 }
 
-/// The longest run of consecutive `eval` words on one line.
+/// The longest chain of `eval` words beginning a command segment on `line`.
 fn longest_eval_chain(line: &str) -> usize {
-    let mut longest = 0;
-    let mut current = 0;
-    for word in line.split_whitespace() {
-        if word == "eval" {
-            current += 1;
-            longest = longest.max(current);
-        } else {
-            current = 0;
-        }
-    }
-    longest
+    line.split([';', '&', '|'])
+        .map(|segment| {
+            segment
+                .split_whitespace()
+                .take_while(|word| *word == "eval")
+                .count()
+        })
+        .max()
+        .unwrap_or(0)
 }
 
 /// Whether the source contains an `exit` with a non-zero status.
@@ -158,20 +157,21 @@ struct CheckedCase {
 impl CheckedCase {
     /// The committed input text of this case, from `built`.
     ///
-    /// `what` names the case in the assertion that every listed case is
-    /// present, so a missing case fails with its identifier.
-    fn input<'a>(&self, built: &'a crate::support_manifest::Built) -> &'a str {
+    /// Returns an error naming the case, input file, or encoding when the
+    /// corpus cannot supply the text, so the test reports the cause.
+    fn input<'a>(&self, built: &'a crate::support_manifest::Built) -> Result<&'a str, String> {
         let case = built
             .manifest
             .cases
             .iter()
             .find(|case| case.id == self.case_id)
-            .expect("every listed precondition case must be present in the corpus");
+            .ok_or_else(|| format!("precondition case {} is missing", self.case_id))?;
         let bytes = built
             .inputs
             .get(&case.input.file)
-            .expect("every listed precondition case must have its input");
-        std::str::from_utf8(bytes).expect("a shell-source input must be UTF-8")
+            .ok_or_else(|| format!("case {} lacks input {}", self.case_id, case.input.file))?;
+        std::str::from_utf8(bytes)
+            .map_err(|err| format!("case {} input is not UTF-8: {err}", self.case_id))
     }
 }
 
@@ -241,19 +241,23 @@ const WITHOUT_CONDITION: &[&str] = &[
 ];
 
 #[test]
-fn the_committed_inputs_hold_their_stated_preconditions() {
-    let built = committed_built().expect("the committed corpus must load");
+fn the_committed_inputs_hold_their_stated_preconditions() -> Result<(), String> {
+    let built = committed_built()?;
     for checked in CASES {
-        let text = checked.input(&built);
+        let text = checked.input(&built)?;
         for precondition in checked.preconditions {
-            assert!(
-                (precondition.holds)(Source(text)),
-                "case {} must contain {} for its observation to be witnessed; input was {text:?}",
-                checked.case_id,
-                precondition.what
-            );
+            if !(precondition.holds)(Source(text)) {
+                return Err(format!(
+                    concat!(
+                        "case {} must contain {} for its observation to be witnessed; ",
+                        "input was {:?}"
+                    ),
+                    checked.case_id, precondition.what, text
+                ));
+            }
         }
     }
+    Ok(())
 }
 
 #[test]
@@ -273,6 +277,11 @@ fn weaker_inputs_do_not_satisfy_the_preconditions() {
     assert!(
         !has_eval_nesting_at_limit(Source(&separate_evals)),
         "separate eval commands on separate lines must not count as a nested chain"
+    );
+    let eval_arguments = format!("echo {}hi  \n", "eval ".repeat(EVAL_LIMIT + 1));
+    assert!(
+        !has_eval_nesting_at_limit(Source(&eval_arguments)),
+        "eval words passed as arguments to another command must not count as a chain"
     );
     assert!(
         !has_failing_entry(Source("exit 00\n")),

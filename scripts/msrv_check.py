@@ -1,22 +1,17 @@
 """Check that the crate builds against a freshly resolved lockfile.
 
-The committed ``Cargo.lock`` fixes resolution for local gates and CI, while a
-downstream project resolves its own. This script moves the committed lockfile
-aside, resolves a new one with Cargo's ``rust-version``-aware fallback
-resolver, builds every target and feature with the chosen compiler, and
-attempts to restore the committed file byte for byte after every run. A failed
-or interrupted restore retains the backup directory named in the error, and a
-generated or partial lockfile can remain; if none was committed and the
-generated one cannot be removed, the error names it and no backup exists.
+The script moves ``Cargo.lock`` aside, resolves a fresh lockfile with Cargo's
+``rust-version``-aware fallback resolver, builds every target and feature,
+and restores the committed bytes after every run. A failed restore or
+``backup.txt`` record keeps and names the backup; a generated or partial
+lockfile can remain, and an unremovable one with no backup is named.
 
 The compiler is ``package.rust-version`` when declared, else the channel in
-``rust-toolchain.toml`` (reported as not a declared minimum). ``RUSTFLAGS`` is
-emptied so nightly-only flags cannot reach it. A complete backup carries
-``backup.txt`` with repository, run, created time, and digest. An exclusive
-advisory lock refuses a concurrent run for the repository with exit ``4``
-before changing the lockfile.
-
-Adapted from ``leynos/pg-embed-setup-unpriv`` (ISC) with the compiler report.
+``rust-toolchain.toml`` (not a declared minimum); ``RUSTFLAGS`` is emptied. A
+complete backup carries ``backup.txt`` with repository, run, created time, and
+digest. An exclusive lock refuses a concurrent run with exit ``4`` before
+changing the lockfile. Adapted from ``leynos/pg-embed-setup-unpriv`` (ISC)
+with the compiler report.
 
 Examples
 --------
@@ -61,6 +56,10 @@ class RestoreError(Exception):
     """Raised when the committed lockfile cannot be restored; the backup stays."""
 
 
+class RecordError(Exception):
+    """Raised when ``backup.txt`` cannot be written; the backup stays."""
+
+
 class RemovalError(Exception):
     """Raised when a generated lockfile cannot be removed; there is no backup."""
 
@@ -81,6 +80,17 @@ class Compiler:
     declared: bool
 
 
+def compiler_report(compiler: Compiler) -> str:
+    """Return the success report naming the chosen compiler."""
+    if compiler.declared:
+        return f"msrv_check: using the declared package.rust-version {compiler.version}\n"
+    return (
+        f"msrv_check: no package.rust-version is declared; using the pinned channel "
+        f"{compiler.version} from rust-toolchain.toml (fresh-resolution build, "
+        f"not a declared minimum supported Rust version)\n"
+    )
+
+
 def read_text(path: Path, kind: str) -> str:
     """Return the UTF-8 text of ``path``, naming ``kind`` if it cannot be read."""
     try:
@@ -95,8 +105,7 @@ def parse_toml(text: str, source: str) -> dict[str, typ.Any]:
     try:
         return tomllib.loads(text)
     except tomllib.TOMLDecodeError as err:
-        message = f"{source} is not valid TOML: {err}"
-        raise ManifestError(message) from err
+        raise ManifestError(f"{source} is not valid TOML: {err}") from err
 
 
 def parse_rust_version(text: str, source: str) -> str | None:
@@ -114,8 +123,7 @@ def parse_rust_version(text: str, source: str) -> str | None:
     if version is None:
         return None
     if not isinstance(version, str) or not version:
-        message = f"{source} declares an unusable package.rust-version"
-        raise ManifestError(message)
+        raise ManifestError(f"{source} declares an unusable package.rust-version")
     return version
 
 
@@ -124,8 +132,7 @@ def parse_channel(text: str, source: str) -> str:
     toolchain = parse_toml(text, source).get("toolchain", {})
     channel = toolchain.get("channel")
     if not isinstance(channel, str) or not channel:
-        message = f"{source} declares no toolchain.channel"
-        raise ManifestError(message)
+        raise ManifestError(f"{source} declares no toolchain.channel")
     return channel
 
 
@@ -196,10 +203,8 @@ def record_backup(scratch: Path, repo: Path, backup: Path, clock: Clock = utc_no
     digest = hashlib.sha256(backup.read_bytes()).hexdigest()
     created = clock().astimezone(datetime.UTC).isoformat(timespec="microseconds")
     record = (
-        f"repository: {repo.resolve()}\n"
-        f"run: {scratch.name}\n"
-        f"created: {created}\n"
-        f"digest: {digest}\n"
+        f"repository: {repo.resolve()}\nrun: {scratch.name}\n"
+        f"created: {created}\ndigest: {digest}\n"
     )
     temp = scratch / "backup.txt.tmp"
     temp.write_text(record, encoding="utf-8")
@@ -211,13 +216,11 @@ def remove_generated_lockfile(lockfile: Path) -> None:
     try:
         lockfile.unlink(missing_ok=True)
     except OSError as err:
-        message = f"cannot remove generated {lockfile}: {err}"
-        raise RemovalError(message) from err
+        raise RemovalError(f"cannot remove generated {lockfile}: {err}") from err
 
 
 def restore_committed_lockfile(lockfile: Path, backup: Path, copy: CopyFile) -> None:
     """Copy the backup over ``lockfile``; failures name the retained backup."""
-
     if lockfile.is_dir():
         message = f"cannot restore {lockfile}: destination is a directory; original kept at {backup}"
         raise RestoreError(message)
@@ -288,13 +291,18 @@ def _settle_lockfile(backup: LockfileBackup, repo: Path, options: RestoreOptions
     if not _completed_move(backup.lockfile, backup.backup, backup.scratch):
         shutil.rmtree(backup.scratch, ignore_errors=True)
         return
+    record_failure: RecordError | None = None
     if not (backup.scratch / "backup.txt").is_file():
         try:
             record_backup(backup.scratch, repo, backup.backup, options.clock)
-        except OSError:
-            pass
-    # A failed restore raises before the scratch directory is removed.
+        except OSError as err:
+            message = f"cannot write backup.txt in {backup.scratch}; original kept at {backup.backup}: {err}"
+            record_failure = RecordError(message)
+    # A failed restore names the retained backup and takes precedence over a
+    # record failure; it raises before the scratch directory is removed.
     restore_committed_lockfile(backup.lockfile, backup.backup, options.copy)
+    if record_failure is not None:
+        raise record_failure
     shutil.rmtree(backup.scratch, ignore_errors=True)
 
 
@@ -352,9 +360,8 @@ class Collaborators:
 def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int:
     """Run the check for ``repo``, reporting to ``streams``'s out and err.
 
-    Returns ``0`` on success, ``2`` for a manifest or toolchain problem, ``1``
-    for a failed command, ``3`` for a lockfile recovery failure, and ``4`` for
-    a held repository lock.
+    Returns 0 (success), 1 (command failure), 2 (manifest/toolchain),
+    3 (recovery or record failure), or 4 (repository locked).
     """
     out, err = streams
     try:
@@ -373,20 +380,13 @@ def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int
     except CommandStartError as err_obj:
         err.write(f"msrv_check: {err_obj}\n")
         return 1
-    except (RestoreError, RemovalError) as err_obj:
+    except (RestoreError, RecordError, RemovalError) as err_obj:
         err.write(f"msrv_check: {err_obj}\n")
         return 3
     except RepoBusyError as err_obj:
         err.write(f"msrv_check: {err_obj}\n")
         return 4
-    if compiler.declared:
-        out.write(f"msrv_check: using the declared package.rust-version {compiler.version}\n")
-    else:
-        out.write(
-            f"msrv_check: no package.rust-version is declared; using the pinned channel "
-            f"{compiler.version} from rust-toolchain.toml (fresh-resolution build, "
-            f"not a declared minimum supported Rust version)\n"
-        )
+    out.write(compiler_report(compiler))
     out.write("msrv_check: built every target and feature against a fresh lockfile; Cargo.lock restored\n")
     return 0
 

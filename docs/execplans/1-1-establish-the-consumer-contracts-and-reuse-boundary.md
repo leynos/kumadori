@@ -6,16 +6,17 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: COMPLETE (`EP-M1`–`EP-M5` are complete; the CodeRabbit review findings,
-the CodeScene code-health findings, the pre-merge documentation warning, and
-the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
-CI runs 51902794908 on `864aa52`, 51921752842 on `2bd34be`, 51936000941 on
+the CodeScene code-health findings, the pre-merge documentation warning, the
+CodeRabbit ExecPlan completeness assessment findings, and the pre-merge Unit
+Architecture error and assessment follow-up findings are repaired; hosted CI
+runs 51902794908 on `864aa52`, 51921752842 on `2bd34be`, 51936000941 on
 `f64cf81`, 51939841307 on `a9d4a75`, 51942087425 on `cf5df10`, 51943998581 on
-`f200dfa`, and 51946841791 on `2e66d80` passed `build-test`,
-`Fresh-resolution build`, and the hosted CodeScene check; the maintainer's
-instruction of 2026-12-26 accepted ADR 0001 (`D50`), the ADR reads `Accepted`,
-roadmap tasks 1.1.1 and 1.1.2 are ticked, and the recorded tolerance counts are
-code 9,602 net lines, 108 non-ExecPlan files, configuration 102 of 180, and
-documentation 798 of 800 with `src/` unchanged)
+`f200dfa`, 51946841791 on `2e66d80`, and 51972900473 on `5c840a3` passed
+`build-test`, `Fresh-resolution build`, and the hosted CodeScene check; the
+maintainer's instruction of 2026-12-26 accepted ADR 0001 (`D50`), the ADR reads
+`Accepted`, roadmap tasks 1.1.1 and 1.1.2 are ticked, and the recorded
+tolerance counts are code 9,612 net lines, 108 non-ExecPlan files,
+configuration 102 of 180, and documentation 800 of 800 with `src/` unchanged)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -481,6 +482,17 @@ separately from passes.
   guides qualify the unhandled-signal guarantee and link to recovery, and the
   plan's recovery guidance preserves uncommitted changes. Full local gates pass
   on the repair head.
+- [x] (2026-12-26 18:40Z) CodeRabbit formal re-check and pre-merge assessment
+  follow-up on `5c840a3` repaired (`D58`): `eval` chains count only leading
+  words of a command segment and an `echo` argument control rejects argument
+  words, `CheckedCase::input` returns a named `Result` with the test
+  propagating it, `_settle_lockfile` raises a typed `RecordError` on a failed
+  `backup.txt` record after still restoring a valid lockfile while a restore
+  failure keeps precedence, and `compiler_report` moves the compiler wording
+  out of `run_check`; the restore tests inject the clock failure and assert the
+  typed errors and restore outcomes, the guides and comments describe the
+  record failure, and the plan records the Unit Architecture fix and counts.
+  Full local gates pass on the repair head.
 
 ## Surprises & discoveries
 
@@ -1038,7 +1050,12 @@ separately from passes.
   same counting commands give code 9,602 net lines, 108 non-ExecPlan files,
   configuration 102 of 180, and documentation 798 of 800; `src/` is still
   unchanged. The code request rises to 9,602, the file request stays 108, and
-  the documentation request stays within 800.
+  the documentation request stays within 800. Twenty-second addendum after the
+  formal re-check and pre-merge Unit Architecture repair (`D58`): the same
+  counting commands give code 9,612 net lines, 108 non-ExecPlan files,
+  configuration 102 of 180, and documentation 800 of 800; `src/` is still
+  unchanged. The code request rises to 9,612, the file request stays 108, and
+  the documentation request returns to 800 of 800 without an exception.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1523,6 +1540,32 @@ separately from passes.
   102 of 180, and documentation 798 of 800 with `src/` unchanged; the code
   tolerance extends to 9,602, the file request stays 108, and documentation
   stays within 800. Date/Author: 2026-12-26, implementing agent.
+- D58. Decision (CodeRabbit formal re-check and pre-merge assessment repair on
+  `5c840a3`): address the findings of formal re-check 8097534104, assessment
+  8097597449, and reconciliation 8097631161. (1) In
+  `tests/corpus_contract/corpus_preconditions.rs`, `has_eval_nesting_at_limit`
+  counts only the leading `eval` words of each command segment delimited by `;`,
+  `&`, and `|`, and the weaker-input test adds an `echo` argument control so
+  words passed as arguments are rejected as a chain. (2) `CheckedCase::input`
+  returns `Result<&str, String>` with errors naming the case, input file, or
+  encoding, and the committed-input test propagates it as a `Result` test
+  without `expect` in the helper. (3) In `scripts/msrv_check.py`,
+  `_settle_lockfile` catches a retry `record_backup` `OSError` into a typed
+  `RecordError` naming the scratch directory and the original backup, still
+  restores a valid lockfile, then raises `RecordError` before scratch cleanup
+  so the backup is retained; a restore `RestoreError` raises first and names
+  the retained backup, so a record failure cannot hide it; `run_check` maps
+  `RecordError` to exit `3`, and `compiler_report` extracts the compiler report
+  wording from `run_check`. The restore suite gains a record-failure recovery
+  case and its failure path, and a typed-error test with restore precedence,
+  including a restore that still returns the committed bytes; the guides,
+  `Makefile`, and `ci.yml` describe the visible record failure and restore
+  precedence. The twenty-second D29 addendum records code 9,612 net lines, 108
+  non-ExecPlan files, configuration 102 of 180, and documentation 800 of 800
+  with `src/` unchanged; the code tolerance extends to 9,612, the file request
+  stays 108, and documentation stays within 800. Hosted run 51972900473 on
+  `5c840a3` passed `build-test`, `Fresh-resolution build`, and the hosted
+  CodeScene check. Date/Author: 2026-12-26, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1540,27 +1583,28 @@ reference, and Q4 cite the accepted boundary while leaving GAP1, GAP6, and Q4
 open on the format. `make all`, `make audit`, `make msrv`, `make markdownlint`,
 `make nixie`, and hosted CI runs 51902794908 on `864aa52`, 51921752842 on
 `2bd34be`, 51936000941 on `f64cf81`, 51939841307 on `a9d4a75`, 51942087425 on
-`cf5df10`, 51943998581 on `f200dfa`, and 51946841791 on `2e66d80` pass; earlier
-hosted runs 51690323513 on `2ecdf7b`, 51693272573 on `a8b138d`, 51708906097 on
-`ef56c80`, and the CodeScene repair checks passed too (`D32`). The
-`User-Facing Documentation` pre-merge warning is repaired in `D33`. The
-tolerance exposures are recorded in `D21`, `D22`, `D29`, `D32`, and `D33`,
-settled in `D51`, extended in `D52` to code 9,328 net lines and 108
+`cf5df10`, 51943998581 on `f200dfa`, 51946841791 on `2e66d80`, and 51972900473
+on `5c840a3` pass; earlier hosted runs 51690323513 on `2ecdf7b`, 51693272573 on
+`a8b138d`, 51708906097 on `ef56c80`, and the CodeScene repair checks passed too
+(`D32`). The `User-Facing Documentation` pre-merge warning is repaired in
+`D33`. The tolerance exposures are recorded in `D21`, `D22`, `D29`, `D32`, and
+`D33`, settled in `D51`, extended in `D52` to code 9,328 net lines and 108
 non-ExecPlan files, extended in `D53` to code 9,409 net lines and 108
 non-ExecPlan files, extended in `D54` to code 9,465 net lines, 108 non-ExecPlan
 files, and documentation 804 (extending the 800-line budget by 4), brought back
 within the budget at documentation 800 of 800 by `D55`, with the `proptest`
 explanation restored within that budget by `D56`, extended in `D57` to code
 9,602 net lines, 108 non-ExecPlan files, and documentation 798 of 800,
-configuration 102 of 180, and `src/` unchanged. No discovery contradicts
-`docs/terms-of-reference.md`, `docs/kumadori-design.md`, or the ADR; each
-correction to a planning-time assumption and each gate surprise is recorded in
-`Surprises & discoveries`. Retrospective lesson: the acceptance instruction was
-given in conversation and recorded without a pull-request comment, as `D6`
-required; the steps that consumed most of the review cycle were repeated
-pre-merge documentation and script-guidance repairs, which a single
-reconciliation pass against the guides would have found earlier. The plan is
-`COMPLETE`.
+configuration 102 of 180, and extended in `D58` to code 9,612 net lines, 108
+non-ExecPlan files, and documentation 800 of 800, configuration 102 of 180, and
+`src/` unchanged. No discovery contradicts `docs/terms-of-reference.md`,
+`docs/kumadori-design.md`, or the ADR; each correction to a planning-time
+assumption and each gate surprise is recorded in `Surprises & discoveries`.
+Retrospective lesson: the acceptance instruction was given in conversation and
+recorded without a pull-request comment, as `D6` required; the steps that
+consumed most of the review cycle were repeated pre-merge documentation and
+script-guidance repairs, which a single reconciliation pass against the guides
+would have found earlier. The plan is `COMPLETE`.
 
 ## Context and orientation
 
@@ -2548,8 +2592,9 @@ The maintainer settled these on 2026-12-24 and 2026-12-26. Each is recorded in
    repairs (`D52`, `D53`), and to 9,465 and 108 by the pre-merge Unit
    Architecture repair (`D54`), with documentation 804 at `D54`, 800 of 800 from
    `D55` onward, the `proptest` explanation restored within that budget by
-   `D56`, and code 9,602 with documentation 798 of 800 after the formal review
-   repair (`D57`).
+   `D56`, code 9,602 with documentation 798 of 800 after the formal review
+   repair (`D57`), and code 9,612 with documentation 800 of 800 after the
+   formal re-check and pre-merge Unit Architecture repair (`D58`).
 
 The maintainer alone must still decide or do the following.
 
@@ -2583,15 +2628,16 @@ fixtures or test parameters, so no temporary defect is ever applied to the
 working tree. `scripts/check-boundary.sh` leaves only ignored lockfiles behind.
 `make msrv` attempts to restore the committed `Cargo.lock` after every run,
 pass or fail (`D38`, `D39`, `D40`, `D42`). If the repository path cannot be
-restored or the restore copy is interrupted, the script retains the backup
-directory, names it, and exits `3`, leaving any generated or partial lockfile
-at the repository path; if no lockfile was committed and the generated one
-cannot be removed, the error names the file and exits `3` with no backup. A run
-holds an exclusive advisory lock on the repository directory for the whole
-move-resolve-build-restore sequence (`D45`), so a concurrent run for the same
-repository is refused with exit `4` before it checks or changes `Cargo.lock`,
-and the kernel releases the lock when the holder exits or is killed. Recovery
-depends on when the interruption happens.
+restored or the restore copy is interrupted, or the retry that writes
+`backup.txt` fails (`D58`), the script retains the backup directory, names it,
+and exits `3`, leaving any generated or partial lockfile at the repository
+path; a failed restore is reported first when both fail; if no lockfile was
+committed and the generated one cannot be removed, the error names the file and
+exits `3` with no backup. A run holds an exclusive advisory lock on the
+repository directory for the whole move-resolve-build-restore sequence (`D45`),
+so a concurrent run for the same repository is refused with exit `4` before it
+checks or changes `Cargo.lock`, and the kernel releases the lock when the
+holder exits or is killed. Recovery depends on when the interruption happens.
 
 - A `KeyboardInterrupt` raised after the move, during setup or in the build
   runner before restoration starts, is followed by a normal restore: the
@@ -2609,10 +2655,13 @@ depends on when the interruption happens.
   backup. Delivered after successful restoration and the backup cleanup, the
   repository file is restored and no backup remains. On POSIX `tempfile` tries
   `TMPDIR`, `TEMP`, and `TMP` first, then `/tmp`, `/var/tmp`, and `/usr/tmp`,
-  and finally the current working directory (`D43`).
-  `git status --ignored --porcelain Cargo.lock` shows the missing or replaced
-  file. A complete backup carries a `backup.txt` beside `Cargo.lock` with these
-  lines:
+  and finally the current working directory (`D43`). If the record retry in
+  `_settle_lockfile` fails (`D58`), `RecordError` is raised before the scratch
+  directory is removed, so the directory also remains without `backup.txt`
+  after restoration succeeds; a restore failure is reported first when both
+  fail. `git status --ignored --porcelain Cargo.lock` shows the missing or
+  replaced file. A complete backup carries a `backup.txt` beside `Cargo.lock`
+  with these lines:
 
   ```text
   repository: <resolved repository path>
@@ -2952,3 +3001,14 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   9,602 net lines, 108 non-ExecPlan files, configuration 102 of 180, and
   documentation 798 of 800. No requirement, milestone, or milestone order
   changed.
+- 2026-12-26: Repaired the CodeRabbit formal re-check and pre-merge Unit
+  Architecture findings on `5c840a3` (`D58`). The `eval` chain counts only the
+  leading words of a command segment and an `echo` argument control rejects
+  argument words; `CheckedCase::input` returns a named `Result` propagated by
+  the test; `_settle_lockfile` raises a typed `RecordError` after restoring a
+  valid lockfile while a restore failure keeps precedence, and
+  `compiler_report` extracts the compiler wording from `run_check`. The guides,
+  comments, and restore tests describe and inject the record failure. The
+  twenty-second D29 addendum records code 9,612 net lines, 108 non-ExecPlan
+  files, configuration 102 of 180, and documentation 800 of 800. No
+  requirement, milestone, or milestone order changed.
