@@ -98,6 +98,12 @@ interpolated across changed lengths. Each repeated fixture marker has its own
 ordinal and authored extent. The test rejects duplicate or swapped ordinals and
 an incorrect extent. Production occurrence issuance remains a V1 obligation.
 
+The compile-time check uses `static_assertions` 1.1.0 to require pairwise
+distinct byte, scalar, and UTF-16 types. Aliasing two units fails compilation
+in the test target. This checks the private type invariant without nested
+builds or snapshots of compiler diagnostics. The runtime control explicitly
+casts the wrong count and requires the measured checker to reject it.
+
 ## Reproduction
 
 The five text fixtures copy the corresponding shell files from the
@@ -129,6 +135,7 @@ cd tools/coordinates
 export RUSTFLAGS='-D warnings'
 cargo +1.93.0 fetch --locked
 cargo +1.93.0 test --locked --offline --release
+python3 -m unittest -v
 cargo +nightly-2026-11-10 check --locked --offline
 cargo +1.93.0 build --locked --offline --release
 cp target/release/coordinate-spike target/release/timed
@@ -150,10 +157,10 @@ through both other units. Retained bytes count vector capacity only. Linux
 `VmHWM` covers the timed process including setup. The entrypoint uses `cap-std`
 4.0.3 to read process statistics after timing. A separate `stats_alloc` build
 counts first-call allocations, reallocations, and allocated bytes. Instrumented
-timings are discarded. The Python driver was exercised across all cases and has
-no separate unit suite. The total includes validation, construction, uncached
-tokenization, both endpoint checks per token, and parsing, with early exit on
-encoding or syntax errors.
+timings are discarded. Python unit tests check phase selection, pairing,
+fixture size agreement, and throughput conversion. The total includes
+validation, construction, uncached tokenization, both endpoint checks per
+token, and parsing, with early exit on encoding or syntax errors.
 
 The total is the end-to-end cost of the available source analysis probe.
 Kumadori's [library](../src/lib.rs) has only a greeting. Issue 23's production
@@ -167,9 +174,9 @@ of 132 configurations in shuffled order (seed 23). Measurements used release
 Rust 1.93.0 on Linux x86-64, AMD Ryzen 9 3900, logical CPU 3, with shared host
 load averaging about ten over one minute. The locked experimental binary also
 passed a compile check with Netsuke's `nightly-2026-11-10`. Diapason's 1.93.0
-ran 48 tests on Linux. These checks cover the candidate feature set on the two
-compilers. Full consumer dependency graphs, native Windows execution, AArch64,
-and Apple hardware remain unmeasured.
+ran 56 Rust tests on Linux. Three Python tests covered the driver. These checks
+cover the candidate feature set on the two compilers. Full consumer dependency
+graphs, native Windows execution, AArch64, and Apple hardware remain unmeasured.
 
 The tracked CSV has 924 data rows. Its SHA-256 digest is
 `34674da26cef148d081afa5b75ba0758cc5e0f696f74b96ace82309feb074624`. From the

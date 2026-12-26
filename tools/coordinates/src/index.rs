@@ -202,3 +202,50 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod checks {
+    //! Guard the concrete fast path and lookup error propagation.
+    use super::*;
+    static_assertions::assert_type_ne_all!(Byte, Scalar, Units);
+
+    #[test]
+    fn ascii_block() {
+        let text = "0123456789abcdef😀";
+        assert_eq!(
+            classify(text, Layout::Ascii),
+            Some(Point {
+                byte: Byte(16),
+                scalar: Scalar(16),
+                units: Units(16)
+            }),
+            "ASCII prefix must use the block path"
+        );
+        assert_eq!(
+            classify(&text[1..], Layout::Ascii),
+            None,
+            "mixed block must fall back"
+        );
+    }
+
+    #[test]
+    fn invalid_lookup() {
+        let mut map = Index::build("😀abcd", Layout::Dense);
+        assert_eq!(
+            crate::lookup(&map, &[5]),
+            Ok(()),
+            "valid position must pass"
+        );
+        assert_eq!(
+            crate::lookup(&map, &[2]),
+            Err("preselected character boundary"),
+            "split scalar must reject"
+        );
+        map.points[2].scalar = Scalar(5);
+        assert_eq!(
+            crate::lookup(&map, &[5]),
+            Err("coordinate round trip failed"),
+            "corrupt checkpoint must reject"
+        );
+    }
+}

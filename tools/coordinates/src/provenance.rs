@@ -294,3 +294,45 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod properties {
+    //! Exercise arbitrary marker counts, Unicode substitutions and coverage gaps.
+    use proptest::prelude::*;
+
+    use super::*;
+
+    #[test]
+    fn partitions_and_occurrences() {
+        let mut runner = proptest::test_runner::TestRunner::deterministic();
+        let data = (
+            prop::collection::vec("[a-z界]{1,6}", 1..12),
+            "[a-zé😀]{1,10}",
+            any::<usize>(),
+        );
+        runner
+            .run(&data, |(parts, replacement, seed)| {
+                let text = parts.join(MARKER);
+                let source = Document(AUTHORED, Index::build(&text, Layout::Sparse));
+                let mut view = compose(&text, Stage::Analysis, &replacement);
+                let accepts =
+                    |v: &View| checked_view(&source, v, &replacement, Layout::Sparse).is_ok();
+                prop_assert!(accepts(&view));
+                let index = seed % view.regions.len();
+                let removed = view.regions.remove(index);
+                prop_assert!(!accepts(&view));
+                view.regions.insert(index, removed);
+                prop_assert!(accepts(&view));
+                if let Some(Region(_, Origin::Marker(n, _))) = view
+                    .regions
+                    .iter_mut()
+                    .find(|r| matches!(r.1, Origin::Marker(..)))
+                {
+                    *n = MarkerOrdinal(parts.len());
+                    prop_assert!(!accepts(&view));
+                }
+                Ok(())
+            })
+            .expect("complete ordered relations must reject coverage and ordinal defects");
+    }
+}

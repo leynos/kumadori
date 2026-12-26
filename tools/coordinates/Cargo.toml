@@ -16,5 +16,6 @@ wide = "0.7.33"
 stats_alloc = {version = "0.1.10", optional = true}
 
 [dev-dependencies]
+static_assertions = "1.1.0"
 rstest = "0.26.1"
 proptest = "1.9.0"
