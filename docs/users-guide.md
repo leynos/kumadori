@@ -10,8 +10,8 @@ validation tooling. For intended behaviour and its limits, read the
 ## Supported Rust version
 
 A project that depends on the `kumadori` library needs Rust 1.89 or newer, as
-`rust-version` in `Cargo.toml` declares. Building this repository itself uses the
-toolchain that `rust-toolchain.toml` pins.
+`rust-version` in `Cargo.toml` declares. Building this repository itself uses
+the toolchain that `rust-toolchain.toml` pins.
 
 ## First steps after rendering
 
