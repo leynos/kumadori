@@ -78,7 +78,10 @@ path on standard error, and exits `3`, so the only copy of a local lockfile
 change is never lost; a generated or partial `Cargo.lock` can remain at the
 repository path alongside the backup. When no lockfile was committed and the
 generated one cannot be removed, the script names the file left behind and exits
-`3`; there is no backup to retain. It drops any inherited `RUSTFLAGS`,
+`3`; there is no backup to retain. A run holds an exclusive advisory lock on
+the repository directory, so a concurrent run for the same repository is
+refused with exit `4` before it changes `Cargo.lock`; the kernel releases the
+lock when the holder exits or is killed. It drops any inherited `RUSTFLAGS`,
 `CARGO_ENCODED_RUSTFLAGS`, and compiler override so the repository's own Cargo
 configuration and the chosen compiler are used. The compiler is the declared
 `package.rust-version` when the manifest declares one. Kumadori declares none

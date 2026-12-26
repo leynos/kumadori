@@ -118,7 +118,9 @@ in its error, and exits `3`; a generated or partial `Cargo.lock` can remain at
 the repository path alongside that backup, so recover the committed bytes from
 the named backup. If no lockfile was committed and the generated one cannot be
 removed, the error names the file left behind and exits `3`; there is no backup
-because none existed.
+because none existed. A run holds an exclusive lock on the repository
+directory, so a second `make msrv` started while one is running exits `4`
+without changing `Cargo.lock`.
 
 ### Migrate an existing project
 
@@ -184,8 +186,9 @@ The generated `Makefile` exposes these public targets:
   path the error names, a generated or partial `Cargo.lock` can remain at the
   repository path, and the command exits `3`. If no lockfile was committed and
   the generated one cannot be removed, the error names the file left behind and
-  exits `3` with no backup. It needs the registry, so it is not part of
-  `make all` and runs in the non-required `msrv` CI job
+  exits `3` with no backup. A second run started while one is in progress is
+  refused with exit `4` before it changes `Cargo.lock`. It needs the registry,
+  so it is not part of `make all` and runs in the non-required `msrv` CI job
   (`Fresh-resolution build`).
 - `make install-build-tools` installs the pinned `mold` release, verified
   against `tools/mold/SHA256SUMS`, and the pinned toolchain.
@@ -220,8 +223,10 @@ The generated `Makefile` exposes these public targets:
   generated but tracked output: commit it alongside the rest of the project.
 - `make nixie` validates Mermaid diagrams.
 
-Install `clang`, `lld`, `mold`, `python3`, `cargo-audit`, and `cargo-deny`
-before running the full generated workflow locally on Linux.
+Install `clang`, `lld`, `mold`, `python3`, `uv`, `cargo-audit`, and
+`cargo-deny` before running the full generated workflow locally on Linux.
+`make msrv` and `make test-scripts` run through `uv` with Python 3.13
+available, and `make check-boundary` fails without `cargo-deny`.
 
 ### CodeScene coverage
 

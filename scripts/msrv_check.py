@@ -20,7 +20,9 @@ build on the pinned channel, not a test of a declared minimum.
 
 A complete backup is accompanied by ``backup.txt``, naming its repository, run,
 creation time, and digest, so a backup left by a terminating signal can be
-found and verified.
+found and verified. A run holds an exclusive advisory lock on the repository
+directory, so a concurrent run for the same repository is refused with exit
+``4`` before it changes the lockfile.
 
 The check is adapted from ``leynos/pg-embed-setup-unpriv`` (ISC-licensed),
 with the pinned-channel fallback and the compiler report added.
@@ -33,8 +35,10 @@ Examples
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import datetime
+import fcntl
 import hashlib
 import os
 import shutil
@@ -67,18 +71,13 @@ class RemovalError(Exception):
     """Raised when a generated lockfile cannot be removed; there is no backup."""
 
 
+class RepoBusyError(Exception):
+    """Raised when another run already holds the repository's lockfile lock."""
+
+
 @dataclasses.dataclass(frozen=True)
 class Compiler:
-    """The compiler a run uses and why it was chosen.
-
-    Attributes
-    ----------
-    version:
-        The toolchain Cargo is asked for with ``+<version>``.
-    declared:
-        ``True`` when ``package.rust-version`` named the compiler, ``False``
-        when the pinned channel was used instead.
-    """
+    """The compiler a run uses (``version``) and whether it was ``declared``."""
 
     version: str
     declared: bool
@@ -180,11 +179,10 @@ INHERITED_FLAG_VARIABLES: typ.Final = ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS")
 def subprocess_environment(inherited: typ.Mapping[str, str]) -> dict[str, str]:
     """Return a copy of ``inherited`` without overrides, resolver set.
 
-    ``RUSTFLAGS`` and ``CARGO_ENCODED_RUSTFLAGS`` are dropped, not blanked, so
-    the repository's own flags apply, and compiler overrides are dropped
-    because Cargo honours ``RUSTC`` over ``+<version>``. Only
-    ``generate-lockfile`` reads :data:`RESOLVER_VARIABLE`, set for every
-    command.
+    Flag variables are dropped, not blanked, so the repository's own flags
+    apply; compiler overrides are dropped because Cargo honours ``RUSTC``
+    over ``+<version>``. Only ``generate-lockfile`` reads
+    :data:`RESOLVER_VARIABLE`, which is set for every command.
     """
     dropped = (*COMPILER_OVERRIDES, *INHERITED_FLAG_VARIABLES)
     kept = {key: value for key, value in inherited.items() if key not in dropped}
@@ -197,8 +195,7 @@ def make_runner(
 ) -> Runner:
     """Return a :data:`Runner` running commands under the cleaned environment.
 
-    ``execute`` has the shape of :func:`subprocess.run`; tests inject a
-    recorder instead of spawning a process.
+    ``execute`` has :func:`subprocess.run`'s shape; tests inject a recorder.
     """
     environment = subprocess_environment(inherited)
 
@@ -231,8 +228,7 @@ def record_backup(scratch: Path, repo: Path, backup: Path) -> None:
 def remove_generated_lockfile(lockfile: Path) -> None:
     """Remove a generated lockfile when none was committed.
 
-    Raises :class:`RemovalError` naming the file when it cannot be removed;
-    there is no backup to fall back on.
+    Raises :class:`RemovalError` naming the file when it cannot be removed.
     """
     try:
         lockfile.unlink(missing_ok=True)
@@ -259,6 +255,20 @@ def copy_back(lockfile: Path, backup: Path, copy: CopyFile) -> None:
             f"original kept at {backup}"
         )
         raise RestoreError(message) from err
+
+
+@contextlib.contextmanager
+def hold_repository_lock(repo: Path) -> typ.Iterator[None]:
+    """Hold an exclusive advisory lock on ``repo``; the kernel drops it on exit."""
+    fd = os.open(repo, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as err:
+            raise RepoBusyError(f"{repo} is locked by another run; lockfile not changed") from err
+        yield
+    finally:
+        os.close(fd)
 
 
 def restore_lockfile(
@@ -300,38 +310,35 @@ def check_fresh_resolution(
 ) -> Compiler:
     """Build ``repo`` against a lockfile resolved without the committed one.
 
-    The committed ``Cargo.lock`` is moved out of the repository before Cargo
-    runs, so ``generate-lockfile`` cannot reuse its resolution; a complete
-    backup is recorded in ``backup.txt``. Restoration is attempted after every
-    run: byte-identical when the file existed, and absent when it did not. If
-    the destination cannot be restored, the backup directory is left in place
-    and named on the raised :class:`RestoreError`. If no lockfile was committed
-    and the generated one cannot be removed, the raised :class:`RemovalError`
-    names the file that remains. ``runner``, ``reader``, and ``options`` are
-    injected by tests.
+    The committed ``Cargo.lock`` is moved out before Cargo runs, so
+    ``generate-lockfile`` cannot reuse its resolution; a complete backup is
+    recorded in ``backup.txt``. Restoration is attempted after every run:
+    byte-identical when the file existed, absent when it did not. On failure
+    the backup is kept and named on :class:`RestoreError`, or a generated
+    lockfile that cannot be removed is named on :class:`RemovalError`.
     """
     compiler = resolve_compiler(repo, reader)
     lockfile = repo / "Cargo.lock"
-    had_lockfile = lockfile.exists()
-    scratch = Path(tempfile.mkdtemp(prefix="msrv-lockfile-", dir=options.temp_dir))
-    backup = scratch / "Cargo.lock"
-    if had_lockfile:
-        shutil.move(lockfile, backup)
-    try:
+    with hold_repository_lock(repo):
+        had_lockfile = lockfile.exists()
+        scratch = Path(tempfile.mkdtemp(prefix="msrv-lockfile-", dir=options.temp_dir))
+        backup = scratch / "Cargo.lock"
         if had_lockfile:
-            record_backup(scratch, repo, backup)
-        for command in commands_for(compiler.version):
-            runner(command, repo)
-    finally:
-        restored = False
+            shutil.move(lockfile, backup)
         try:
-            restore_lockfile(lockfile, backup, had_lockfile, options.copy)
-            restored = True
+            if had_lockfile:
+                record_backup(scratch, repo, backup)
+            for command in commands_for(compiler.version):
+                runner(command, repo)
         finally:
-            # Delete the backup only after restoration succeeds; an interruption
-            # or failure leaves it as the only complete copy of the lockfile.
-            if restored or not had_lockfile:
-                shutil.rmtree(scratch, ignore_errors=True)
+            restored = False
+            try:
+                restore_lockfile(lockfile, backup, had_lockfile, options.copy)
+                restored = True
+            finally:
+                # Delete the backup only after restoration succeeds.
+                if restored or not had_lockfile:
+                    shutil.rmtree(scratch, ignore_errors=True)
     return compiler
 
 
@@ -353,8 +360,9 @@ def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int
     """Run the check for ``repo``, reporting to ``streams``'s out and err.
 
     Returns ``0`` on success, ``2`` for a manifest or toolchain problem, ``1``
-    for a failed command, and ``3`` when the lockfile cannot be restored or a
-    generated lockfile cannot be removed.
+    for a failed command, ``3`` when the lockfile cannot be restored or a
+    generated lockfile cannot be removed, and ``4`` when another run already
+    holds the repository lock, before anything is changed.
     """
     out, err = streams
     try:
@@ -373,6 +381,9 @@ def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int
     except (RestoreError, RemovalError) as err_obj:
         err.write(f"msrv_check: {err_obj}\n")
         return 3
+    except RepoBusyError as err_obj:
+        err.write(f"msrv_check: {err_obj}\n")
+        return 4
     out.write(f"msrv_check: {compiler.report()}\n")
     out.write("msrv_check: built every target and feature against a fresh lockfile; Cargo.lock restored\n")
     return 0

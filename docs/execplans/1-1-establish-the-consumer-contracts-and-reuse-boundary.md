@@ -8,11 +8,11 @@ be kept up to date as work proceeds.
 Status: BLOCKED (`EP-M1`–`EP-M4` are complete; the CodeRabbit review findings,
 the CodeScene code-health findings, the pre-merge documentation warning, and
 the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
-CI and CodeScene are green on `1058491`; `EP-M5` awaits the maintainer's
+CI and CodeScene are green on `88fca6d`; `EP-M5` awaits the maintainer's
 acceptance instruction for ADR 0001, requested once and not yet given. Three
 maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
 `D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
-code limit to 8,961 net lines and the file tolerance to 107)
+code limit to 9,051 net lines and the file tolerance to 107)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -400,6 +400,13 @@ separately from passes.
   and the working directory. `docs/developers-guide.md` lists `cargo-deny` and
   `uv` with the `uv`/Python 3.13 and pytest/PyYAML pins. Full local gates pass
   on the repair head.
+- [x] (2026-12-25 08:50Z) Eighth CodeRabbit ExecPlan assessment follow-up
+  repaired (`D45`, `D46`): an exclusive advisory lock on the repository
+  directory refuses a concurrent `make msrv` with exit `4` before it changes
+  `Cargo.lock`, with a deterministic regression test for the interleaving and a
+  test that the lock is released after a failed run; the user guide lists `uv`
+  among the prerequisites, and the signal-recovery text states the cases where
+  no complete backup exists. Full local gates pass on the repair head.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -903,6 +910,12 @@ separately from passes.
   counting commands give code 8,961 net lines, 107 non-ExecPlan files,
   configuration 99 of 180, and documentation 773 of 800; `src/` is still
   unchanged. The code request rises to 8,961 and the file request stays 107.
+  Twelfth addendum after the concurrent-run repair (`D45`, `D46`): the same
+  counting commands give code 9,051 net lines, 107 non-ExecPlan files,
+  configuration 99 of 180, and documentation 781 of 800; `src/` is still
+  unchanged. After the repair head is committed the measurement becomes the
+  committed count and the working figure is reconciled against it. The code
+  request rises to 9,051 and the file request stays 107.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1176,6 +1189,38 @@ separately from passes.
   `pyyaml` (6.0.3). Validation: `make fmt`, `make check-fmt`,
   `make markdownlint`, and the full local gate sequence. Date/Author:
   2026-12-25, implementing agent.
+- D45. Decision (eighth assessment follow-up repair, reply 8060108695 on
+  `88fca6d`): serialize `make msrv` runs for one repository. The assessment
+  found that two interleaved runs could lose local `Cargo.lock` changes: run A
+  moved the committed lockfile aside, run B started before a fresh lockfile
+  existed and recorded that none was committed, run A restored the committed
+  bytes and deleted its backup, and run B's cleanup then removed that restored
+  file. `hold_repository_lock` now takes an exclusive non-blocking `flock` on
+  the repository directory for the whole move-resolve-build-restore sequence,
+  and a second run raises `RepoBusyError`, which `run_check` maps to exit `4`
+  before it reads or changes `Cargo.lock`; the kernel releases the lock on exit
+  or kill, so no stale lock file exists to clear.
+  `scripts/tests/test_msrv_restore.py` adds a deterministic regression test: a
+  stand-in runner starts a second `run_check` while the first holds the lock
+  and asserts exit `4`, no command run, no lockfile created, removed, or
+  restored by the refused run, and the committed bytes intact afterwards; a
+  second test asserts the lock is released after a failed run.
+  `scripts/msrv_check.py` is 398 lines, within the limit, after trimming
+  docstrings. The user and developer guides document exit `4`; the plan's
+  `INV-10` obligation names the concurrent-run case. Validation:
+  `make test-scripts` (44 tests), `make fmt`, `make check-fmt`, and the full
+  local gate sequence on the repair head. Date/Author: 2026-12-26, implementing
+  agent.
+- D46. Decision (reconciliation-guidance qualification, reply 8060191421 on
+  `88fca6d`): the reconciliation reply noted that the user guide omits `uv`
+  from its prerequisites and that the terminating-signal guidance states
+  unconditionally that a signal leaves a backup. `docs/users-guide.md` now lists
+  `uv` in the prerequisites, says `make msrv` and `make test-scripts` use `uv`
+  with Python 3.13, and says `make check-boundary` fails without `cargo-deny`.
+  The plan's recovery section now states that a signal delivered before the
+  move leaves `Cargo.lock` in place and no backup, and one delivered between
+  the move and `record_backup` leaves the backup without its `backup.txt`.
+  Date/Author: 2026-12-26, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1463,7 +1508,8 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
   against a lockfile resolved without the committed one, reports which compiler
   it used and whether a `rust-version` was declared, and leaves the committed
   `Cargo.lock` byte-identical whether the build passes, fails, or the resolver
-  fails. Establishes `REQ-RESOLVE`.
+  fails; a concurrent run for the same repository is refused with exit `4`
+  before it changes `Cargo.lock` (`D45`). Establishes `REQ-RESOLVE`.
 - `L-1` (fault detection is exact): for a manifest admissible by construction,
   validation returns `Ok`. For each mutation class, validation of the mutated
   manifest returns exactly the fault set the generator predicted for that
@@ -1572,15 +1618,19 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
   rather than report success (`D38`); a copy failure is injected to assert the
   same, and a generated lockfile that cannot be removed exits `3` naming the
   file with no backup (`D39`); an interrupted copy keeps the backup and exits
-  `3` (`D40`). Domain: build passes; build fails; resolver fails; no
-  `Cargo.lock` to begin with; `rust-version` declared; `rust-version` absent.
-  Artefact: `scripts/msrv_check.py`, `scripts/tests/test_msrv_check.py`, and a
-  `make test-scripts` target that `make all` includes. Evidence: red, a script
-  that does not restore the lockfile fails the failing-build row; green, every
-  row leaves the committed bytes in place. Non-vacuity: the stand-in overwrites
-  `Cargo.lock` with different bytes on every call, so a script that never moved
-  the file aside cannot pass; the stand-in records the compiler it was asked
-  for, so the fallback to the pinned channel is asserted, not assumed.
+  `3` (`D40`); a concurrent run for the same repository is refused with exit
+  `4` without touching `Cargo.lock`, deterministically coordinated by a
+  stand-in runner that starts a second `run_check` while the first holds the
+  lock (`D45`). Domain: build passes; build fails; resolver fails; no
+  `Cargo.lock` to begin with; `rust-version` declared; `rust-version` absent;
+  concurrent run. Artefact: `scripts/msrv_check.py`,
+  `scripts/tests/test_msrv_check.py`, and a `make test-scripts` target that
+  `make all` includes. Evidence: red, a script that does not restore the
+  lockfile fails the failing-build row; green, every row leaves the committed
+  bytes in place. Non-vacuity: the stand-in overwrites `Cargo.lock` with
+  different bytes on every call, so a script that never moved the file aside
+  cannot pass; the stand-in records the compiler it was asked for, so the
+  fallback to the pinned channel is asserted, not assumed.
 
 ### Formal verification decision
 
@@ -2214,8 +2264,12 @@ pass or fail (`D38`, `D39`, `D40`, `D42`). If the repository path cannot be
 restored or the restore copy is interrupted, the script retains the backup
 directory, names it, and exits `3`, leaving any generated or partial lockfile
 at the repository path; if no lockfile was committed and the generated one
-cannot be removed, the error names the file and exits `3` with no backup.
-Recovery depends on when the interruption happens.
+cannot be removed, the error names the file and exits `3` with no backup. A run
+holds an exclusive advisory lock on the repository directory for the whole
+move-resolve-build-restore sequence (`D45`), so a concurrent run for the same
+repository is refused with exit `4` before it checks or changes `Cargo.lock`,
+and the kernel releases the lock when the holder exits or is killed. Recovery
+depends on when the interruption happens.
 
 - A `KeyboardInterrupt` raised by the build runner, before restoration
   starts, is followed by a normal restore: the committed file is back, the
@@ -2225,8 +2279,11 @@ Recovery depends on when the interruption happens.
   `RestoreError` whose message names the retained backup directory; copy the
   local bytes back from its `Cargo.lock` file, then remove the directory.
 - A signal that terminates the process without running the handler (`SIGTERM`,
-  `SIGKILL`) leaves the backup in an `msrv-lockfile-*` directory created by
-  `tempfile.mkdtemp`. On POSIX `tempfile` tries `TMPDIR`, `TEMP`, and `TMP`
+  `SIGKILL`) after the committed lockfile was moved leaves it in an
+  `msrv-lockfile-*` directory created by `tempfile.mkdtemp`; one delivered
+  before the move leaves `Cargo.lock` in place and no backup, and one delivered
+  between the move and `record_backup` leaves the backup without its
+  `backup.txt` (`D46`). On POSIX `tempfile` tries `TMPDIR`, `TEMP`, and `TMP`
   first, then `/tmp`, `/var/tmp`, and `/usr/tmp`, and finally the current
   working directory (`D43`). `git status --ignored --porcelain Cargo.lock`
   shows the missing or replaced file. A complete backup carries a `backup.txt`

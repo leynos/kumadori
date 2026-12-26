@@ -101,6 +101,35 @@ class InterruptedRunner(ResolvingRecorder):
             raise KeyboardInterrupt
 
 
+class FailingCheck(ResolvingRecorder):
+    """A runner whose locked check fails, as a failing build would."""
+
+    def __call__(self, command: list[str], repo: Path) -> None:
+        """Resolve the lockfile, then fail the check."""
+        super().__call__(command, repo)
+        if "check" in command:
+            raise msrv_check.subprocess.CalledProcessError(1, command)
+
+
+class WhileResolving(ResolvingRecorder):
+    """A runner that acts while Cargo.lock is moved aside and the lock is held."""
+
+    def __init__(self, during: typ.Callable[[Path], None]) -> None:
+        """Remember the action to run once, on ``generate-lockfile``."""
+        self.during = during
+        self.lockfile_seen: list[bool] = []
+        self.ran = False
+
+    def __call__(self, command: list[str], repo: Path) -> None:
+        """Act between the move and the resolve, then let the resolve happen."""
+        if "generate-lockfile" in command and not self.ran:
+            self.ran = True
+            self.lockfile_seen.append((repo / "Cargo.lock").exists())
+            self.during(repo)
+            self.lockfile_seen.append((repo / "Cargo.lock").exists())
+        super().__call__(command, repo)
+
+
 @dataclasses.dataclass(frozen=True)
 class CopyCase:
     """A failing or interrupted copy and the destination state it leaves."""
@@ -246,3 +275,53 @@ def test_a_recovery_failure_exits_with_three(
     assert ("original kept at" in err.getvalue()) is case.committed, (
         "a backup is named only when a committed lockfile existed"
     )
+
+
+def test_a_concurrent_run_is_refused_before_it_changes_the_lockfile(
+    tmp_path: Path, scratch_parent: Path
+) -> None:
+    """A second run for the same repository exits 4 and leaves Cargo.lock alone."""
+    repo = make_repo(tmp_path)
+    out, err = io.StringIO(), io.StringIO()
+    statuses: list[int] = []
+
+    def fail_if_run(_command: list[str], _repo: Path) -> None:
+        raise AssertionError("a refused run must not run any command")
+
+    def run_a_second_check(same_repo: Path) -> None:
+        collaborators = msrv_check.Collaborators(runner=fail_if_run, temp_dir=scratch_parent)
+        statuses.append(msrv_check.run_check(same_repo, collaborators, (out, err)))
+
+    runner = WhileResolving(run_a_second_check)
+    first = msrv_check.Collaborators(runner=runner, temp_dir=scratch_parent)
+    status = msrv_check.run_check(repo, first, (io.StringIO(), io.StringIO()))
+
+    assert status == 0, "the first run must succeed"
+    assert statuses == [4], "the concurrent run must be refused with exit 4"
+    assert "locked by another run" in err.getvalue(), "the refusal must name the lock"
+    assert runner.lockfile_seen == [False, False], (
+        "the refused run must not create, remove, or restore Cargo.lock"
+    )
+    assert (repo / "Cargo.lock").read_text() == "committed\n", (
+        "the first run must restore the committed lockfile"
+    )
+    assert not list(scratch_parent.iterdir()), "no scratch backup may remain"
+
+
+def test_a_failed_run_releases_the_repository_lock(
+    tmp_path: Path, scratch_parent: Path
+) -> None:
+    """After the lock holder exits, the next run can take the lock and work."""
+    repo = make_repo(tmp_path)
+    options = msrv_check.RestoreOptions(temp_dir=scratch_parent)
+
+    with pytest.raises(msrv_check.subprocess.CalledProcessError):
+        msrv_check.check_fresh_resolution(repo, FailingCheck(), options=options)
+
+    runner = ResolvingRecorder()
+    msrv_check.check_fresh_resolution(repo, runner, options=options)
+
+    assert (repo / "Cargo.lock").read_text() == "committed\n", (
+        "the next run must restore the committed lockfile"
+    )
+    assert not list(scratch_parent.iterdir()), "no scratch backup may remain"
