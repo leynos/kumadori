@@ -261,6 +261,39 @@ mod cases {
 mod measurement_tests {
     //! Exercise measurement phases and the Linux memory observation boundary.
     use super::*;
+    #[test]
+    fn rejects_short_index() {
+        let index = Index::build("x", Layout::Sparse);
+        assert_eq!(
+            parse("echo é", Some(&index)),
+            Err("Brush supplied an invalid span"),
+            "token locations exceed the supplied index"
+        );
+    }
+
+    #[rstest::rstest]
+    #[case::whole(0, 3, true)]
+    #[case::eof(3, 3, true)]
+    #[case::reversed(3, 2, false)]
+    #[case::past_end(0, 4, false)]
+    #[case::split_start(1, 3, false)]
+    #[case::split_end(0, 1, false)]
+    fn token_span(#[case] start: usize, #[case] end: usize, #[case] valid: bool) {
+        let position = |byte_offset| brush_parser::SourcePosition {
+            byte_offset,
+            ..Default::default()
+        };
+        let span = brush_parser::SourceSpan {
+            start: position(start).into(),
+            end: position(end).into(),
+        };
+        assert_eq!(
+            check_span(&Index::build("éx", Layout::Sparse), &span),
+            valid,
+            "unexpected acceptance for {start}..{end}"
+        );
+    }
+
     #[rstest::rstest]
     fn valid_phases(#[values("build", "parse", "lookup")] phase: &str) {
         assert_eq!(
