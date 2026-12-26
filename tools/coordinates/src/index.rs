@@ -23,10 +23,18 @@ impl Point {
         self.units += ch.len_utf16();
     }
 
-    fn ascii(&mut self, count: usize) {
-        self.byte += count;
-        self.scalar += count;
-        self.units += count;
+    /// Advance only complete blocks within the remaining offset budget.
+    fn step(&mut self, rest: &str, layout: Layout, budget: Offset) -> Option<()> {
+        if let Some(delta) =
+            classify(rest, layout).filter(|d| budget.position(*d) <= budget.value())
+        {
+            self.byte += delta.byte;
+            self.scalar += delta.scalar;
+            self.units += delta.units;
+        } else {
+            self.advance(rest.chars().next()?);
+        }
+        Some(())
     }
 }
 
@@ -36,15 +44,36 @@ pub(super) struct Index<'a> {
     layout: Layout,
 }
 
-/// Count ASCII bytes up to the first high bit, leaving short tails for scalar decoding.
-fn ascii_prefix(bytes: &[u8], layout: Layout) -> usize {
-    let Some(block) = bytes.first_chunk::<16>() else {
-        return 0;
-    };
+/// Count starts and supplementary scalars in a validated, boundary-aligned prefix.
+fn classify(text: &str, layout: Layout) -> Option<Point> {
+    let bytes = text.as_bytes().first_chunk::<16>()?;
     match layout {
-        Layout::Ascii if block.is_ascii() => 16,
-        Layout::Vector => u8x16::from(*block).move_mask().trailing_zeros().min(16) as usize,
-        _ => 0,
+        Layout::Ascii if bytes.is_ascii() => Some(Point {
+            byte: 16,
+            scalar: 16,
+            units: 16,
+        }),
+        Layout::Vector => Some(vector_counts(text, u8x16::from(*bytes))),
+        _ => None,
+    }
+}
+
+/// Mask off an incomplete final scalar so the next block starts at its lead.
+fn vector_counts(text: &str, lanes: u8x16) -> Point {
+    let byte = text.floor_char_boundary(16);
+    let active = (1_i32 << byte) - 1;
+    let continuation = (lanes & u8x16::splat(0xc0))
+        .cmp_eq(u8x16::splat(0x80))
+        .move_mask();
+    let supplementary = (lanes & u8x16::splat(0xf8))
+        .cmp_eq(u8x16::splat(0xf0))
+        .move_mask();
+    let scalar = byte - (continuation & active).count_ones() as usize;
+    let units = scalar + (supplementary & active).count_ones() as usize;
+    Point {
+        byte,
+        scalar,
+        units,
     }
 }
 
@@ -55,11 +84,9 @@ impl<'a> Index<'a> {
         let mut cursor = Point::default();
         while cursor.byte < text.len() {
             let rest = &text[cursor.byte..];
-            let skip = ascii_prefix(rest.as_bytes(), layout).min(64 - cursor.scalar % 64);
-            if skip > 0 {
-                cursor.ascii(skip);
-            } else if let Some(ch) = rest.chars().next() {
-                cursor.advance(ch);
+            let budget = Offset::Scalar(64 - cursor.scalar % 64);
+            if cursor.step(rest, layout, budget).is_none() {
+                break;
             }
             if matches!(layout, Layout::Dense) || cursor.scalar.is_multiple_of(64) {
                 points.push(cursor);
@@ -72,11 +99,8 @@ impl<'a> Index<'a> {
         }
     }
 
-    /// Only the provenance tests need access to the underlying text.
-    #[cfg(test)]
-    pub(super) fn slice(&self, range: std::ops::Range<usize>) -> Option<&str> {
-        self.text.get(range)
-    }
+    /// Check copied regions against the original text.
+    pub(super) fn text(&self) -> &str { self.text }
 
     /// For example, an empty source has length zero.
     pub(super) fn len(&self) -> usize { self.text.len() }
@@ -106,12 +130,7 @@ impl<'a> Index<'a> {
                 return Some(p);
             }
             let rest = &self.text[p.byte..];
-            let skip = ascii_prefix(rest.as_bytes(), self.layout).min(remaining);
-            if skip > 0 {
-                p.ascii(skip);
-            } else {
-                p.advance(rest.chars().next()?);
-            }
+            p.step(rest, self.layout, offset.with_value(remaining))?;
         }
         None
     }
@@ -125,6 +144,14 @@ pub(super) enum Offset {
 }
 
 impl Offset {
+    fn with_value(self, n: usize) -> Self {
+        match self {
+            Self::Byte(_) => Self::Byte(n),
+            Self::Scalar(_) => Self::Scalar(n),
+            Self::Units(_) => Self::Units(n),
+        }
+    }
+
     fn value(self) -> usize {
         match self {
             Self::Byte(n) | Self::Scalar(n) | Self::Units(n) => n,
@@ -137,5 +164,24 @@ impl Offset {
             Self::Scalar(_) => p.scalar,
             Self::Units(_) => p.units,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Check the mask directly so falling back for every mixed block fails.
+    use super::*;
+    #[test]
+    fn mixed_vector_excludes_split_scalar() {
+        let text = "😀界é😀a😀";
+        assert_eq!(
+            classify(text, Layout::Vector),
+            Some(Point {
+                byte: 14,
+                scalar: 5,
+                units: 7
+            }),
+            "count complete leads and supplementary scalars"
+        );
     }
 }
