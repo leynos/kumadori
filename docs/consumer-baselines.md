@@ -407,7 +407,10 @@ minimum supported Rust version (MSRV) unless it also exposes a library surface.
 The compiler mismatch is therefore not an obstacle to a Polonius-dependent
 core. Diapason's move is work in `leynos/vtcode`, outside this plan, and is a
 prerequisite of the Diapason harness in task 1.2.3. Kumadori's own
-`rust-version`, as a library, remains for task 1.2.1.
+`rust-version`, as a library, remains for task 1.2.1. Main later declared
+`rust-version = "1.89"` and a fresh-consumer check in `0a74410` (PR #25, after
+the base this branch was cut from); plan decision D49 records how the
+fresh-resolution check now builds on that stable compiler.
 
 ## 5. Refresh procedure
 

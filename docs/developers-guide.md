@@ -81,13 +81,14 @@ generated one cannot be removed, the script names the file left behind and exits
 `3`; there is no backup to retain. A run holds an exclusive advisory lock on
 the repository directory, so a concurrent run for the same repository is
 refused with exit `4` before it changes `Cargo.lock`; the kernel releases the
-lock when the holder exits or is killed. It drops any inherited `RUSTFLAGS`,
-`CARGO_ENCODED_RUSTFLAGS`, and compiler override so the repository's own Cargo
-configuration and the chosen compiler are used. The compiler is the declared
-`package.rust-version` when the manifest declares one. Kumadori declares none
-yet: the compiler promise is roadmap task 1.2.1. Until then the script uses the
-channel pinned in `rust-toolchain.toml` and prints that it is running a
-fresh-resolution build on the pinned channel, not testing a declared minimum
+lock when the holder exits or is killed. It empties `RUSTFLAGS` and drops
+`CARGO_ENCODED_RUSTFLAGS` and any compiler override, so neither an inherited
+value nor the repository's nightly-only Cargo flags reach the chosen compiler.
+The compiler is the declared `package.rust-version` when the manifest declares
+one; Kumadori declares `1.89`, the floor the fresh-consumer check uses, so the
+run builds on that stable compiler. When a manifest declares none, the script
+uses the channel pinned in `rust-toolchain.toml` and prints that it is running
+a fresh-resolution build on the pinned channel, not testing a declared minimum
 supported Rust version.
 
 `make msrv` needs the registry, so it is separate from `make all` and runs as

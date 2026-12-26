@@ -150,8 +150,10 @@ jobs:
     name: Fresh-resolution build
     # Not a required check: it needs the registry and is not part of
     # `make all`. It proves the crate builds against a lockfile resolved
-    # without the committed one, on the declared rust-version or, while none
-    # is declared, on the channel pinned in rust-toolchain.toml.
+    # without the committed one, on the declared `package.rust-version` or,
+    # while none is declared, on the channel pinned in `rust-toolchain.toml`.
+    # The script empties `RUSTFLAGS` and drops `CARGO_ENCODED_RUSTFLAGS` so the
+    # repository's nightly-only Cargo flags do not reach a stable compiler.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

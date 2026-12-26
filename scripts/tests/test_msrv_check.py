@@ -208,19 +208,21 @@ def test_an_inherited_compiler_cannot_replace_the_chosen_one(override: str) -> N
     environment = msrv_check.subprocess_environment(inherited)
 
     assert override not in environment, f"the inherited {override} must be dropped"
-    assert "RUSTFLAGS" not in environment, "an inherited RUSTFLAGS must be dropped"
+    assert environment["RUSTFLAGS"] == "", "inherited RUSTFLAGS must be emptied"
     assert "CARGO_ENCODED_RUSTFLAGS" not in environment, "encoded flags must be dropped"
     assert environment["HOME"] == "/home/x", "unrelated variables must be kept"
     assert environment[msrv_check.RESOLVER_VARIABLE] == "fallback", "the resolver must be set"
 
 
-@pytest.mark.parametrize("variable", msrv_check.INHERITED_FLAG_VARIABLES)
 @pytest.mark.parametrize("value", ["", "-D warnings"])
-def test_either_rust_flags_variable_is_dropped(variable: str, value: str) -> None:
-    """Both RUSTFLAGS forms are dropped, including an empty encoded value."""
-    environment = msrv_check.subprocess_environment({variable: value, "HOME": "/home/x"})
+def test_rustflags_is_emptied_and_encoded_flags_are_dropped(value: str) -> None:
+    """The repository's nightly-only flags cannot reach a stable compiler."""
+    environment = msrv_check.subprocess_environment(
+        {"RUSTFLAGS": value, "CARGO_ENCODED_RUSTFLAGS": value, "HOME": "/home/x"}
+    )
 
-    assert variable not in environment, f"an inherited {variable} must be dropped"
+    assert environment["RUSTFLAGS"] == "", "RUSTFLAGS must be emptied"
+    assert "CARGO_ENCODED_RUSTFLAGS" not in environment, "encoded flags must be dropped"
     assert environment["HOME"] == "/home/x", "unrelated variables must be kept"
 
 
@@ -247,7 +249,7 @@ def test_a_runner_passes_the_cleaned_environment(tmp_path: Path) -> None:
     assert options["cwd"] == tmp_path, "the command must run in the repository"
     assert options["check"] is True, "a failed command must raise"
     assert "RUSTC" not in options["env"], "the inherited compiler must be dropped"
-    assert "RUSTFLAGS" not in options["env"], "inherited rustflags must be dropped"
+    assert options["env"]["RUSTFLAGS"] == "", "inherited rustflags must be emptied"
     assert "CARGO_ENCODED_RUSTFLAGS" not in options["env"], "encoded flags must be dropped"
     assert options["env"][msrv_check.RESOLVER_VARIABLE] == "fallback", "the resolver must be set"
 
@@ -297,12 +299,16 @@ def test_test_scripts_runs_this_suite() -> None:
     assert "test-scripts" in all_line, "`make all` must include test-scripts"
 
 
-def test_the_repository_declares_no_rust_version_yet() -> None:
-    """Kumadori has not promised an MSRV; the fallback exists for that reason."""
+def test_the_repository_declares_the_rust_version_the_check_uses() -> None:
+    """Kumadori declares its supported Rust version; the check chooses it."""
     text = (REPO_ROOT / "Cargo.toml").read_text()
-    assert msrv_check.parse_rust_version(text, "Cargo.toml") is None, (
-        "Kumadori must not declare a rust-version yet"
-    )
+    declared = msrv_check.parse_rust_version(text, "Cargo.toml")
+    assert declared is not None, "Kumadori must declare its supported rust-version"
+
+    compiler = msrv_check.resolve_compiler(REPO_ROOT)
+
+    assert compiler.version == declared, "the declared rust-version must be chosen"
+    assert compiler.declared is True, "a declared rust-version must be marked declared"
 
 
 def run_check(repo: Path, fail_on: str | None = None) -> tuple[int, str, str, Recorder]:

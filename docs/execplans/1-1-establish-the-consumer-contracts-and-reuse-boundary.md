@@ -10,11 +10,16 @@ the CodeScene code-health findings, the pre-merge documentation warning, and
 the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
 CI and CodeScene are green on `88fca6d`; hosted CI run 51876799337 on `6e1553b`
 and hosted CI run 51878606265 on `a5a2a5e` passed `build-test`,
-`Fresh-resolution build`, and CodeScene; `EP-M5` awaits the maintainer's
-acceptance instruction for ADR 0001, requested once and not yet given. Three
-maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
-`D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
-code limit to 9,059 net lines and the file tolerance to 107)
+`Fresh-resolution build`, and CodeScene; hosted CI run 51882118766 on `d015762`
+failed `build-test` at Setup Rust with a transient `curl` 503 downloading
+`cargo-binstall` and failed `Fresh-resolution build` because `origin/main`
+moved to `0a74410`, which declares `rust-version = "1.89"`; the branch is
+rebased onto `0a74410` and `D49` reconciles the fresh-resolution check with the
+declared compiler, awaiting the rebased head's CI; `EP-M5` awaits the
+maintainer's acceptance instruction for ADR 0001, requested once and not yet
+given. Three maintainer decisions remain open alongside it: acceptance of ADR
+0001 (`D6`, `D30`) and the tolerance escalations in `D21` and `D29`, asking to
+raise the code limit to 9,065 net lines and the file tolerance to 107)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -119,8 +124,10 @@ format.
   gap (`D15`); it never presents the gap as consumer behaviour.
 - `src/lib.rs` and the public API do not change. No parser dependency
   (`brush-parser` or any other) is added; parser qualification is roadmap task
-  1.2.1. `Cargo.toml` gains no `rust-version` in this step; the compiler
-  promise is also task 1.2.1.
+  1.2.1. `Cargo.toml` gained no `rust-version` in this step; the compiler
+  promise was task 1.2.1. Main later declared `rust-version = "1.89"` in
+  `0a74410` (PR #25, after this branch's base), and `D49` reconciles the
+  fresh-resolution check with it.
 - No normal (non-development) dependency is added. The development
   dependencies authorized in `Interfaces and dependencies` are the complete
   list.
@@ -261,12 +268,11 @@ separately from passes.
   move to a nightly compiler (`D16`). That move is Diapason's own work. `EP-M4`
   records the direction and names it as a prerequisite of the Diapason harness
   in task 1.2.3. This plan adds no library code.
-- Risk: the fresh-resolution check has no declared `rust-version` to test
-  until task 1.2.1 declares one, so it could be read as proof of a minimum
-  supported Rust version (MSRV) that nobody has promised. Severity: medium.
-  Likelihood: high. Mitigation: `D14` makes the script print which compiler it
-  used and why, and the documents call the check a fresh-resolution build until
-  a `rust-version` exists.
+- Risk: the fresh-resolution check had no declared `rust-version` to test,
+  so it could be read as proof of a minimum supported Rust version (MSRV) that
+  nobody had promised. Severity: medium. Likelihood: high. Mitigation: `D14`
+  makes the script print which compiler it used and why; main's `1.89`
+  declaration (`D49`) now gives it a declared version to build on.
 - Risk: Netsuke's tracker body lags its pull requests, so a state read from
   the tracker text is wrong. This happened during planning. Severity: medium.
   Likelihood: certain. Mitigation: `EP-M1` reads each fix's state from its pull
@@ -420,6 +426,13 @@ separately from passes.
   seam (`utc_now` by default), threaded through `RestoreOptions` and
   `Collaborators`, and the backup-record test injects a fixed clock and asserts
   the exact `created:` line. Full local gates pass on the repair head.
+- [x] (2026-12-26 03:10Z) Base-movement reconciliation (`D49`): the branch is
+  rebased onto `origin/main` `0a74410` (27 commits replayed, no conflicts);
+  `subprocess_environment` empties `RUSTFLAGS` and drops
+  `CARGO_ENCODED_RUSTFLAGS`, the two script tests are updated, and the
+  developers' guide, `ci.yml` comment, consumer baselines, and ADR 0001 record
+  the declared `rust-version = "1.89"`. Full local gates pass on the repair
+  head.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -622,6 +635,18 @@ separately from passes.
   (`D32`); the first attempt added a five-argument `text_input` and eight
   similar closure wrappers, which the same delta run reported, so the helpers
   were reshaped until `cs delta` printed no issues.
+- Observation (`EP-M4`, base movement): `origin/main` advanced from `7f367da`
+  to `0a74410` (PR #25) at 2026-12-26T01:43Z while the review was in flight.
+  Evidence: hosted CI run 51882118766 on `d015762` failed
+  `Fresh-resolution build` with
+  `error: the -Z flag is only accepted on the nightly compiler` from
+  `.cargo/config.toml`'s `-Zthreads=8`, because the synthetic merge `7c52177`
+  declares `rust-version = "1.89"` and `scripts/msrv_check.py` chose that
+  stable compiler. Impact: the branch was rebased onto `0a74410`, and
+  `subprocess_environment` now empties `RUSTFLAGS` and drops
+  `CARGO_ENCODED_RUSTFLAGS` (`D49`); the test that required no declared
+  `rust-version` was replaced by one asserting the check chooses the declared
+  version.
 
 ## Decision log
 
@@ -743,8 +768,12 @@ separately from passes.
   build on the only compiler Kumadori currently supports. Rejected
   alternatives: declaring a `rust-version` here (that is the compiler promise
   task 1.2.1 owns) and deferring the whole check to 1.2.1 (the lockfile would
-  then hide resolution drift in the meantime). Date/Author: 2026-12-24,
-  planning agent, on the maintainer's direction.
+  then hide resolution drift in the meantime). Amendment (`D49`): the merged
+  main declares `rust-version = "1.89"`, so the script now chooses that stable
+  compiler; it empties `RUSTFLAGS` and drops `CARGO_ENCODED_RUSTFLAGS` so the
+  repository's nightly-only Cargo flags do not reach it. Date/Author:
+  2026-12-24, planning agent, on the maintainer's direction; amended 2026-12-26.
+
 - D15. Decision: add the relation `gap-addressed-by-kumadori`. A case with
   this relation states a need the consumer demonstrably has, cites the
   consumer's nearest analogous source, carries a non-empty `gap` statement
@@ -936,7 +965,11 @@ separately from passes.
   injected-clock repair (`D48`): the same counting commands give code 9,059 net
   lines, 107 non-ExecPlan files, configuration 100 of 180, and documentation
   781 of 800; `src/` is still unchanged. The code request rises to 9,059 and
-  the file request stays 107.
+  the file request stays 107. Fifteenth addendum after the base-movement
+  reconciliation (`D49`): the same counting commands against the moved
+  `origin/main` `0a74410` give code 9,065 net lines, 107 non-ExecPlan files,
+  configuration 102 of 180, and documentation 788 of 800; `src/` is still
+  unchanged. The code request rises to 9,065 and the file request stays 107.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1267,6 +1300,27 @@ separately from passes.
   Validation: `make test-scripts` (44 tests) passes on the candidate; the full
   local gate sequence follows on the repair head. Date/Author: 2026-12-26,
   implementing agent.
+- D49. Decision (base-movement reconciliation and ExecPlan assessment reply
+  8082194798 on `d015762`): rebase the branch onto the moved `origin/main`
+  `0a74410` (PR #25) and make the fresh-resolution check build on the declared
+  `package.rust-version = "1.89"` it adds. `main` advanced at 2026-12-26T01:43Z
+  while the review was in flight; the synthetic merge built for CI now chooses
+  stable 1.89, and `.cargo/config.toml`'s nightly-only `-Zthreads=8` made the
+  fresh-resolution build fail. `subprocess_environment` now empties `RUSTFLAGS`
+  and drops `CARGO_ENCODED_RUSTFLAGS` alongside the compiler overrides, so an
+  inherited value or the repository's own flags cannot reach the chosen
+  compiler. `test_rustflags_is_emptied_and_encoded_flags_are_dropped` covers
+  both values, and
+  `test_the_repository_declares_the_rust_version_the_check_uses` replaces the
+  guard that required no `rust-version`. The `make msrv` paragraph in
+  `docs/developers-guide.md`, the `ci.yml` job comment, the compiler paragraph
+  in `docs/consumer-baselines.md`, and the outstanding-decisions entry in ADR
+  0001 (status unchanged) record the new state. Hosted CI run 51882118766 on
+  `d015762` also failed `build-test` at Setup Rust with `curl: (22) ... 503`
+  downloading `cargo-binstall`, which is transient infrastructure and is rerun
+  on the rebased head. Validation: `make test-scripts` (42 tests), the full
+  local gate sequence on the repair head, and the rebased head's hosted CI.
+  Date/Author: 2026-12-26, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -2068,7 +2122,8 @@ If the maintainer declines or defers, leave the ADR `Proposed`, leave task
   red transcript from the stub is recorded. Conformance check:
   - `INV-1` to `INV-6`, `INV-9`, `L-1`, and `L-3` hold on derived manifests,
     and `INV-10` holds against the stand-in and the real tool.
-  - `Cargo.lock` is tracked and `Cargo.toml` declares no `rust-version`.
+  - `Cargo.lock` is tracked; at this step `Cargo.toml` declared no
+    `rust-version` (`D49` records main's later `1.89` declaration).
   - `src/` is unchanged; only authorized development dependencies were added.
   - No normal dependency exists.
   - No persisted or wire format was introduced; the manifest is test data.
@@ -2603,3 +2658,11 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   out before resolving, and the script tests run in-process. The fourth D29
   addendum records the counts; no requirement, milestone, or milestone order
   changed.
+- 2026-12-26: Rebased the branch onto the moved `origin/main` `0a74410` and
+  reconciled the fresh-resolution check with the declared
+  `rust-version = "1.89"` (`D49`). The check now empties `RUSTFLAGS` and drops
+  `CARGO_ENCODED_RUSTFLAGS` so the repository's nightly-only Cargo flags cannot
+  reach the stable compiler; the developers' guide, `ci.yml` comment, consumer
+  baselines, and ADR 0001 (status unchanged) record the new state. The
+  fifteenth D29 addendum records the counts against `0a74410`; no requirement,
+  milestone, or milestone order changed.

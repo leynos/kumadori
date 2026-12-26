@@ -239,7 +239,10 @@ record uncertainty without claiming to contain those effects.
   application needs no minimum supported Rust version (MSRV) unless it exposes
   a library surface. That move is a prerequisite of the Diapason harness in
   roadmap task 1.2.3. Kumadori's own `rust-version`, as a library, remains for
-  roadmap task 1.2.1. No compiler range is selected here.
+  roadmap task 1.2.1. Main later declared `rust-version = "1.89"` and a
+  fresh-consumer check in `0a74410` (PR #25, after this branch's base); plan
+  decision D49 records how the fresh-resolution check builds on that stable
+  compiler. No compiler range is selected here.
 - The smallest public evidence surface required by both adapters, including
   the treatment of missing source locations and incomplete state.
 - The measured resource budgets and process-isolation contract appropriate to

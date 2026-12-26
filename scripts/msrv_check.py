@@ -13,10 +13,10 @@ was committed and the generated one cannot be removed, the error names the file
 left behind and no backup exists.
 
 The compiler is the declared ``package.rust-version`` when the manifest
-declares one. Kumadori is a library that has not yet promised a minimum
-supported Rust version (MSRV), so until it does the script uses the channel
-pinned in ``rust-toolchain.toml`` and says so: the run is a fresh-resolution
-build on the pinned channel, not a test of a declared minimum.
+declares one; otherwise the script uses the channel pinned in
+``rust-toolchain.toml`` and says so: the run is a fresh-resolution build on the
+pinned channel, not a test of a declared minimum. ``RUSTFLAGS`` is emptied so
+the repository's nightly-only Cargo flags cannot reach the chosen compiler.
 
 A complete backup is accompanied by ``backup.txt``, naming its repository, run,
 creation time, and digest, so a backup left by a terminating signal can be
@@ -167,23 +167,23 @@ def commands_for(version: str) -> list[list[str]]:
 
 #: Variables that select a compiler and would override `cargo +<version>`.
 COMPILER_OVERRIDES: typ.Final = ("RUSTC", "CARGO_BUILD_RUSTC", "RUSTDOC", "CARGO_BUILD_RUSTDOC")
-
-#: Variables that replace the repository's own Cargo configuration flags.
-#: ``CARGO_ENCODED_RUSTFLAGS`` takes precedence over ``RUSTFLAGS``, so both
-#: are dropped even when one is empty.
-INHERITED_FLAG_VARIABLES: typ.Final = ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS")
+#: Encoded flags take precedence over ``RUSTFLAGS``, so they are dropped while
+#: ``RUSTFLAGS`` is emptied to keep the repository's nightly-only flags away
+#: from a declared stable compiler.
+INHERITED_FLAG_VARIABLES: typ.Final = ("CARGO_ENCODED_RUSTFLAGS",)
 
 
 def subprocess_environment(inherited: typ.Mapping[str, str]) -> dict[str, str]:
-    """Return a copy of ``inherited`` without overrides, resolver set.
+    """Return a copy of ``inherited`` with flags cleared, resolver set.
 
-    Flag variables are dropped, not blanked, so the repository's own flags
-    apply; compiler overrides are dropped because Cargo honours ``RUSTC`` over
-    ``+<version>``. :data:`RESOLVER_VARIABLE` is set for every command.
+    ``RUSTFLAGS`` is emptied and ``CARGO_ENCODED_RUSTFLAGS`` dropped so an
+    inherited value or the repository's own flags cannot reach the chosen
+    compiler; compiler overrides are dropped because Cargo honours ``RUSTC``
+    over ``+<version>``. :data:`RESOLVER_VARIABLE` is set for every command.
     """
     dropped = (*COMPILER_OVERRIDES, *INHERITED_FLAG_VARIABLES)
     kept = {key: value for key, value in inherited.items() if key not in dropped}
-    return {**kept, RESOLVER_VARIABLE: "fallback"}
+    return {**kept, RESOLVER_VARIABLE: "fallback", "RUSTFLAGS": ""}
 
 
 def make_runner(
