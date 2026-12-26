@@ -1,4 +1,6 @@
-//! Exercise stage and revision checks independently of coordinate units.
+//! Relate authored, analysis and emitted views using index::Index.
+//! Check coverage and marker occurrence associations across composed regions,
+//! then pass only the checked analysis view to the syntax parser.
 use std::ops::Range;
 
 use crate::index::{Index, Layout};

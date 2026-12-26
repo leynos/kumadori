@@ -1,14 +1,16 @@
-//! Differential oracle, parser probes and rejection witnesses.
+//! Compare index::Index with an independent string-prefix oracle.
+//! Check Brush token locations, complete parsing and rejection of corrupt points.
+//! The provenance module tests the corresponding cross-stage relations.
 use rstest::rstest;
 
-use crate::index::{Index, Layout, Offset, Point};
+use crate::index::{Byte, Index, Layout, Offset, Point, Scalar, Units};
 
 fn oracle(text: &str, byte: usize) -> Option<Point> {
     let prefix = text.get(..byte)?;
     Some(Point {
-        byte,
-        scalar: prefix.chars().count(),
-        units: prefix.encode_utf16().count(),
+        byte: Byte(byte),
+        scalar: Scalar(prefix.chars().count()),
+        units: Units(prefix.encode_utf16().count()),
     })
 }
 
@@ -38,7 +40,7 @@ fn check(text: &str, layout: Layout) {
                 .is_some_and(|c| c.len_utf16() == 2)
             {
                 assert_eq!(
-                    table.at_offset(Offset::Units(p.units + 1)),
+                    table.at_offset(Offset::Units(Units(p.units.0 + 1))),
                     None,
                     "split surrogate at {p:?}"
                 );
@@ -46,8 +48,8 @@ fn check(text: &str, layout: Layout) {
         }
     }
     for offset in [
-        Offset::Scalar(text.chars().count() + 1),
-        Offset::Units(text.encode_utf16().count() + 1),
+        Offset::Scalar(Scalar(text.chars().count() + 1)),
+        Offset::Units(Units(text.encode_utf16().count() + 1)),
     ] {
         assert_eq!(table.at_offset(offset), None, "past EOF in {layout:?}");
     }
@@ -107,76 +109,19 @@ fn brush_positions() {
     }
 }
 
-#[test]
-fn reject_seeded_scalar_as_byte() {
-    let source = "😀abcd";
-    let table = Index::build(source, Layout::Vector);
-    let mut defect = table.at_byte(5).expect("valid byte");
-    defect.scalar = defect.byte;
-    assert_ne!(
-        Some(defect),
-        oracle(source, 5),
-        "oracle missed scalar-as-byte defect"
-    );
-    assert_ne!(
-        table
-            .at_offset(Offset::Scalar(defect.scalar))
-            .map(|p| p.byte),
-        Some(5),
-        "wrong offset survived reverse lookup"
-    );
-}
-
-#[derive(Debug, PartialEq)]
-enum Native<'a> {
-    Unix(&'a [u8]),
-    Windows(&'a [u16]),
-}
-
-enum Request<'a> {
-    Source(&'a [u8]),
-    Invocation(&'a [Native<'a>]),
-}
-
-#[derive(Debug, PartialEq)]
-enum Evidence<'a> {
-    Syntax(crate::Probe<crate::Outcome>),
-    Arguments(&'a [Native<'a>]),
-}
-
-fn inspect(request: Request<'_>, backend: crate::Backend) -> Evidence<'_> {
-    match request {
-        Request::Source(bytes) => {
-            Evidence::Syntax(crate::analyse(bytes, backend, Layout::Sparse, false))
-        }
-        Request::Invocation(args) => Evidence::Arguments(args),
-    }
-}
-
 #[rstest]
-fn separate_native_input(
-    #[values(
-        crate::Backend::Standard,
-        crate::Backend::Compat,
-        crate::Backend::Rogue
-    )]
-    backend: crate::Backend,
+fn reject_seeded_scalar_as_byte(
+    #[values(Layout::Dense, Layout::Sparse, Layout::Ascii, Layout::Vector)] layout: Layout,
 ) {
-    let invalid = &[0xff];
-    assert_eq!(
-        inspect(Request::Source(invalid), backend),
-        Evidence::Syntax(Ok(crate::Outcome::Invalid)),
-        "invalid text accepted"
+    let source = "😀abcd";
+    let table = Index::build(source, layout);
+    let mut defect = table.at_byte(5).expect("valid byte");
+    assert!(table.verifies(defect), "valid point must round trip");
+    defect.scalar = Scalar(defect.byte.0);
+    assert!(
+        !table.verifies(defect),
+        "checker accepted a byte count as a scalar offset"
     );
-    let unix = [Native::Unix(b""), Native::Unix(invalid)];
-    let windows = [Native::Windows(&[]), Native::Windows(&[0xd800])];
-    for args in [&unix, &windows] {
-        assert_eq!(
-            inspect(Request::Invocation(args), backend),
-            Evidence::Arguments(args),
-            "native values entered text path"
-        );
-    }
 }
 
 #[test]

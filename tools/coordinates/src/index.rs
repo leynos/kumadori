@@ -1,4 +1,6 @@
-//! Convert offsets within one immutable source, independently of provenance.
+//! Convert validated strings into dense or sparse coordinate checkpoints.
+//! Compare scalar, ASCII and mixed-vector scans for construction and lookup.
+//! Consume text from validation and supply checked positions to provenance.
 use wide::u8x16;
 
 #[derive(Clone, Copy, Debug)]
@@ -10,17 +12,26 @@ pub(super) enum Layout {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Byte(pub usize);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Scalar(pub usize);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Units(pub usize);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Point {
-    pub byte: usize,
-    pub scalar: usize,
-    pub units: usize,
+    pub byte: Byte,
+    pub scalar: Scalar,
+    pub units: Units,
 }
 
 impl Point {
     fn advance(&mut self, ch: char) {
-        self.byte += ch.len_utf8();
-        self.scalar += 1;
-        self.units += ch.len_utf16();
+        self.byte.0 += ch.len_utf8();
+        self.scalar.0 += 1;
+        self.units.0 += ch.len_utf16();
     }
 
     /// Advance only complete blocks within the remaining offset budget.
@@ -28,9 +39,9 @@ impl Point {
         if let Some(delta) =
             classify(rest, layout).filter(|d| budget.position(*d) <= budget.value())
         {
-            self.byte += delta.byte;
-            self.scalar += delta.scalar;
-            self.units += delta.units;
+            self.byte.0 += delta.byte.0;
+            self.scalar.0 += delta.scalar.0;
+            self.units.0 += delta.units.0;
         } else {
             self.advance(rest.chars().next()?);
         }
@@ -49,9 +60,9 @@ fn classify(text: &str, layout: Layout) -> Option<Point> {
     let bytes = text.as_bytes().first_chunk::<16>()?;
     match layout {
         Layout::Ascii if bytes.is_ascii() => Some(Point {
-            byte: 16,
-            scalar: 16,
-            units: 16,
+            byte: Byte(16),
+            scalar: Scalar(16),
+            units: Units(16),
         }),
         Layout::Vector => Some(vector_counts(text, u8x16::from(*bytes))),
         _ => None,
@@ -71,9 +82,9 @@ fn vector_counts(text: &str, lanes: u8x16) -> Point {
     let scalar = byte - (continuation & active).count_ones() as usize;
     let units = scalar + (supplementary & active).count_ones() as usize;
     Point {
-        byte,
-        scalar,
-        units,
+        byte: Byte(byte),
+        scalar: Scalar(scalar),
+        units: Units(units),
     }
 }
 
@@ -82,13 +93,13 @@ impl<'a> Index<'a> {
     pub(super) fn build(text: &'a str, layout: Layout) -> Self {
         let mut points = vec![Point::default()];
         let mut cursor = Point::default();
-        while cursor.byte < text.len() {
-            let rest = &text[cursor.byte..];
-            let budget = Offset::Scalar(64 - cursor.scalar % 64);
+        while cursor.byte.0 < text.len() {
+            let rest = &text[cursor.byte.0..];
+            let budget = Offset::Scalar(Scalar(64 - cursor.scalar.0 % 64));
             if cursor.step(rest, layout, budget).is_none() {
                 break;
             }
-            if matches!(layout, Layout::Dense) || cursor.scalar.is_multiple_of(64) {
+            if matches!(layout, Layout::Dense) || cursor.scalar.0.is_multiple_of(64) {
                 points.push(cursor);
             }
         }
@@ -113,7 +124,13 @@ impl<'a> Index<'a> {
         if !self.text.is_char_boundary(byte) {
             return None;
         }
-        self.at_offset(Offset::Byte(byte))
+        self.at_offset(Offset::Byte(Byte(byte)))
+    }
+
+    /// Reject a candidate point unless both reverse lookups recover the entire point.
+    pub(super) fn verifies(&self, p: Point) -> bool {
+        self.at_offset(Offset::Scalar(p.scalar)) == Some(p)
+            && self.at_offset(Offset::Units(p.units)) == Some(p)
     }
 
     /// Return the last checkpoint at or before a non-negative offset.
@@ -129,7 +146,7 @@ impl<'a> Index<'a> {
             if remaining == 0 {
                 return Some(p);
             }
-            let rest = &self.text[p.byte..];
+            let rest = &self.text[p.byte.0..];
             p.step(rest, self.layout, offset.with_value(remaining))?;
         }
         None
@@ -138,31 +155,31 @@ impl<'a> Index<'a> {
 
 #[derive(Clone, Copy)]
 pub(super) enum Offset {
-    Byte(usize),
-    Scalar(usize),
-    Units(usize),
+    Byte(Byte),
+    Scalar(Scalar),
+    Units(Units),
 }
 
 impl Offset {
     fn with_value(self, n: usize) -> Self {
         match self {
-            Self::Byte(_) => Self::Byte(n),
-            Self::Scalar(_) => Self::Scalar(n),
-            Self::Units(_) => Self::Units(n),
+            Self::Byte(_) => Self::Byte(Byte(n)),
+            Self::Scalar(_) => Self::Scalar(Scalar(n)),
+            Self::Units(_) => Self::Units(Units(n)),
         }
     }
 
     fn value(self) -> usize {
         match self {
-            Self::Byte(n) | Self::Scalar(n) | Self::Units(n) => n,
+            Self::Byte(Byte(n)) | Self::Scalar(Scalar(n)) | Self::Units(Units(n)) => n,
         }
     }
 
     fn position(self, p: Point) -> usize {
         match self {
-            Self::Byte(_) => p.byte,
-            Self::Scalar(_) => p.scalar,
-            Self::Units(_) => p.units,
+            Self::Byte(_) => p.byte.0,
+            Self::Scalar(_) => p.scalar.0,
+            Self::Units(_) => p.units.0,
         }
     }
 }
@@ -177,9 +194,9 @@ mod tests {
         assert_eq!(
             classify(text, Layout::Vector),
             Some(Point {
-                byte: 14,
-                scalar: 5,
-                units: 7
+                byte: Byte(14),
+                scalar: Scalar(5),
+                units: Units(7)
             }),
             "count complete leads and supplementary scalars"
         );

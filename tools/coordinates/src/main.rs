@@ -1,14 +1,19 @@
-//! Offline measurement harness. Input reaches Brush syntax only.
+//! Measure one named fixture, phase, validation backend and coordinate layout.
+//! Run validation, construction, lookup, parsing or total analysis for measure.py.
+//! Route source through native, validation and index, check composed views in
+//! provenance, and exercise the independent oracle in contract tests. The native
+//! probe takes no additional options. Never execute the fixture.
 #![forbid(unsafe_code)]
 #[cfg(test)]
 mod contract;
 mod index;
+mod native;
 mod provenance;
 mod validation;
 
 use std::{hint::black_box, time::Instant};
 
-use index::{Index, Layout, Offset};
+use index::{Index, Layout};
 use validation::Backend;
 
 #[cfg(feature = "stats_alloc")]
@@ -129,14 +134,20 @@ fn lookup(map: &Index<'_>, probes: &[usize]) -> Probe<()> {
         let p = map
             .at_byte(black_box(byte))
             .ok_or("preselected character boundary")?;
-        black_box(map.at_offset(Offset::Scalar(p.scalar))).ok_or("scalar lookup")?;
-        black_box(map.at_offset(Offset::Units(p.units))).ok_or("unit lookup")?;
+        if !black_box(map.verifies(p)) {
+            return Err("coordinate round trip failed");
+        }
     }
     Ok(())
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    run(std::env::args().skip(1))?;
+    let mut args = std::env::args().skip(1).peekable();
+    if args.peek().is_some_and(|case| case == "native") {
+        native::probe()?;
+        return Ok(());
+    }
+    run(args)?;
     #[cfg(not(feature = "stats_alloc"))]
     {
         let process =
@@ -167,7 +178,15 @@ fn run(mut args: impl Iterator<Item = String>) -> Probe<()> {
     print!("{},", bytes.len());
     match phase.as_str() {
         "validate" => measure(|| Ok(backend.read(black_box(&bytes)))),
-        "total" => measure(|| analyse(black_box(&bytes), backend, layout, case == "composed")),
+        "total" => measure(|| {
+            let evidence = native::inspect(native::Request::Source(black_box(&bytes)), |input| {
+                analyse(input, backend, layout, case == "composed")
+            });
+            match evidence {
+                native::Evidence::Syntax(outcome) => outcome,
+                native::Evidence::Arguments(_) => Err("source became native evidence"),
+            }
+        }),
         _ => measure_valid(
             std::str::from_utf8(&bytes).map_err(|_| "phase requires valid UTF-8")?,
             &phase,

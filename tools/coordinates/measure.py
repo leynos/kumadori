@@ -1,4 +1,7 @@
-"""Collect fresh-process timing and allocation samples from the locked spike."""
+"""Measure the timed and counted coordinate-spike binaries on consumer fixtures.
+
+Run shuffled trials and emit CSV rows on standard output for results.csv.
+"""
 
 import csv
 import random
