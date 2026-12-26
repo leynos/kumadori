@@ -29,7 +29,9 @@ compact and omits build output such as `target/`.
 │   ├── adrs/
 │   │   └── adr-0001-analysis-policy-boundary.md
 │   ├── execplans/
+│   │   ├── 1-1-establish-the-consumer-contracts-and-reuse-boundary.md
 │   │   └── establish-design-foundations.md
+│   ├── consumer-baselines.md
 │   ├── contents.md
 │   ├── context.md
 │   ├── developers-guide.md
@@ -42,22 +44,45 @@ compact and omits build output such as `target/`.
 │   └── ...
 ├── scripts/
 │   ├── build-tools-common.sh
+│   ├── check-boundary.sh
 │   ├── check-build-tools.sh
 │   ├── exclude-ui-targets.sh
-│   └── install-build-tools.sh
+│   ├── install-build-tools.sh
+│   ├── msrv_check.py
+│   └── tests/
+│       └── test_msrv_check.py
 ├── src/
 │   └── lib.rs
 ├── tests/
-│   └── stub.rs
+│   ├── boundary-controls/
+│   │   ├── lib.rs
+│   │   ├── dev-only/
+│   │   ├── direct/
+│   │   ├── middle/
+│   │   ├── optional/
+│   │   ├── regorus/
+│   │   └── transitive/
+│   ├── boundary_list.rs
+│   ├── corpus/
+│   │   ├── cases/
+│   │   ├── baselines.toml
+│   │   └── manifest.toml
+│   ├── corpus_contract/
+│   │   └── ...
+│   └── features/
+│       └── conformance_corpus.feature
 ├── tools/
 │   └── mold/
 │       ├── SHA256SUMS
 │       └── VERSION
+├── .gitattributes
 ├── .yamllint-estate.yml
 ├── .yamllint.yml
 ├── AGENTS.md
+├── Cargo.lock
 ├── Cargo.toml
 ├── LICENSE
+├── deny.toml
 ├── Makefile
 ├── README.md
 ├── clippy.toml
@@ -101,6 +126,9 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
   the other product documents cite.
 - `docs/kumadori-design.md`: Defines proposed architecture, evidence contracts,
   consumer boundaries, and verification obligations.
+- `docs/consumer-baselines.md`: Registers the refreshed consumer baselines,
+  evidence states, drift, compilers, the closed observation-kind set, and the
+  host-only refresh procedure.
 - `docs/roadmap.md`: Sequences the proposed implementation through falsifiable
   ideas, delivery workstreams, and review-sized tasks.
 - `docs/adrs/adr-*.md`: Records proposed and accepted architectural decisions
@@ -121,12 +149,28 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
 - `src/lib.rs`: Contains the library crate root and exported public API
   surface.
 
-- `scripts/`: Holds the build-tool installer and the read-only checker shared
-  by the Make targets.
+- `scripts/`: Holds the build-tool installer, the read-only checker shared by
+  the Make targets, `check-boundary.sh` behind `make check-boundary`, and
+  `msrv_check.py`, the fresh-resolution check behind `make msrv`.
+- `scripts/tests/`: Holds the `pytest` suite for `msrv_check.py`, run by
+  `make test-scripts`.
 - `tests/`: Holds integration and behavioural tests that exercise public
   behaviour.
-- `tests/stub.rs`: Keeps the generated test directory valid until real tests
-  replace it.
+- `tests/boundary-controls/`: Minimal control crates, each sharing one empty
+  `lib.rs`, that reach a local package named `regorus` directly, transitively,
+  behind an optional non-default feature, or only as a development dependency;
+  `scripts/check-boundary.sh` runs `cargo deny --offline check bans` over them.
+  Their `Cargo.lock` files are ignored.
+- `tests/boundary_list.rs`: Asserts that the ban list in `deny.toml` equals the
+  normative list between the markers in ADR 0001.
+- `tests/corpus/`: The shared consumer conformance corpus: byte-exact inputs
+  under `cases/`, the baseline register `baselines.toml`, and the case and
+  waiver manifest `manifest.toml`.
+- `tests/corpus_contract/`: The integration test target that validates the
+  corpus and owns its private model, loader, validator, renderer, and test
+  support.
+- `tests/features/`: Gherkin feature files for the behaviour scenarios,
+  including `conformance_corpus.feature`.
 - `tools/mold/`: Pins the `mold` release version and the checksums the
   installer verifies.
 - `.yamllint.yml`: Extends the shared estate configuration with local ignores
@@ -135,8 +179,14 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
   and not edited locally.
 - `AGENTS.md`: Provides repository-specific working instructions for agents and
   contributors.
+- `Cargo.lock`: Fixes the resolution local gates and CI use; `make msrv`
+  builds without it.
 - `Cargo.toml`: Defines package metadata, dependencies, lint policy, and Cargo
   configuration.
+- `deny.toml`: The dependency-boundary policy that `make check-boundary` runs
+  with `cargo deny --offline check bans`.
+- `.gitattributes`: Marks corpus inputs `-text` so their bytes are preserved;
+  `make lint-shell` skips them because they are data, not scripts.
 - `LICENSE`: Records the project licence text.
 - `Makefile`: Provides the public build, lint, test, coverage, and
   documentation validation commands.

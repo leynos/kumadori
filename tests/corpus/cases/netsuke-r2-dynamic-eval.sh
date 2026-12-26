@@ -1,0 +1,1 @@
+eval "$REMOTE_COMMAND"

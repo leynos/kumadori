@@ -1,0 +1,5 @@
+---
+source: tests/corpus_contract/document_tests.rs
+expression: rendered
+---
+missing-contract-citation: case netsuke-R1: divergence lacks a contract citation

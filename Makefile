@@ -1,4 +1,4 @@
-.PHONY: help all clean test test-ui build release coverage lint lint-actions lint-shell lint-yaml fmt check-fmt markdownlint spelling test-workflow-contracts nixie audit rust-audit install-build-tools check-build-tools check-rust-toolchain check-coverage-tools
+.PHONY: help all clean test test-ui test-scripts msrv build release coverage lint lint-actions lint-shell lint-yaml fmt check-fmt markdownlint spelling test-workflow-contracts nixie audit rust-audit check-boundary install-build-tools check-build-tools check-rust-toolchain check-coverage-tools
 
 SHELL := bash
 
@@ -81,12 +81,23 @@ NIXIE ?= nixie
 YAMLLINT ?= yamllint
 ACTIONLINT ?= actionlint
 SHELLCHECK ?= shellcheck
+CARGO_DENY ?= cargo-deny
 TYPOS_CONFIG_BUILDER_VERSION ?= v0.1.3
 TYPOS_CONFIG_BUILDER = uv tool run --python 3.14 --from \
 	"git+https://github.com/leynos/typos-config-builder.git@$(TYPOS_CONFIG_BUILDER_VERSION)" \
 	typos-config-builder
 WHITAKER ?= $(or $(shell command -v whitaker 2>/dev/null),$(wildcard $(USER_WHITAKER)),whitaker)
 UV ?= uv
+# `make msrv` resolves dependencies from the registry, so it is separate from
+# `make all` and runs as its own non-required CI job.
+MSRV_SCRIPT ?= scripts/msrv_check.py
+PYTEST_VERSION ?= 9.0.2
+PYYAML_VERSION ?= 6.0.3
+SCRIPT_TESTS := scripts/tests/test_msrv_check.py scripts/tests/test_msrv_restore.py
+# The script tests use a stand-in for `cargo`, so `--no-project` keeps them
+# independent of the Rust build and of any workspace environment.
+SCRIPT_PYTEST = $(UV) run --no-project --python 3.13 \
+	--with pytest==$(PYTEST_VERSION) --with pyyaml==$(PYYAML_VERSION) python -m pytest
 # The shared CV-005 checker is pinned by one revision, so a rule fix is a pin
 # bump and the generated project never carries its own copy of the rules.
 CV005_CONTRACTS_REF ?= 38905b4b2caec5b049438e6dc3f3f6b36c04d2df
@@ -97,7 +108,7 @@ CV005_CONTRACTS = $(UV) tool run --python 3.13 \
 build: target/debug/$(TARGET) ## Build debug binary
 release: check-rust-toolchain target/release/$(TARGET) ## Build release binary
 
-all: check-fmt lint test test-ui test-workflow-contracts ## Perform a comprehensive check of code
+all: check-fmt lint test test-ui test-scripts test-workflow-contracts check-boundary ## Perform a comprehensive check of code
 	+$(MAKE) spelling
 
 install-build-tools: ## Install the pinned Rust toolchain and mold linker
@@ -127,6 +138,16 @@ test: ## Run tests with warnings treated as errors
 # part of `all` for exactly that reason: excluding the targets from `test`
 # would otherwise drop them from the comprehensive local gate. A project
 # without `tests/compile_*.rs` reports an intentional no-op.
+test-scripts: ## Run the Python script tests with a stand-in for Cargo
+	$(SCRIPT_PYTEST) -c /dev/null --rootdir=. -p no:cacheprovider $(SCRIPT_TESTS)
+
+# The fresh-resolution check needs the registry, so it is not in `all`. It
+# moves Cargo.lock aside, resolves a new one and builds every target and
+# feature, then attempts to restore Cargo.lock after every run; a failed copy
+# or record retains and names the backup, exiting 3; SIGTERM/SIGKILL cannot.
+msrv: ## Build against a freshly resolved lockfile and restore Cargo.lock
+	$(UV) run --no-project --python 3.13 scripts/msrv_check.py
+
 test-ui: check-build-tools ## Run compile-time contract tests
 	@set -euo pipefail; \
 	if [ -z "$(strip $(UI_TEST_TARGETS))" ]; then \
@@ -175,12 +196,23 @@ lint-actions: ## Lint GitHub Actions workflows and their shell scripts
 	fi
 	@$(ACTIONLINT) -shellcheck=$(SHELLCHECK)
 
+# Dependency-boundary gate: `cargo deny --offline check bans` over the
+# repository and the controls in tests/boundary-controls/. Unlike `make audit`,
+# which reports advisories for the whole lockfile, this checks only whether the
+# normal dependency closure names a banned package.
+check-boundary: ## Check the normal dependency closure against deny.toml
+	@if ! command -v $(CARGO_DENY) >/dev/null 2>&1; then \
+	  echo "cargo-deny is required to check the dependency boundary; install it with: cargo binstall cargo-deny" >&2; \
+	  exit 1; \
+	fi
+	@bash scripts/check-boundary.sh
+
 lint-shell: ## Lint tracked shell scripts
 	@if ! command -v $(SHELLCHECK) >/dev/null 2>&1; then \
 	  echo "shellcheck is required to lint shell scripts; install it using your OS package manager" >&2; \
 	  exit 1; \
 	fi
-	@set -o pipefail; git ls-files -z '*.sh' | xargs -0 -r $(SHELLCHECK)
+	@set -o pipefail; git ls-files -z '*.sh' ':(exclude)tests/corpus/cases/**' | xargs -0 -r $(SHELLCHECK)
 
 lint: check-build-tools lint-yaml lint-actions lint-shell ## Run Clippy with warnings denied
 	PATH="$(BUILD_TOOLS_PATH)" RUSTDOCFLAGS="$(RUSTDOC_FLAGS)" RUSTFLAGS="$(DEV_RUST_FLAGS)" $(CARGO) doc --no-deps

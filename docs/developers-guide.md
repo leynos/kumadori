@@ -1,11 +1,12 @@
 # Developer guide
 
-Kumadori's
-[context and vocabulary](context.md), [technical design](kumadori-design.md),
-and [boundary ADR](adrs/adr-0001-analysis-policy-boundary.md) describe the
-shared language and the proposed architecture. The [roadmap](roadmap.md) tracks
-implementation work; the [repository layout](repository-layout.md) identifies
-the owning paths. The tooling guidance below applies to the current scaffold.
+Kumadori's [context and vocabulary](context.md) and
+[technical design](kumadori-design.md) define the shared language and the
+proposed architecture, and the
+[boundary ADR](adrs/adr-0001-analysis-policy-boundary.md) records the accepted
+analysis and policy boundary. The [roadmap](roadmap.md) tracks implementation
+work; the [repository layout](repository-layout.md) identifies the owning
+paths. The tooling guidance below applies to the current scaffold.
 
 This guide explains the contributor workflow for the generated project.
 
@@ -16,18 +17,20 @@ workflow contracts. `make lint` runs the strict YAML gate, actionlint with
 shellcheck over rendered workflows, shellcheck over tracked scripts, rustdoc,
 Clippy, and Whitaker. `make lint-yaml` checks every tracked YAML file with
 strict yamllint, `make lint-actions` lints rendered GitHub Actions workflows,
-and `make lint-shell` checks the scripts under `scripts/`. `make test` prefers
-`cargo nextest run` and falls back to `cargo test` when cargo-nextest is not
-available. `.config/nextest.toml` bounds every run with a slow-test and global
-timeout and serializes compiler-spawning tests in a `nested-cargo` group.
-`make test-ui` runs compile-time contract targets named `tests/compile_*.rs`
-and reports an intentional no-op when the project has none; `make all` includes
-the lane. The default run excludes those targets when they exist, because each
-one builds a nested Cargo project that only the UI lane should run; nextest
-rejects a filter that names no binary, so the exclusion is added only when a
-target is discovered. Without nextest, `cargo test` cannot express the filter,
-so `make test` and `make coverage` run the compile-time targets as ordinary
-tests. With nextest, `make coverage` passes the same filter to
+and `make lint-shell` checks the tracked shell scripts outside
+`tests/corpus/cases/`; corpus inputs are deliberately partial or malformed
+shell text and are data, not scripts. `make test` prefers `cargo nextest run`
+and falls back to `cargo test` when cargo-nextest is not available.
+`.config/nextest.toml` bounds every run with a slow-test and global timeout and
+serializes compiler-spawning tests in a `nested-cargo` group. `make test-ui`
+runs compile-time contract targets named `tests/compile_*.rs` and reports an
+intentional no-op when the project has none; `make all` includes the lane. The
+default run excludes those targets when they exist, because each one builds a
+nested Cargo project that only the UI lane should run; nextest rejects a filter
+that names no binary, so the exclusion is added only when a target is
+discovered. Without nextest, `cargo test` cannot express the filter, so
+`make test` and `make coverage` run the compile-time targets as ordinary tests.
+With nextest, `make coverage` passes the same filter to
 `cargo llvm-cov nextest`. The shared CI coverage action accepts no test filter,
 so its caller runs the UI lane first and then has
 `scripts/exclude-ui-targets.sh` add the same filter to the project's nextest
@@ -55,6 +58,119 @@ A scheduled `.github/workflows/mutation-testing.yml` workflow also runs
 It is informational and does not gate pull requests. Dependabot keeps its
 pinned reusable-workflow SHA current. See the user guide's "Scheduled mutation
 testing" section for behaviour, and promote surviving mutants into new tests.
+
+## Corpus and lockfile policy
+
+### Tracked `Cargo.lock` and `make msrv`
+
+Kumadori tracks `Cargo.lock` so local gates and CI resolve the same development
+dependencies, and `make audit` audits a known set. A dependent ignores a
+library's lockfile, so the lockfile must never be the only resolution that is
+built.
+
+`make msrv` runs `scripts/msrv_check.py`. It moves the pre-run `Cargo.lock`
+aside, resolves a new lockfile with Cargo's `rust-version`-aware fallback
+resolver (`CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback`), builds every
+target and feature with `--locked`, and attempts to restore the pre-run file
+byte for byte after every run, pass or fail. It reports success only when the
+file is restored and recorded. If the path is a directory, the copy fails or is
+interrupted, or `backup.txt` cannot be written, the script keeps the backup
+directory, names the retained path on standard error, and exits `3`, so the
+only copy of a local lockfile change is never lost; a generated or partial
+`Cargo.lock` can remain alongside it. A failed restore is reported over a
+record failure. A `SIGTERM` or `SIGKILL` that interrupts the copy cannot report
+exit `3` or name the backup; follow the
+[recovery procedure](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md#idempotence-and-recovery).
+When no lockfile was committed and the generated one cannot be removed, the
+script names the file left behind and exits `3`; there is no backup to retain.
+A run holds an exclusive lock on the repository directory, so a concurrent run
+exits `4` before changing `Cargo.lock`; the kernel releases it on exit or kill.
+It empties `RUSTFLAGS` and drops `CARGO_ENCODED_RUSTFLAGS` and any compiler
+override, so inherited and nightly-only flags cannot reach the chosen compiler.
+The compiler is the declared `package.rust-version` when present (Kumadori
+declares `1.89`, the floor the fresh-consumer check uses), so the run builds on
+that stable compiler; with none declared, the script uses the channel pinned in
+`rust-toolchain.toml` and prints that it is running a fresh-resolution build on
+the pinned channel, not testing a declared minimum supported Rust version.
+
+`make msrv` needs the registry, so it is a separate non-required `msrv` CI job
+outside `make all`. `make test-scripts` runs the script's `pytest` suite
+against a stand-in for `cargo`; `make all` includes it. Both run through `uv`
+with Python 3.13 (`uv run --no-project --python 3.13`); the Makefile pins
+`pytest` to 9.0.2 (`PYTEST_VERSION`) and `pyyaml` to 6.0.3 (`PYYAML_VERSION`).
+
+`proptest` sets `default-features = false`, enabling only `std` and `bit-set`;
+its in-process `TestRunner` ignores `PROPTEST_*` and keeps counts fixed.
+
+### Shared conformance corpus
+
+`tests/corpus/` is the single home of the consumer conformance corpus, and the
+`tests/corpus_contract/` integration test target owns its validator. The
+validator is test-support code: its modules are private to that target, and a
+second target that needs the loader triggers promotion under the abstraction
+policy in `AGENTS.md` instead of a copy.
+
+The corpus holds byte-exact inputs under `tests/corpus/cases/`, a
+`baselines.toml` register of `[[baseline]]` records, and a `manifest.toml` whose
+`[[owner]]`, `[[case]]`, and `[[waiver]]` records map every design requirement
+R1–R7 to consumer cases. Unknown keys and unknown enumeration values are
+rejected when the corpus loads; the register is read as strictly as the
+manifest. A load error locates the unknown key or value without echoing its
+text, because either may hold a protected value; an unknown value names the
+closed vocabulary whose spellings `serde` listed instead. The closed set of
+observation kinds and the requirements each may witness are recorded in section
+1.4 of [consumer baselines](consumer-baselines.md); the loader's enumeration
+must equal that table. Section 1.5 of that document renders the register and a
+traceability matrix from the corpus between marker comments, and
+`tests/corpus_contract/corpus_tests.rs` compares the parsed cells with the
+rendered ones, so a corpus edit must regenerate both tables.
+
+Every case declares an `evidence_state` derived from its baseline's `kind` and
+its citation's `class`: a `default-branch` code citation is `implemented`, a
+`default-branch` document citation or a `tracker` tracker citation is
+`proposed`, and an `open-pull-request` citation is `draft-stack`. A pairing
+outside that table is a fault. A case whose relation is
+`gap-addressed-by-kumadori` must state the gap; no other relation may.
+`.gitattributes` marks corpus inputs `-text` so end-of-line conversion cannot
+change their bytes, and `typos.local.toml` excludes corpus inputs and snapshot
+files from the spelling gate.
+
+Licence note: the corpus inputs are authored for Kumadori, not copied from a
+consumer repository. The register and the cited programme items in
+[consumer baselines](consumer-baselines.md) quote short passages (status lines
+and `rust-toolchain.toml` files) with their source pinned; Netsuke is
+ISC-licensed and `leynos/vtcode` is Apache-2.0. Any further verbatim consumer
+material needs an explicit maintainer licence decision first.
+
+### Dependency boundary
+
+`make check-boundary` runs `scripts/check-boundary.sh`, which invokes
+`cargo deny --offline check bans` (cargo-deny 0.22.1) against the repository's
+own manifest and against the control crates in `tests/boundary-controls/`.
+`deny.toml` sets `[graph] exclude-dev = true` and `all-features = true`, so
+only the library's normal dependency closure is checked and optional
+dependencies behind non-default features are included, and it lists the
+excluded packages. The check passes when the repository and the `dev-only`
+control are accepted (exit 0), and the `direct`, `transitive`, and `optional`
+controls fail with exit status 2 and an `error[banned]` diagnostic naming
+`regorus`. A missing tool, a manifest error, or any other exit status fails the
+gate; rejection is recognized only by the status code and the diagnostic text.
+
+`make check-boundary` is part of `make all` and runs in CI for every pull
+request, Dependabot included. The CI job runs `cargo fetch --locked` before it,
+because `cargo deny --offline` invokes `cargo metadata` and fails when a crate
+in `Cargo.lock` is absent from the cache; a fresh runner has fetched nothing.
+Locally the cache is usually warm from a build, but a cold cache needs the same
+fetch first. It differs from `make audit`: `make audit` reports published
+advisories across the whole lockfile, including development dependencies, while
+`make check-boundary` checks a name list over the normal closure only. A
+name-based ban cannot express whether a differently named crate performs
+equivalent authority-bearing work, which feature of a permitted crate is used,
+or whether library code launches a process or reaches the network; those rest
+on review and capability tests.
+
+The normative list lives between `boundary-deny-list` markers in ADR 0001, and
+`tests/boundary_list.rs` asserts that `deny.toml`'s list equals it.
 
 ## Tooling
 
@@ -120,8 +236,13 @@ runs. Each dispatch has a group of its own, so a newer dispatch never replaces
 an older pending one. `actionlint` and the workflow contracts cover the shape;
 no test pins the block's text.
 
-Install `clang`, `lld`, `mold`, `python3`, and `cargo-audit` before running the
-full generated workflow locally on Linux.
+Install `clang`, `lld`, `mold`, `python3`, `uv`, `cargo-audit`, and
+`cargo-deny` before running the full generated workflow locally on Linux.
+`make check-boundary` fails with an install message when `cargo-deny` is
+missing; install it with `cargo binstall cargo-deny` (CI pins 0.22.1), and
+`make all` includes that target, so `cargo-deny` is required for `make all` as
+well. `make msrv` and `make test-scripts` additionally need `uv` with Python
+3.13 available.
 
 ## Consumer check
 

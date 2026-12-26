@@ -1,0 +1,5 @@
+---
+source: tests/corpus_contract/document_tests.rs
+expression: rendered
+---
+state-mismatch: case netsuke-R1: evidence state proposed does not match the derived state implemented

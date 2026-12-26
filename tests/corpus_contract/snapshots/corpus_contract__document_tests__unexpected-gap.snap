@@ -1,0 +1,5 @@
+---
+source: tests/corpus_contract/document_tests.rs
+expression: rendered
+---
+unexpected-gap: case netsuke-R1: gap statement is only allowed for a gap-addressed case

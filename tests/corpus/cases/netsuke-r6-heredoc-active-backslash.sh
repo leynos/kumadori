@@ -1,0 +1,2 @@
+cat <<\__NETSUKE_INS_PLACEHOLDER__
+body

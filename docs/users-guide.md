@@ -109,6 +109,19 @@ test runner and separately runs all-feature workspace doctests with Rustdoc
 warnings denied. A warning from normal tests, the documentation build, or a
 doctest therefore fails the command.
 
+`Cargo.lock` is tracked, so local gates and CI resolve the same dependencies.
+`make msrv` never commits its fresh resolution: it attempts to restore the
+pre-run `Cargo.lock` after every run, pass or fail. If restoration fails or is
+interrupted, or writing the backup's `backup.txt` record fails, it leaves the
+pre-run bytes in a retained backup directory, names it, and exits `3`; a
+generated or partial `Cargo.lock` can remain, so recover from the named backup.
+A `SIGTERM` or `SIGKILL` that interrupts the copy cannot report exit `3` or
+name the backup; follow the
+[recovery procedure](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md#idempotence-and-recovery).
+If no lockfile was committed and the generated one cannot be removed, the
+error names it and exits `3`; there is no backup. A second `make msrv` on the
+same repository exits `4` without changing `Cargo.lock` (exclusive lock).
+
 ### Migrate an existing project
 
 1. Copy the current `[lints.clippy]`, `[lints.rust]`, and `[lints.rustdoc]`
@@ -135,8 +148,8 @@ doctest therefore fails the command.
 The generated `Makefile` exposes these public targets:
 
 - `make all` runs formatting checks, linting, tests, compile-time contract
-  tests, and workflow contracts, then runs spelling last, after those
-  prerequisites.
+  tests, script tests, workflow contracts, and the dependency boundary check,
+  then runs spelling last, after those prerequisites.
 - `make check-fmt` verifies Rust formatting and Markdown table formatting.
 - `make fmt` formats Rust and Markdown sources.
 - `make lint` runs the strict YAML, GitHub Actions, and shell gates, then
@@ -160,8 +173,22 @@ The generated `Makefile` exposes these public targets:
   them. The hosted coverage job deselects them in the project's nextest profile
   after the UI lane, so their nested Cargo builds are never instrumented and
   their `[[test]]` declarations keep pointing at existing files.
+- `make test-scripts` runs the `scripts/msrv_check.py` pytest suite against a
+  stand-in for `cargo`. It is part of `make all`.
 - `make test-workflow-contracts` runs the pinned shared CV-005 checker over the
   repository, using the selection in `.github/cv005.toml`.
+- `make msrv` moves the pre-run `Cargo.lock` aside, resolves a fresh lockfile,
+  and builds every target and feature with the declared `package.rust-version`
+  or, when none is declared, the pinned channel. It attempts to restore the
+  file byte for byte after every run. A failed or interrupted restore, or a
+  failed `backup.txt` record, keeps a backup named in its error and exits `3`;
+  a generated or partial lockfile may remain. A `SIGTERM` or `SIGKILL` during
+  the copy cannot report exit `3` or name the backup; see the
+  [recovery procedure](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md#idempotence-and-recovery).
+  If no lockfile was committed and the generated one cannot be removed, the
+  error names it and exits `3` with no backup. A concurrent run exits `4`
+  before changing `Cargo.lock`. It needs the registry, so it runs in the
+  non-required `msrv` CI job (`Fresh-resolution build`), not `make all`.
 - `make install-build-tools` installs the pinned `mold` release, verified
   against `tools/mold/SHA256SUMS`, and the pinned toolchain.
 - `make check-build-tools`, `make check-rust-toolchain`, and
@@ -169,6 +196,14 @@ The generated `Makefile` exposes these public targets:
 - `make build` builds the debug target.
 - `make release` builds the release target.
 - `make coverage` writes `lcov.info` using `cargo llvm-cov` and `lld`.
+- `make check-boundary` runs `cargo deny --offline check bans` over the
+  repository and the control crates in `tests/boundary-controls/`, using
+  `deny.toml`. It accepts the library and a development-only control, and
+  requires the direct, transitive, and optional-feature controls to exit with
+  status 2 and an `error[banned]` diagnostic naming the banned package. It is
+  part of `make all` and, unlike `make audit`, it checks only the normal
+  dependency closure and runs for Dependabot pull requests. It needs
+  `cargo-deny`; install it with `cargo binstall cargo-deny`.
 - `make audit` derives the Rust workspace root with `cargo metadata` and runs
   `cargo audit` once from that root. In PR CI, Dependabot runs skip
   `make audit` and the audit-only setup when `github.actor` is
@@ -187,8 +222,10 @@ The generated `Makefile` exposes these public targets:
   generated but tracked output: commit it alongside the rest of the project.
 - `make nixie` validates Mermaid diagrams.
 
-Install `clang`, `lld`, `mold`, `python3`, and `cargo-audit` before running the
-full generated workflow locally on Linux.
+Install `clang`, `lld`, `mold`, `python3`, `uv`, `cargo-audit`, and
+`cargo-deny` before running the full generated workflow locally on Linux.
+`make msrv` and `make test-scripts` run through `uv` with Python 3.13
+available, and `make check-boundary` fails without `cargo-deny`.
 
 ### CodeScene coverage
 

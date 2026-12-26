@@ -5,12 +5,12 @@ This proposed roadmap translates the [technical design](kumadori-design.md) and
 into an evidence-led delivery sequence. Goals, Ideas, Steps, and Tasks (GIST)
 provide the structure: each phase tests an idea, each step answers a delivery
 question, and each task defines a reviewable increment. The roadmap promises no
-dates or release versions. All tasks remain open; documentation acceptance does
-not establish implementation completion.
+dates or release versions. A task is ticked only when its success criteria are
+met; documentation acceptance does not establish implementation completion.
 
 The
 [analysis and policy boundary ADR](adrs/adr-0001-analysis-policy-boundary.md)
-records the proposed ownership boundary. Requirements R1–R7 and verification
+records the accepted ownership boundary. Requirements R1–R7 and verification
 obligations V1–V8 retain the identifiers defined in design §§2 and 11. Every
 development task includes its relevant unit, behavioural, property, and proof
 work; dedicated end-to-end tasks cover interactions that cross those units.
@@ -53,12 +53,12 @@ components should supply it. Its result constrains parser qualification and
 prevents extraction from silently moving authorization into Kumadori. See
 [design](kumadori-design.md) §§1–3 and 9.
 
-- [ ] 1.1.1. Record pinned consumer baselines and a shared conformance corpus.
+- [x] 1.1.1. Record pinned consumer baselines and a shared conformance corpus.
   - See [design](kumadori-design.md) §§1, 2, 9, and 11 (V1 and V8).
   - Success: every R1–R7 requirement maps to a consumer case, source revision,
     expected observation, and owner; implemented, proposed, and draft-stack
     behaviour remain distinguishable.
-- [ ] 1.1.2. Ratify the analysis ownership and dependency boundary.
+- [x] 1.1.2. Ratify the analysis ownership and dependency boundary.
   - Requires 1.1.1. See [design](kumadori-design.md) §§3 and 12, and
     [ADR 001](adrs/adr-0001-analysis-policy-boundary.md).
   - Success: the accepted decision records reuse candidates, exclusions, and
