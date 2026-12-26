@@ -256,3 +256,32 @@ mod cases {
         }
     }
 }
+
+#[cfg(test)]
+mod measurement_tests {
+    //! Exercise measurement phases and the Linux memory observation boundary.
+    use super::*;
+    #[rstest::rstest]
+    fn valid_phases(#[values("build", "parse", "lookup")] phase: &str) {
+        assert_eq!(
+            measure_valid("echo é", phase, Layout::Sparse),
+            Ok(()),
+            "failed phase {phase}"
+        );
+    }
+
+    #[cfg(not(feature = "stats_alloc"))]
+    #[test]
+    fn peak_requires_high_water_mark() {
+        assert_eq!(
+            peak_rss("VmRSS: 4 kB\nVmHWM: 18 kB"),
+            Ok("18"),
+            "must report peak rather than current usage"
+        );
+        assert_eq!(
+            peak_rss("VmRSS: 4 kB"),
+            Err("missing peak RSS"),
+            "missing peak must fail explicitly"
+        );
+    }
+}

@@ -166,3 +166,35 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod properties {
+    //! Preserve arbitrary native data, including empty and ill-formed values.
+    use proptest::prelude::*;
+
+    use super::*;
+
+    #[test]
+    fn arbitrary_arguments() {
+        let mut runner = proptest::test_runner::TestRunner::deterministic();
+        let data = (
+            prop::collection::vec(any::<u8>(), 0..128),
+            prop::collection::vec(any::<u16>(), 0..128),
+        );
+        runner
+            .run(&data, |(bytes, units)| {
+                let unix = Argument::capture(&Native::Unix(&bytes));
+                let windows = Argument::capture(&Native::Windows(&units));
+                prop_assert!(unix.preserves(&Native::Unix(&bytes)));
+                prop_assert!(windows.preserves(&Native::Windows(&units)));
+                prop_assert_eq!(unix, Argument::Unix(bytes));
+                let expected = units
+                    .into_iter()
+                    .map(|u| [u as u8, (u >> 8) as u8])
+                    .collect();
+                prop_assert_eq!(windows, Argument::Windows(expected));
+                Ok(())
+            })
+            .expect("native evidence must retain exact tagged data");
+    }
+}
