@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 brush-parser = "0.5.0"
+cap-std = "4.0.3"
 rogue-unit = "0.2.2"
 simdutf8 = "0.1.5"
 wide = "0.7.33"

@@ -22,8 +22,10 @@ const SHORT: &str = include_str!("../diapason-r1-redirection.txt");
 const NESTED: &str = include_str!("../diapason-r4-nested-substitution.txt");
 const SYNTAX: &str = include_str!("../diapason-r5-incomplete-input.txt");
 
-fn corpus(name: &str) -> Vec<u8> {
-    match name {
+type Probe<T> = Result<T, &'static str>;
+
+fn corpus(name: &str) -> Probe<Vec<u8>> {
+    Ok(match name {
         "short" => SHORT.into(),
         "nested" => NESTED.into(),
         "recipe" => RECIPE.into(),
@@ -38,8 +40,8 @@ fn corpus(name: &str) -> Vec<u8> {
         "large" => SHORT.repeat(1024).into_bytes(),
         "syntax" => SYNTAX.into(),
         "invalid" => [SHORT.as_bytes(), b"\xf0\x9f"].concat(),
-        _ => panic!("unknown fixture"),
-    }
+        _ => return Err("unknown fixture"),
+    })
 }
 
 #[derive(Debug, PartialEq)]
@@ -55,44 +57,43 @@ fn check_span(map: &Index<'_>, span: &brush_parser::SourceSpan) -> bool {
     start <= end && black_box(map.at_byte(start)).is_some() && black_box(map.at_byte(end)).is_some()
 }
 
-fn parse(text: &str, index: Option<&Index<'_>>) -> Outcome {
+fn parse(text: &str, index: Option<&Index<'_>>) -> Probe<Outcome> {
     let options = brush_parser::ParserOptions::default();
     let Ok(tokens) = brush_parser::uncached_tokenize_str(text, &options.tokenizer_options()) else {
-        return Outcome::Syntax;
+        return Ok(Outcome::Syntax);
     };
     if let Some(map) = index {
         for token in &tokens {
-            assert!(
-                check_span(map, token.location()),
-                "Brush supplied an invalid span"
-            );
+            if !check_span(map, token.location()) {
+                return Err("Brush supplied an invalid span");
+            }
         }
     }
     match black_box(brush_parser::parse_tokens(&tokens, &options)) {
-        Ok(_) => Outcome::Parsed,
-        Err(_) => Outcome::Syntax,
+        Ok(_) => Ok(Outcome::Parsed),
+        Err(_) => Ok(Outcome::Syntax),
     }
 }
 
-fn analyse(bytes: &[u8], backend: Backend, layout: Layout) -> Outcome {
+fn analyse(bytes: &[u8], backend: Backend, layout: Layout) -> Probe<Outcome> {
     let Ok(text) = backend.read(bytes) else {
-        return Outcome::Invalid;
+        return Ok(Outcome::Invalid);
     };
     parse(text, Some(&Index::build(text, layout)))
 }
 
-fn batch<T>(operation: &impl Fn() -> T, count: usize) -> u128 {
+fn batch<T>(operation: &impl Fn() -> Probe<T>, count: usize) -> Probe<u128> {
     let start = Instant::now();
     for _ in 0..count {
-        black_box(operation());
+        black_box(operation()?);
     }
-    start.elapsed().as_nanos()
+    Ok(start.elapsed().as_nanos())
 }
 
-fn measure<T>(operation: impl Fn() -> T) {
+fn measure<T>(operation: impl Fn() -> Probe<T>) -> Probe<()> {
     #[cfg(feature = "stats_alloc")]
     let region = stats_alloc::Region::new(ALLOCATOR);
-    let first = batch(&operation, 1);
+    let first = batch(&operation, 1)?;
     #[cfg(feature = "stats_alloc")]
     {
         let stats = region.change();
@@ -106,71 +107,86 @@ fn measure<T>(operation: impl Fn() -> T) {
         let count = (2_000_000 / first.max(1)).clamp(1, 100_000) as usize;
         let mut times = [0u128; 11];
         for t in &mut times {
-            *t = batch(&operation, count);
+            *t = batch(&operation, count)?;
         }
         times.sort_unstable();
-        let status =
-            std::fs::read_to_string("/proc/self/status").expect("Linux process statistics");
-        let peak = status
-            .lines()
-            .find_map(|line| line.strip_prefix("VmHWM:"))
-            .and_then(|field| field.split_whitespace().next())
-            .expect("peak RSS");
-        println!("{first},{:.3},{peak}", times[5] as f64 / count as f64);
+        print!("{first},{:.3},", times[5] as f64 / count as f64);
     }
     black_box(first);
+    Ok(())
 }
 
-fn lookup(map: &Index<'_>, probes: &[usize]) {
+#[cfg(not(feature = "stats_alloc"))]
+fn peak_rss(status: &str) -> Probe<&str> {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmHWM:"))
+        .and_then(|field| field.split_whitespace().next())
+        .ok_or("missing peak RSS")
+}
+
+fn lookup(map: &Index<'_>, probes: &[usize]) -> Probe<()> {
     for &byte in probes {
         let p = map
             .at_byte(black_box(byte))
-            .expect("preselected character boundary");
-        black_box(map.at_offset(Offset::Scalar(p.scalar))).expect("scalar lookup");
-        black_box(map.at_offset(Offset::Units(p.units))).expect("unit lookup");
+            .ok_or("preselected character boundary")?;
+        black_box(map.at_offset(Offset::Scalar(p.scalar))).ok_or("scalar lookup")?;
+        black_box(map.at_offset(Offset::Units(p.units))).ok_or("unit lookup")?;
     }
+    Ok(())
 }
 
-fn main() {
-    let mut args = std::env::args().skip(1);
-    let bytes = corpus(&args.next().expect("case"));
-    let phase = args.next().expect("phase");
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    run(std::env::args().skip(1))?;
+    #[cfg(not(feature = "stats_alloc"))]
+    {
+        let process =
+            cap_std::fs::Dir::open_ambient_dir("/proc/self", cap_std::ambient_authority())?;
+        let status = process.read_to_string("status")?;
+        println!("{}", peak_rss(&status)?);
+    }
+    Ok(())
+}
+
+fn run(mut args: impl Iterator<Item = String>) -> Probe<()> {
+    let bytes = corpus(&args.next().ok_or("case")?)?;
+    let phase = args.next().ok_or("phase")?;
     let backend = match args.next().as_deref() {
         Some("std") => Backend::Standard,
         Some("compat") => Backend::Compat,
         Some("rogue") => Backend::Rogue,
-        _ => panic!("backend"),
+        _ => return Err("unknown backend"),
     };
     let layout = match args.next().as_deref() {
         Some("dense") => Layout::Dense,
         Some("sparse") => Layout::Sparse,
         Some("ascii") => Layout::Ascii,
         Some("vector") => Layout::Vector,
-        _ => panic!("layout"),
+        _ => return Err("unknown layout"),
     };
     print!("{},", bytes.len());
     match phase.as_str() {
-        "validate" => measure(|| backend.read(black_box(&bytes))),
+        "validate" => measure(|| Ok(backend.read(black_box(&bytes)))),
         "total" => measure(|| analyse(black_box(&bytes), backend, layout)),
         _ => measure_valid(
-            std::str::from_utf8(&bytes).expect("valid fixture"),
+            std::str::from_utf8(&bytes).map_err(|_| "phase requires valid UTF-8")?,
             &phase,
             layout,
         ),
     }
 }
 
-fn measure_valid(text: &str, phase: &str, layout: Layout) {
+fn measure_valid(text: &str, phase: &str, layout: Layout) -> Probe<()> {
     match phase {
-        "build" => measure(|| Index::build(black_box(text), layout)),
+        "build" => measure(|| Ok(Index::build(black_box(text), layout))),
         "parse" => measure(|| parse(black_box(text), None)),
         "lookup" => {
             let map = Index::build(text, layout);
             print!("{},", map.storage());
             let probes = [0, text.floor_char_boundary(map.len() / 2), map.len()];
-            measure(|| lookup(black_box(&map), black_box(&probes)));
+            measure(|| lookup(black_box(&map), black_box(&probes)))
         }
-        _ => panic!("phase"),
+        _ => Err("unknown phase"),
     }
 }
 
@@ -178,6 +194,22 @@ fn measure_valid(text: &str, phase: &str, layout: Layout) {
 mod cases {
     //! Prevent a faster early return from being reported as analysis.
     use super::*;
+    #[rstest::rstest]
+    #[case("", "case")]
+    #[case("missing", "unknown fixture")]
+    #[case("short", "phase")]
+    #[case("short parse wrong sparse", "unknown backend")]
+    #[case("short parse std wrong", "unknown layout")]
+    #[case("short wrong std sparse", "unknown phase")]
+    #[case("invalid parse std sparse", "phase requires valid UTF-8")]
+    fn invalid_arguments(#[case] args: &str, #[case] error: &str) {
+        assert_eq!(
+            run(args.split_whitespace().map(str::to_owned)),
+            Err(error),
+            "incorrect failure for {args}"
+        );
+    }
+
     #[rstest::rstest]
     #[case("short", Outcome::Parsed)]
     #[case("nested", Outcome::Parsed)]
@@ -191,7 +223,8 @@ mod cases {
         for backend in [Backend::Standard, Backend::Compat, Backend::Rogue] {
             for layout in [Layout::Dense, Layout::Sparse, Layout::Ascii, Layout::Vector] {
                 assert_eq!(
-                    analyse(&corpus(name), backend, layout),
+                    analyse(&corpus(name).expect("known fixture"), backend, layout)
+                        .expect("checked parser spans"),
                     expected,
                     "{name} {backend:?} {layout:?}"
                 );

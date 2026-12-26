@@ -128,20 +128,21 @@ milliseconds with one to 100,000 calls. The median batch supplies nanoseconds
 per operation and operations per second. One lookup operation covers start, the
 boundary at or before midpoint, and end, each converted from bytes and back
 through both other units. Retained bytes count vector capacity only. Linux
-`VmHWM` covers the timed process including setup. A separate `stats_alloc`
-build counts first-call allocations, reallocations, and allocated bytes.
-Instrumented timings are discarded. The total includes validation,
-construction, uncached tokenization, both endpoint checks per token, and
-parsing, with early exit on encoding or syntax errors.
+`VmHWM` covers the timed process including setup. The entrypoint uses `cap-std`
+4.0.3 to read process statistics after timing. A separate `stats_alloc` build
+counts first-call allocations, reallocations, and allocated bytes. Instrumented
+timings are discarded. The total includes validation, construction, uncached
+tokenization, both endpoint checks per token, and parsing, with early exit on
+encoding or syntax errors.
 
 ## Results and decisions
 
 The [raw results](../tools/coordinates/results.csv) contain seven repetitions
 of 132 configurations in shuffled order (seed 23). Measurements used release
 Rust 1.93.0 on Linux x86-64, AMD Ryzen 9 3900, logical CPU 3, with shared host
-load averaging about 22 over one minute. The locked experimental binary also
+load averaging about seven over one minute. The locked experimental binary also
 passed a compile check with Netsuke's `nightly-2026-11-10`. Diapason's 1.93.0
-ran all 32 tests. These checks cover the candidate feature set on the two
+ran all 39 tests. These checks cover the candidate feature set on the two
 compilers. Full consumer dependency graphs, native Windows execution, AArch64,
 and Apple hardware remain unmeasured.
 
@@ -149,54 +150,57 @@ Warm medians across processes are in microseconds per operation. The first
 three totals use sparse checkpoints. The final three change only the layout
 with standard validation. Invalid input stops before mapping or parsing.
 
-| Case     | Parse | Standard | Compat | Rogue  | Dense | ASCII | Vector |
-| -------- | ----: | -------: | -----: | -----: | ----: | ----: | -----: |
-| Short    | 3.79  | 5.58     | 6.06   | 5.92   | 4.72  | 5.05  | 3.64   |
-| Nested   | 3.33  | 4.50     | 4.78   | 4.20   | 3.66  | 3.33  | 4.62   |
-| Recipe   | 8.93  | 8.37     | 8.22   | 8.25   | 9.09  | 8.73  | 7.80   |
-| Composed | 9.15  | 13.98    | 10.37  | 11.18  | 11.59 | 10.19 | 11.46  |
-| Unicode  | 86.65 | 91.24    | 87.69  | 100.75 | 77.38 | 92.93 | 95.03  |
-| Large    | 4743  | 5381     | 5491   | 5908   | 4254  | 5659  | 5005   |
-| Syntax   | 0.88  | 1.22     | 0.96   | 1.32   | 1.14  | 1.36  | 1.15   |
-| Invalid  | —     | 0.013    | 0.013  | 0.040  | —     | —     | —      |
+| Case     | Parse | Standard | Compat | Rogue | Dense | ASCII | Vector |
+| -------- | ----: | -------: | -----: | ----: | ----: | ----: | -----: |
+| Short    | 3.16  | 3.89     | 3.87   | 3.89  | 3.64  | 3.42  | 3.40   |
+| Nested   | 2.91  | 3.38     | 3.43   | 3.39  | 3.31  | 3.18  | 3.16   |
+| Recipe   | 6.28  | 7.58     | 7.52   | 7.54  | 6.95  | 6.63  | 6.70   |
+| Composed | 7.50  | 11.52    | 9.62   | 9.63  | 8.72  | 8.09  | 10.31  |
+| Unicode  | 59.07 | 68.78    | 66.42  | 66.13 | 84.84 | 68.89 | 69.96  |
+| Large    | 3380  | 4777     | 4745   | 4760  | 3605  | 3994  | 3967   |
+| Syntax   | 0.81  | 0.94     | 0.95   | 0.93  | 1.09  | 0.94  | 0.95   |
+| Invalid  | —     | 0.010    | 0.013  | 0.026 | —     | —     | —      |
 
 - **Retain standard validation.** All three agreed on the deterministic
   byte corpus, including overlong, surrogate, out-of-range, and truncated
   sequences across vector boundaries. All borrowed valid inputs and made zero
   measured allocations during validation.
 - **Defer Rogue Unit.** On 5,200 Unicode-heavy bytes it cut validation
-  from 3.711 to 0.341 microseconds. The combined ranges overlapped (72–121
-  versus 88–109 microseconds). On the ordinary recipe it took 12.87 nanoseconds
-  against 15.89 for standard validation. The extra unsafe implementation and
+  from 2.991 to 0.230 microseconds. The combined ranges overlapped (68–109
+  versus 65–81 microseconds). On the ordinary recipe it took 11.79 nanoseconds
+  against 10.05 for standard validation. The extra unsafe implementation and
   dispatch surface lack a demonstrated consumer payoff.
-- **Defer simdutf8 compat independently.** Unicode validation took 0.393
-  microseconds, but the recipe took 24.05 nanoseconds, and combined results
+- **Defer simdutf8 compat independently.** Unicode validation took 0.327
+  microseconds, but the recipe took 23.03 nanoseconds, and combined results
   showed no consistent advantage. On large ASCII input even eliminating the
-  standard check (1.02 microseconds) cannot explain millisecond-scale variation
+  standard check (0.88 microseconds) cannot explain millisecond-scale variation
   in totals. Treat those differences as noise for backend selection.
 - **Keep scalar sparse checkpoints as the starting point** where conversion
   is actually needed. Brush byte spans can use checked string slicing directly.
   **Defer dense indexing** to a measured high-lookup workload. On 38,912 bytes
-  the dense median was 4.25 versus 5.38 milliseconds, reaching 235 versus 186
-  operations per second. The ranges overlapped. Dense retained 1,572,864 versus
-  24,576 bytes. Median peak resident memory rose from 5,352 to 6,884 KiB.
-  Median first calls were 6.27 versus 7.46 milliseconds. The three-position
-  lookup alone favoured sparse (271 versus 459 nanoseconds) because all three
-  positions hit checkpoints. The combined path visits every token endpoint. For
-  the recipe, dense lookup took 197 versus 516 nanoseconds but retained 3,072
-  versus 96 bytes.
-- **Defer the ASCII shortcut.** It cut large construction from 67.78 to
-  6.35 microseconds and recipe lookup to 116 nanoseconds but added work on
-  Unicode and yielded overlapping large totals. **Reject the explicit vector
-  prototype** for this workload. At 10.00 microseconds for large construction
-  and 173 nanoseconds for recipe lookup, it lost to the safe ASCII shortcut on
-  both. Its short total looked promising but the ranges overlapped and the
-  nested command did worse. No custom unsafe kernel is warranted.
+  the dense median was 3.60 versus 4.78 milliseconds, reaching 277 versus 209
+  operations per second. Dense retained 1,572,864 versus 24,576 bytes. Median
+  peak resident memory rose from 5,420 to 6,996 KiB. Median first calls were
+  5.28 versus 5.60 milliseconds. The three-position lookup alone favoured
+  sparse (219 versus 342 nanoseconds) because all three positions hit
+  checkpoints. The combined path visits every token endpoint. For the recipe,
+  dense lookup took 145 versus 517 nanoseconds but retained 3,072 versus 96
+  bytes.
+- **Prefer the safe ASCII shortcut if conversion is frequent.** It cut
+  large construction from 51.64 to 5.70 microseconds and recipe lookup to 127
+  nanoseconds. The short total ranges separated (3.31–3.46 versus 3.86–4.66
+  microseconds). On Unicode it added work, and large total ranges overlapped.
+  Keep this optional until real consumers need these conversions.
+- **Reject the explicit vector prototype** for this workload. At 9.27
+  microseconds for large construction it lost to the safe ASCII shortcut.
+  Recipe lookup was close (124 versus 127 nanoseconds), and neither the short
+  nor large total established a consistent advantage over that shortcut. No
+  custom unsafe kernel is warranted.
 
-Independent processes on a shared host sometimes measured parsing alone above
-the corresponding total. The timings cannot be subtracted to infer component
-costs. A material win here would need a consistent reduction in combined
-latency beyond observed variation on representative inputs.
+Independent processes on a shared host experience different scheduling delays.
+The timings cannot be subtracted to infer component costs. A material win here
+would need a consistent reduction in combined latency beyond observed variation
+on representative inputs.
 
 For 1.2.2, recheck the selected parser version against these witnesses and
 measure real endpoint density before allocating any index. V1 still requires

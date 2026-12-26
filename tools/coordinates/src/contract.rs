@@ -140,7 +140,7 @@ enum Request<'a> {
 
 #[derive(Debug, PartialEq)]
 enum Evidence<'a> {
-    Syntax(crate::Outcome),
+    Syntax(crate::Probe<crate::Outcome>),
     Arguments(&'a [Native<'a>]),
 }
 
@@ -163,7 +163,7 @@ fn separate_native_input(
     let invalid = &[0xff];
     assert_eq!(
         inspect(Request::Source(invalid), backend),
-        Evidence::Syntax(crate::Outcome::Invalid),
+        Evidence::Syntax(Ok(crate::Outcome::Invalid)),
         "invalid text accepted"
     );
     let unix = [Native::Unix(b""), Native::Unix(invalid)];
