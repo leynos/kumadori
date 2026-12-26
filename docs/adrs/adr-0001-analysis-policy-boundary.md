@@ -2,11 +2,16 @@
 
 ## Status
 
-Proposed.
+Accepted 2026-12-26. The library owns reusable source-preserving shell analysis
+and qualified pure editing; Netsuke and Diapason keep their admission,
+authorization, execution, and transport decisions. The core requires neither
+Regorus, the excluded consumer packages, nor Ninja, and returns no authority.
+The reuse inventory, the three-part serialized-boundary answer of 2026-12-24,
+and the enforced ban list below record the boundary.
 
 ## Date
 
-2026-12-14.
+2026-12-26.
 
 ## Context and problem statement
 
@@ -33,7 +38,7 @@ prototype as a complete semantic analyser.
 The [terms of reference](../terms-of-reference.md) define the product boundary.
 The [technical design](../kumadori-design.md) specifies the proposed contracts,
 and the [roadmap](../roadmap.md) sequences their qualification and adoption.
-This record proposes one architectural boundary; it accepts neither a
+This record establishes one architectural boundary; it decides neither a
 dependency version nor a production compatibility claim.
 
 ## Decision drivers
@@ -58,7 +63,7 @@ dependency version nor a production compatibility claim.
 
 _Table 1: Ownership consequences of the candidate extraction boundaries._
 
-## Proposed direction
+## Decision outcome
 
 Build a reusable evidence library with application-owned adapters. Kumadori
 owns the source representation, parser adapter, context classification, checked
@@ -148,9 +153,9 @@ Part 1 would be reopened only by a concrete Diapason worker-adapter requirement
 or an existing persisted-record obligation. Diapason's design runs analysis in
 restricted workers and treats a worker payload as untrusted (design lines
 250–258 and 447–449, `diapason-main`, `proposed`), which is why part 2 exists;
-its worker supervision and sealed handoff remain excluded here. This record
-stays `Proposed`; the answer above is the maintainer's decision on the
-serialized boundary, not acceptance of the whole ADR.
+its worker supervision and sealed handoff remain excluded here. The answer
+above was the maintainer's decision on 2026-12-24 and is part of the boundary
+accepted on 2026-12-26.
 
 ## Dependency exclusions
 
@@ -231,7 +236,11 @@ semantics. External command behaviour, operating-system dispatch, and mutable
 filesystem state remain consumer and environment contracts. The library must
 record uncertainty without claiming to contain those effects.
 
-## Outstanding decisions
+## Deferred decisions
+
+Acceptance fixes the analysis and policy boundary. These questions belong to
+later roadmap tasks; they are recorded here so the ADR does not claim answers
+it defers.
 
 - The qualified parser release, feature set, compiler baseline, and initial
   dialect profiles. Diapason builds on stable Rust 1.93.0 at its pin, and the

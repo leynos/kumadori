@@ -8,10 +8,10 @@ bounded semantic evidence, and qualified transformation kernels.
 
 The [terms of reference](terms-of-reference.md) owns the problem and proposed
 scope, and the [shared vocabulary](context.md) fixes the meaning of the terms
-this design uses. [ADR 001](adrs/adr-0001-analysis-policy-boundary.md) proposes
-the analysis/policy boundary. The [roadmap](roadmap.md) sequences qualification
-and consumer slices. None of these draft documents claims an implemented
-analyser or authorizes a consumer's migration.
+this design uses. [ADR 001](adrs/adr-0001-analysis-policy-boundary.md) records
+the accepted analysis/policy boundary. The [roadmap](roadmap.md) sequences
+qualification and consumer slices. None of these draft documents claims an
+implemented analyser or authorizes a consumer's migration.
 
 ## Contents
 
@@ -150,11 +150,11 @@ validated result. It installs no global recorder, subscriber, cache, runtime,
 or process-wide state. An application can call it in process or inside a
 restricted worker without changing the meaning of the evidence. The maintainer
 accepted on 2026-12-24 a three-part serialized-boundary answer, recorded in the
-still-Proposed [boundary ADR](adrs/adr-0001-analysis-policy-boundary.md): no
-public or persisted serialized format is committed; the core's contract
-includes a whole-result validation entry that accepts untrusted,
-already-decoded parts; and the codec, sealing, and transport across a worker
-boundary remain the host's. Q4 and GAP6 remain open on the format itself.
+accepted [boundary ADR](adrs/adr-0001-analysis-policy-boundary.md): no public
+or persisted serialized format is committed; the core's contract includes a
+whole-result validation entry that accepts untrusted, already-decoded parts;
+and the codec, sealing, and transport across a worker boundary remain the
+host's. Q4 and GAP6 remain open on the format itself.
 
 ### 3.2. Responsibility boundary
 
@@ -175,7 +175,7 @@ confinement. The library exposes the identities the host needs, but cannot make
 those identities remain true until dispatch. Native tools and Model Context
 Protocol (MCP) operations stay in Diapason's wider authorization envelope.
 
-These responsibilities follow the proposed
+These responsibilities follow the accepted
 [boundary ADR](adrs/adr-0001-analysis-policy-boundary.md). They also keep
 parser reuse from becoming accidental runtime or policy reuse.
 
@@ -694,15 +694,15 @@ stop at a private encoder helper.
 
 ## 12. Gaps, readiness, and deferred scope
 
-| Gap  | Upstream items | Missing capability and proposed disposition                                                                                                                                                                                                                    | Exact condition for progression                                                                                                         |
-| ---- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| GAP1 | A1, G1, S1     | No shared implementation or accepted extraction boundary. Proposed work under ADR 001 and both adapters; the ADR is still `Proposed` and records the maintainer's serialized-boundary answer of 2026-12-24.                                                    | Maintainer acceptance of the boundary and two independent consumer paths demonstrating useful reuse.                                    |
-| GAP2 | A2, Q1, C4     | Parser/version/features/compiler compatibility unqualified. Bounded discovery first.                                                                                                                                                                           | Recorded qualification matrix and reproducible consumer builds; no inferred compiler guarantee from the prototype.                      |
-| GAP3 | R1, G2, S2     | Source-map, role, and edit kernels need production-linked evidence. Proposed coordination with Netsuke RFC 0036.                                                                                                                                               | Relevant SP contracts, applicable SP-07/SP-08 gates and proof-policy prerequisite, and V1/V5 pass for the transferred production route. |
-| GAP4 | A3, Q3, G3     | Syntax evidence does not establish semantic effects or sufficient host state. Proposed bounded semantic slice.                                                                                                                                                 | A declared model/profile and V2/V3/V6 evidence; host records remaining context gaps.                                                    |
-| GAP5 | Q2, G4, S4     | Numeric budgets and performance thresholds lack measurements. Proposed qualification.                                                                                                                                                                          | Both consumer corpora measured under recorded conditions; maintainers agree applicable thresholds.                                      |
-| GAP6 | Q4, R5, C5     | External serialization/persistence obligations not established. The maintainer's serialized-boundary answer, in the still-Proposed ADR 001, commits no public or persisted format; keep the first representation internal unless a consumer demonstrates need. | A reviewed concrete wire or persisted-data contract before publishing it.                                                               |
-| GAP7 | Q5, G5         | Broader dialects and models exceed the qualified initial subset. Proposed deferral.                                                                                                                                                                            | A concrete consumer requirement and independent qualification; no implied initial support.                                              |
+| Gap  | Upstream items | Missing capability and proposed disposition                                                                                                                                                                                                              | Exact condition for progression                                                                                                         |
+| ---- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| GAP1 | A1, G1, S1     | No shared implementation or accepted extraction boundary. Proposed work under the accepted ADR 001 and both adapters; the ADR records the maintainer's serialized-boundary answer of 2026-12-24.                                                         | Maintainer acceptance of the boundary and two independent consumer paths demonstrating useful reuse.                                    |
+| GAP2 | A2, Q1, C4     | Parser/version/features/compiler compatibility unqualified. Bounded discovery first.                                                                                                                                                                     | Recorded qualification matrix and reproducible consumer builds; no inferred compiler guarantee from the prototype.                      |
+| GAP3 | R1, G2, S2     | Source-map, role, and edit kernels need production-linked evidence. Proposed coordination with Netsuke RFC 0036.                                                                                                                                         | Relevant SP contracts, applicable SP-07/SP-08 gates and proof-policy prerequisite, and V1/V5 pass for the transferred production route. |
+| GAP4 | A3, Q3, G3     | Syntax evidence does not establish semantic effects or sufficient host state. Proposed bounded semantic slice.                                                                                                                                           | A declared model/profile and V2/V3/V6 evidence; host records remaining context gaps.                                                    |
+| GAP5 | Q2, G4, S4     | Numeric budgets and performance thresholds lack measurements. Proposed qualification.                                                                                                                                                                    | Both consumer corpora measured under recorded conditions; maintainers agree applicable thresholds.                                      |
+| GAP6 | Q4, R5, C5     | External serialization/persistence obligations not established. The maintainer's serialized-boundary answer, in the accepted ADR 001, commits no public or persisted format; keep the first representation internal unless a consumer demonstrates need. | A reviewed concrete wire or persisted-data contract before publishing it.                                                               |
+| GAP7 | Q5, G5         | Broader dialects and models exceed the qualified initial subset. Proposed deferral.                                                                                                                                                                      | A concrete consumer requirement and independent qualification; no implied initial support.                                              |
 
 _Table 9: Actionable gaps and their progression conditions._
 

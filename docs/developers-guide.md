@@ -1,11 +1,12 @@
 # Developer guide
 
-Kumadori's
-[context and vocabulary](context.md), [technical design](kumadori-design.md),
-and [boundary ADR](adrs/adr-0001-analysis-policy-boundary.md) describe the
-shared language and the proposed architecture. The [roadmap](roadmap.md) tracks
-implementation work; the [repository layout](repository-layout.md) identifies
-the owning paths. The tooling guidance below applies to the current scaffold.
+Kumadori's [context and vocabulary](context.md) and
+[technical design](kumadori-design.md) define the shared language and the
+proposed architecture, and the
+[boundary ADR](adrs/adr-0001-analysis-policy-boundary.md) records the accepted
+analysis and policy boundary. The [roadmap](roadmap.md) tracks implementation
+work; the [repository layout](repository-layout.md) identifies the owning
+paths. The tooling guidance below applies to the current scaffold.
 
 This guide explains the contributor workflow for the generated project.
 

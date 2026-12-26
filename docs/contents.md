@@ -17,7 +17,7 @@ set.
 - [Roadmap](roadmap.md) sequences qualification and implementation as Goals,
   Ideas, Steps, and Tasks (GIST) workstreams.
 - [Analysis and policy boundary ADR](adrs/adr-0001-analysis-policy-boundary.md)
-  records the proposed division between reusable analysis and consumer-owned
+  records the accepted division between reusable analysis and consumer-owned
   admission, authorization, and execution.
 - [Design-foundations execution record](execplans/establish-design-foundations.md)
   records the scope and validation of the documentation change; it does not
