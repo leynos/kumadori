@@ -21,7 +21,7 @@ LAYOUTS = ("dense", "sparse", "ascii", "vector")
 BACKENDS = ("std", "compat", "rogue")
 
 
-def experiments(case: str) -> Iterator[tuple[str, str, str]]:
+def _experiments(case: str) -> Iterator[tuple[str, str, str]]:
     """Change one variable at a time around the scalar sparse reference."""
     for backend in BACKENDS:
         yield "validate", backend, "sparse"
@@ -36,7 +36,7 @@ def experiments(case: str) -> Iterator[tuple[str, str, str]]:
             yield "total", "std", layout
 
 
-def run(binary: Path, args: tuple[str, ...]) -> list[str]:
+def _run(binary: Path, args: tuple[str, ...]) -> list[str]:
     """Run only the built-in benchmark, passing fixture names as data."""
     result = subprocess.run(
         [binary, *args], check=True, capture_output=True, text=True, timeout=60
@@ -44,7 +44,7 @@ def run(binary: Path, args: tuple[str, ...]) -> list[str]:
     return result.stdout.strip().split(",")
 
 
-def collect(directory: Path) -> None:
+def _collect(directory: Path) -> None:
     """Pair a timed process with an independently instrumented process."""
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(
@@ -65,14 +65,14 @@ def collect(directory: Path) -> None:
             "allocated_bytes",
         ]
     )
-    order = [(case, *experiment) for case in CASES for experiment in experiments(case)]
+    order = [(case, *experiment) for case in CASES for experiment in _experiments(case)]
     generator = random.Random(23)
     for repeat in range(1, 8):
         generator.shuffle(order)
         for args in order:
             phase = args[1]
-            timed = run(directory / "timed", args)
-            counted = run(directory / "counted", args)
+            timed = _run(directory / "timed", args)
+            counted = _run(directory / "counted", args)
             if timed[:-3] != counted[:-3]:
                 raise ValueError(f"instrumentation changed fixture size for {args}")
             first, warm, peak = timed[-3:]
@@ -94,4 +94,4 @@ def collect(directory: Path) -> None:
 
 
 if __name__ == "__main__":
-    collect(Path("target/release"))
+    _collect(Path("target/release"))
