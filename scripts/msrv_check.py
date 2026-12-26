@@ -54,9 +54,10 @@ RESOLVER_VARIABLE: typ.Final = "CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS"
 
 #: Signature of the function that runs one command in the repository.
 Runner: typ.TypeAlias = typ.Callable[[list[str], Path], None]
-
 #: Signature of the function that copies the backup over the lockfile path.
 CopyFile: typ.TypeAlias = typ.Callable[[Path, Path], object]
+#: Signature of the clock that stamps a backup's creation time.
+Clock: typ.TypeAlias = typ.Callable[[], datetime.datetime]
 
 
 class ManifestError(Exception):
@@ -144,10 +145,7 @@ def parse_channel(text: str, source: str) -> str:
     return channel
 
 
-def resolve_compiler(
-    repo: Path,
-    reader: typ.Callable[[Path, str], str] = read_text,
-) -> Compiler:
+def resolve_compiler(repo: Path, reader: typ.Callable[[Path, str], str] = read_text) -> Compiler:
     """Choose the declared ``rust-version``, else the pinned channel."""
     manifest_path = repo / "Cargo.toml"
     declared = parse_rust_version(reader(manifest_path, "manifest"), "Cargo.toml")
@@ -180,9 +178,8 @@ def subprocess_environment(inherited: typ.Mapping[str, str]) -> dict[str, str]:
     """Return a copy of ``inherited`` without overrides, resolver set.
 
     Flag variables are dropped, not blanked, so the repository's own flags
-    apply; compiler overrides are dropped because Cargo honours ``RUSTC``
-    over ``+<version>``. Only ``generate-lockfile`` reads
-    :data:`RESOLVER_VARIABLE`, which is set for every command.
+    apply; compiler overrides are dropped because Cargo honours ``RUSTC`` over
+    ``+<version>``. :data:`RESOLVER_VARIABLE` is set for every command.
     """
     dropped = (*COMPILER_OVERRIDES, *INHERITED_FLAG_VARIABLES)
     kept = {key: value for key, value in inherited.items() if key not in dropped}
@@ -212,10 +209,15 @@ def run_in(command: list[str], repo: Path) -> None:
     make_runner(os.environ)(command, repo)
 
 
-def record_backup(scratch: Path, repo: Path, backup: Path) -> None:
+def utc_now() -> datetime.datetime:
+    """Return the current UTC time."""
+    return datetime.datetime.now(datetime.UTC)
+
+
+def record_backup(scratch: Path, repo: Path, backup: Path, clock: Clock = utc_now) -> None:
     """Record repository, run identity, creation time, and digest in ``backup.txt``."""
     digest = hashlib.sha256(backup.read_bytes()).hexdigest()
-    created = datetime.datetime.now(datetime.UTC).isoformat(timespec="microseconds")
+    created = clock().astimezone(datetime.UTC).isoformat(timespec="microseconds")
     record = (
         f"repository: {repo.resolve()}\n"
         f"run: {scratch.name}\n"
@@ -241,8 +243,8 @@ def copy_back(lockfile: Path, backup: Path, copy: CopyFile) -> None:
     """Copy the backup over ``lockfile``, reporting failures and interruption.
 
     A failed or interrupted copy can leave the destination missing, stale, or
-    partial; the retained backup is the only complete copy of the committed
-    file, so the error names it.
+    partial; the retained backup is the only complete copy, so the error names
+    it.
     """
     try:
         copy(backup, lockfile)
@@ -279,11 +281,9 @@ def restore_lockfile(
 ) -> None:
     """Put the committed lockfile back, or remove the generated one.
 
-    When the copy fails or is interrupted, the backup is kept and named on the
-    raised :class:`RestoreError`, and the caller must not remove its directory.
-    When no lockfile was committed and the generated one cannot be removed, the
-    raised :class:`RemovalError` names the file left behind and claims no
-    backup.
+    On a failed or interrupted copy the backup is kept and named on the raised
+    :class:`RestoreError`; when no lockfile was committed and the generated one
+    cannot be removed, :class:`RemovalError` names the file left behind.
     """
     if not had_lockfile:
         remove_generated_lockfile(lockfile)
@@ -296,10 +296,11 @@ def restore_lockfile(
 
 @dataclasses.dataclass(frozen=True)
 class RestoreOptions:
-    """How the backup is copied back and where its scratch directory lives."""
+    """How the backup is copied back, stamped, and where its scratch directory lives."""
 
     copy: CopyFile = shutil.copy2
     temp_dir: Path | None = None
+    clock: Clock = utc_now
 
 
 def check_fresh_resolution(
@@ -327,7 +328,7 @@ def check_fresh_resolution(
             shutil.move(lockfile, backup)
         try:
             if had_lockfile:
-                record_backup(scratch, repo, backup)
+                record_backup(scratch, repo, backup, options.clock)
             for command in commands_for(compiler.version):
                 runner(command, repo)
         finally:
@@ -354,6 +355,7 @@ class Collaborators:
     reader: typ.Callable[[Path, str], str] = read_text
     copy: CopyFile = shutil.copy2
     temp_dir: Path | None = None
+    clock: Clock = utc_now
 
 
 def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int:
@@ -370,7 +372,7 @@ def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int
             repo,
             collaborators.runner,
             collaborators.reader,
-            RestoreOptions(collaborators.copy, collaborators.temp_dir),
+            RestoreOptions(collaborators.copy, collaborators.temp_dir, collaborators.clock),
         )
     except ManifestError as err_obj:
         err.write(f"msrv_check: {err_obj}\n")

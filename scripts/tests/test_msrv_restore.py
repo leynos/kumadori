@@ -11,6 +11,7 @@ backup.
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import hashlib
 import importlib.util
 import io
@@ -192,16 +193,18 @@ def test_an_interrupted_runner_restores_and_removes_the_backup(
     assert not list(scratch_parent.iterdir()), "no scratch backup may remain"
 
 
+CREATED = datetime.datetime(2026, 12, 26, 1, 30, 0, tzinfo=datetime.UTC)
+
+
 def test_a_complete_backup_records_repository_and_digest(
     tmp_path: Path, scratch_parent: Path
 ) -> None:
     """A backup left by a terminating signal can be verified from backup.txt."""
     repo = make_repo(tmp_path)
+    options = msrv_check.RestoreOptions(temp_dir=scratch_parent, clock=lambda: CREATED)
 
     with pytest.raises(msrv_check.RestoreError) as caught:
-        msrv_check.check_fresh_resolution(
-            repo, DirectoryBlocker(), options=msrv_check.RestoreOptions(temp_dir=scratch_parent)
-        )
+        msrv_check.check_fresh_resolution(repo, DirectoryBlocker(), options=options)
 
     backup = backup_named_in(str(caught.value))
     record = (backup.parent / "backup.txt").read_text(encoding="utf-8")
@@ -212,7 +215,9 @@ def test_a_complete_backup_records_repository_and_digest(
     assert f"run: {backup.parent.name}\n" in record, (
         "the record must carry the run's scratch directory name"
     )
-    assert "created: " in record, "the record must carry the backup creation time"
+    assert f"created: {CREATED.isoformat(timespec='microseconds')}\n" in record, (
+        "the record must carry the injected backup creation time exactly"
+    )
     assert f"digest: {expected}\n" in record, "the record must carry the backup digest"
     assert hashlib.sha256(backup.read_bytes()).hexdigest() == expected, (
         "the recorded digest must match the backup bytes"

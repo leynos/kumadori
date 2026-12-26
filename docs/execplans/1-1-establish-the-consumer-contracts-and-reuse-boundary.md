@@ -9,11 +9,12 @@ Status: BLOCKED (`EP-M1`–`EP-M4` are complete; the CodeRabbit review findings,
 the CodeScene code-health findings, the pre-merge documentation warning, and
 the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
 CI and CodeScene are green on `88fca6d`; hosted CI run 51876799337 on `6e1553b`
-passed `build-test`, `Fresh-resolution build`, and CodeScene; `EP-M5` awaits
-the maintainer's acceptance instruction for ADR 0001, requested once and not
-yet given. Three maintainer decisions remain open alongside it: acceptance of
-ADR 0001 (`D6`, `D30`) and the tolerance escalations in `D21` and `D29`, asking
-to raise the code limit to 9,052 net lines and the file tolerance to 107)
+and hosted CI run 51878606265 on `a5a2a5e` passed `build-test`,
+`Fresh-resolution build`, and CodeScene; `EP-M5` awaits the maintainer's
+acceptance instruction for ADR 0001, requested once and not yet given. Three
+maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
+`D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
+code limit to 9,059 net lines and the file tolerance to 107)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -414,6 +415,11 @@ separately from passes.
   retains and names the backup, and the plan's signal guidance adds the
   post-restoration outcome where no backup remains. Full local gates pass on
   the repair head.
+- [x] (2026-12-26 01:55Z) Pre-merge Unit Architecture error repaired (`D48`):
+  `record_backup` reads the backup creation time through an injected `Clock`
+  seam (`utc_now` by default), threaded through `RestoreOptions` and
+  `Collaborators`, and the backup-record test injects a fixed clock and asserts
+  the exact `created:` line. Full local gates pass on the repair head.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -926,7 +932,11 @@ separately from passes.
   after the restoration-comment repair (`D47`): the same counting commands give
   code 9,052 net lines, 107 non-ExecPlan files, configuration 100 of 180, and
   documentation 781 of 800; `src/` is still unchanged. The code request rises
-  to 9,052 and the file request stays 107.
+  to 9,052 and the file request stays 107. Fourteenth addendum after the
+  injected-clock repair (`D48`): the same counting commands give code 9,059 net
+  lines, 107 non-ExecPlan files, configuration 100 of 180, and documentation
+  781 of 800; `src/` is still unchanged. The code request rises to 9,059 and
+  the file request stays 107.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1243,6 +1253,19 @@ separately from passes.
   remains) alongside the pre-move and move-to-record cases. Validation:
   `make test-scripts` (44 tests), `make fmt`, `make check-fmt`, `make lint`,
   and the full local gate sequence on the repair head. Date/Author: 2026-12-26,
+  implementing agent.
+- D48. Decision (pre-merge Unit Architecture error repair, summary 8041917096
+  on `a5a2a5e`): inject the backup-record clock instead of reading it directly.
+  `record_backup` now takes a `clock: Clock` parameter (default `utc_now`, a
+  named `Clock = Callable[[], datetime.datetime]` seam wrapping
+  `datetime.datetime.now(datetime.UTC)`), converts the value to UTC, and stamps
+  it; `RestoreOptions` and `Collaborators` gain a `clock` field so
+  `check_fresh_resolution` and `run_check` pass it through.
+  `test_a_complete_backup_records_repository_and_digest` injects a fixed clock
+  and asserts the exact `created:` line. `scripts/msrv_check.py` is 400 lines
+  and `scripts/tests/test_msrv_restore.py` 332 lines, both within limit.
+  Validation: `make test-scripts` (44 tests) passes on the candidate; the full
+  local gate sequence follows on the repair head. Date/Author: 2026-12-26,
   implementing agent.
 
 ## Outcomes & retrospective
