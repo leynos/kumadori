@@ -1,4 +1,6 @@
-//! Strict ingestion borrows the original storage or reports the first error.
+//! Compare Standard, Compat and Rogue at the raw UTF-8 ingestion boundary.
+//! Borrow a valid &str or return InvalidEncoding with valid_up_to and error_len
+//! so callers can distinguish truncated input from invalid sequences.
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Backend {

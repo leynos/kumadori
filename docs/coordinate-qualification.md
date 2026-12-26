@@ -22,7 +22,10 @@ absolute position until the next chunk or final failure. A future UTF-16 source
 profile would need surrogate validation and a separate unit index. Neither
 changes today's UTF-8 profile. Structured invocations bypass this route. The
 native argument probe preserves empty values, Unix byte 0xff, and an isolated
-Windows high surrogate without any field for a shell span.
+Windows high surrogate without any field for a shell span. It converts into
+owned byte sequences or little-endian pairs and checks recovery against the
+original arguments. Replacement-character controls must fail. The host-specific
+round trip uses native operating system strings.
 
 ## Candidate evidence
 
@@ -116,7 +119,10 @@ authored input and cannot be summed to recover the composed total.
 Run from the repository root on Linux with Python 3 and both Rust toolchains.
 Explicit release flags replace the root development flags, omitting nightly
 frontend options and the explicit mold argument. The Linux Clang driver and
-default LLVM backend remain. No native CPU flags are set.
+default LLVM backend remain. No native CPU flags are set. The example records
+the lowest permitted logical CPU beside the CSV. The published run used CPU 3.
+The native probe exits successfully only when both argument encodings survive
+the evidence conversion.
 
 ```sh
 cd tools/coordinates
@@ -128,7 +134,10 @@ cargo +1.93.0 build --locked --offline --release
 cp target/release/coordinate-spike target/release/timed
 cargo +1.93.0 build --locked --offline --release --features stats_alloc
 cp target/release/coordinate-spike target/release/counted
-taskset -c 3 python3 measure.py > target/results.csv
+target/release/timed native
+cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+printf '%s\n' "$cpu" > target/results.cpu
+taskset -c "$cpu" python3 measure.py > target/results.csv
 ```
 
 Each row starts in a fresh process. The first call includes any dispatch
@@ -141,7 +150,8 @@ through both other units. Retained bytes count vector capacity only. Linux
 `VmHWM` covers the timed process including setup. The entrypoint uses `cap-std`
 4.0.3 to read process statistics after timing. A separate `stats_alloc` build
 counts first-call allocations, reallocations, and allocated bytes. Instrumented
-timings are discarded. The total includes validation, construction, uncached
+timings are discarded. The Python driver was exercised across all cases and has
+no separate unit suite. The total includes validation, construction, uncached
 tokenization, both endpoint checks per token, and parsing, with early exit on
 encoding or syntax errors.
 
@@ -155,11 +165,18 @@ exists. These data cannot establish consumer-wide speedups.
 The [raw results](../tools/coordinates/results.csv) contain seven repetitions
 of 132 configurations in shuffled order (seed 23). Measurements used release
 Rust 1.93.0 on Linux x86-64, AMD Ryzen 9 3900, logical CPU 3, with shared host
-load averaging about seven over one minute. The locked experimental binary also
+load averaging about ten over one minute. The locked experimental binary also
 passed a compile check with Netsuke's `nightly-2026-11-10`. Diapason's 1.93.0
-ran all 44 tests. These checks cover the candidate feature set on the two
+ran 48 tests on Linux. These checks cover the candidate feature set on the two
 compilers. Full consumer dependency graphs, native Windows execution, AArch64,
 and Apple hardware remain unmeasured.
+
+The tracked CSV has 924 data rows. Its SHA-256 digest is
+`34674da26cef148d081afa5b75ba0758cc5e0f696f74b96ace82309feb074624`. From the
+repository root, `git show HEAD:tools/coordinates/results.csv` retrieves the
+original export even when a review tool filters CSV diffs. Group by case,
+phase, backend, and layout, then take the median of the seven `warm_ns` values
+and divide by 1,000 for the table.
 
 Warm medians across processes are in microseconds per operation. The first
 three totals use sparse checkpoints. The final three change only the layout
@@ -167,49 +184,48 @@ with standard validation. Invalid input stops before mapping or parsing.
 
 | Case     | Parse | Standard | Compat | Rogue | Dense | ASCII | Vector |
 | -------- | ----: | -------: | -----: | ----: | ----: | ----: | -----: |
-| Short    | 3.21  | 4.26     | 4.37   | 4.33  | 3.83  | 3.72  | 4.78   |
-| Nested   | 3.02  | 3.67     | 4.45   | 3.68  | 4.11  | 3.39  | 3.35   |
-| Recipe   | 6.46  | 8.18     | 8.41   | 8.07  | 7.63  | 7.29  | 7.74   |
-| Composed | 7.13  | 16.77    | 16.64  | 16.83 | 12.83 | 12.52 | 13.37  |
-| Unicode  | 60.72 | 78.31    | 75.00  | 78.70 | 79.25 | 77.54 | 93.19  |
-| Large    | 3655  | 5190     | 5422   | 5534  | 4340  | 4493  | 5279   |
-| Syntax   | 0.80  | 0.97     | 1.06   | 0.98  | 1.15  | 0.92  | 0.93   |
-| Invalid  | —     | 0.011    | 0.013  | 0.027 | —     | —     | —      |
+| Short    | 3.41  | 4.52     | 5.72   | 4.29  | 4.00  | 3.97  | 3.97   |
+| Nested   | 3.28  | 3.75     | 4.16   | 3.72  | 4.12  | 3.52  | 3.64   |
+| Recipe   | 7.20  | 10.05    | 8.22   | 8.15  | 7.96  | 7.59  | 8.62   |
+| Composed | 7.12  | 20.48    | 20.40  | 19.37 | 15.23 | 12.82 | 13.37  |
+| Unicode  | 64.37 | 74.81    | 73.38  | 73.23 | 79.65 | 83.88 | 70.11  |
+| Large    | 3656  | 5742     | 5185   | 5549  | 4284  | 4581  | 5098   |
+| Syntax   | 0.83  | 1.00     | 1.01   | 1.12  | 1.20  | 1.02  | 0.97   |
+| Invalid  | —     | 0.014    | 0.017  | 0.028 | —     | —     | —      |
 
 - **Retain standard validation.** All three agreed on the deterministic
   byte corpus, including overlong, surrogate, out-of-range, and truncated
   sequences across vector boundaries. All borrowed valid inputs and made zero
   measured allocations during validation.
 - **Defer Rogue Unit.** On 5,200 Unicode-heavy bytes it cut validation
-  from 3.624 to 0.253 microseconds. The combined ranges overlapped (72–90
-  versus 69–112 microseconds). On the ordinary recipe it took 14.40 nanoseconds
-  against 13.10 for standard validation. The extra unsafe implementation and
+  from 2.641 to 0.294 microseconds. The combined ranges overlapped (72–84
+  versus 71–90 microseconds). On the ordinary recipe it took 21.28 nanoseconds
+  against 11.24 for standard validation. The extra unsafe implementation and
   dispatch surface lack a demonstrated consumer payoff.
-- **Defer simdutf8 compat independently.** Unicode validation took 0.328
-  microseconds, but the recipe took 23.32 nanoseconds, and combined results
+- **Defer simdutf8 compat independently.** Unicode validation took 0.337
+  microseconds, but the recipe took 23.37 nanoseconds, and combined results
   showed no consistent advantage. On large ASCII input even eliminating the
-  standard check (1.02 microseconds) cannot explain millisecond-scale variation
+  standard check (0.92 microseconds) cannot explain millisecond-scale variation
   in totals. Treat those differences as noise for backend selection.
 - **Keep scalar sparse checkpoints as the starting point** where conversion
   is actually needed. Brush byte spans can use checked string slicing directly.
   **Defer dense indexing** to a measured high-lookup workload. On 38,912 bytes
-  the dense median was 4.34 versus 5.19 milliseconds, reaching 230 versus 193
+  the dense median was 4.28 versus 5.74 milliseconds, reaching 233 versus 174
   operations per second. Dense retained 1,572,864 versus 24,576 bytes. Median
-  peak resident memory rose from 5,436 to 6,936 KiB. Median first calls were
-  6.41 versus 6.52 milliseconds. The three-position lookup alone favoured
-  sparse (234 versus 378 nanoseconds) because all three positions hit
+  peak resident memory rose from 5,520 to 6,948 KiB. Median first calls were
+  6.20 versus 6.96 milliseconds. The three-position lookup alone favoured
+  sparse (278 versus 366 nanoseconds) because all three positions hit
   checkpoints. The combined path visits every token endpoint. For the recipe,
-  dense lookup took 168 versus 738 nanoseconds but retained 3,072 versus 96
+  dense lookup took 162 versus 737 nanoseconds but retained 3,072 versus 96
   bytes.
 - **Prefer the safe ASCII shortcut if conversion is frequent.** It cut
-  large construction from 103.29 to 9.06 microseconds and recipe lookup to 298
-  nanoseconds. The short total ranges separated (3.71–3.81 versus 4.22–4.75
-  microseconds). Large total ranges overlapped. Keep this optional until real
-  consumers need these conversions.
+  large construction from 95.77 to 7.92 microseconds and recipe lookup to 278
+  nanoseconds. Short and large total ranges overlapped. Keep this optional
+  until real consumers need these conversions.
 - **Defer explicit vector classification.** Counting mixed blocks cut
-  Unicode construction from 10.03 to 2.87 microseconds and lookup from 1,257 to
-  460 nanoseconds. The combined ranges overlapped (72–90 versus 65–113
-  microseconds). On large ASCII input construction took 16.71 microseconds,
+  Unicode construction from 9.30 to 3.32 microseconds and lookup from 1,214 to
+  484 nanoseconds. The combined ranges overlapped (72–84 versus 66–85
+  microseconds). On large ASCII input construction took 15.81 microseconds,
   slower than the safe ASCII shortcut. The measured benefit does not justify
   another dependency or a custom unsafe kernel.
 
