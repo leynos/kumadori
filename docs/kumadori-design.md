@@ -193,6 +193,9 @@ provenance and evidence needs.[^2][^9]
 
 ## 4. Source, input, coordinates, and composition
 
+See the [source qualification](coordinate-qualification.md) for the optional
+validation and indexing experiments supporting 1.2.2 and V1.
+
 ### 4.1. Distinct input kinds and identities
 
 A shell request contains exact source, a source identity, dialect and parser

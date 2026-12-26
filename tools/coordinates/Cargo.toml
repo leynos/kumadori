@@ -1,0 +1,19 @@
+[workspace]
+
+[package]
+name = "coordinate-spike"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.93"
+publish = false
+
+[dependencies]
+brush-parser = "0.5.0"
+rogue-unit = "0.2.2"
+simdutf8 = "0.1.5"
+wide = "0.7.33"
+stats_alloc = {version = "0.1.10", optional = true}
+
+[dev-dependencies]
+rstest = "0.26.1"
+proptest = "1.9.0"
