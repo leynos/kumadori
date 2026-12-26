@@ -81,18 +81,30 @@ def test_the_pinned_channel_is_the_fallback(tmp_path: Path) -> None:
     assert compiler.declared is False, "the fallback must not be marked declared"
 
 
-def test_the_fallback_is_reported_as_not_a_declared_minimum() -> None:
+def test_the_fallback_is_reported_as_not_a_declared_minimum(tmp_path: Path) -> None:
     """The report says when the channel was used instead of a declared MSRV."""
-    report = msrv_check.Compiler(CHANNEL, declared=False).report()
+    out = io.StringIO()
+    status = msrv_check.run_check(
+        make_repo(tmp_path), msrv_check.Collaborators(runner=Recorder()), (out, io.StringIO())
+    )
 
+    assert status == 0, "a fallback run must succeed"
+    report = out.getvalue()
     assert "no package.rust-version is declared" in report, "the report must say no version is declared"
     assert "not a declared minimum supported Rust version" in report, "the report must disclaim an MSRV"
 
 
-def test_the_declared_compiler_is_reported_as_declared() -> None:
+def test_the_declared_compiler_is_reported_as_declared(tmp_path: Path) -> None:
     """A declared rust-version is reported as declared."""
-    report = msrv_check.Compiler("1.92", declared=True).report()
+    out = io.StringIO()
+    status = msrv_check.run_check(
+        make_repo(tmp_path, rust_version="1.92"),
+        msrv_check.Collaborators(runner=Recorder()),
+        (out, io.StringIO()),
+    )
 
+    assert status == 0, "a declared run must succeed"
+    report = out.getvalue()
     assert "declared package.rust-version 1.92" in report, "the report must name the declared version"
 
 
@@ -191,8 +203,14 @@ def test_the_reader_is_injected() -> None:
 
 def test_the_resolver_prefers_releases_the_version_can_build() -> None:
     """The subprocess environment asks Cargo's resolver to fall back."""
-    expected = "CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS"
-    assert msrv_check.RESOLVER_VARIABLE == expected, "the resolver variable name must be stable"
+    environment = msrv_check.subprocess_environment({})
+
+    assert msrv_check.RESOLVER_VARIABLE == "CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS", (
+        "the resolver variable name must be stable"
+    )
+    assert environment[msrv_check.RESOLVER_VARIABLE] == "fallback", (
+        "the environment must tell the resolver to fall back"
+    )
 
 
 @pytest.mark.parametrize("override", msrv_check.COMPILER_OVERRIDES)

@@ -330,3 +330,45 @@ def test_a_failed_run_releases_the_repository_lock(
         "the next run must restore the committed lockfile"
     )
     assert not list(scratch_parent.iterdir()), "no scratch backup may remain"
+
+
+def test_moved_lockfile_restores_the_committed_lockfile(
+    tmp_path: Path, scratch_parent: Path
+) -> None:
+    """The context manager moves the lockfile aside and restores it on exit."""
+    repo = make_repo(tmp_path)
+    options = msrv_check.RestoreOptions(temp_dir=scratch_parent)
+
+    with msrv_check.moved_lockfile(repo, options) as (scratch, had_lockfile):
+        assert had_lockfile, "the committed lockfile must be reported"
+        assert not (repo / "Cargo.lock").exists(), "the committed lockfile must be moved aside"
+        assert (scratch / "Cargo.lock").read_text() == "committed\n", (
+            "the backup must hold the committed bytes"
+        )
+        (repo / "Cargo.lock").write_text("resolved\n")
+
+    assert (repo / "Cargo.lock").read_text() == "committed\n", "the committed lockfile must return"
+    assert not scratch.exists(), "the scratch backup must be removed after restoration"
+
+
+def test_moved_lockfile_removes_a_generated_lockfile(
+    tmp_path: Path, scratch_parent: Path
+) -> None:
+    """With no committed lockfile, the generated one is removed on exit."""
+    repo = make_repo(tmp_path, committed=False)
+    options = msrv_check.RestoreOptions(temp_dir=scratch_parent)
+
+    with msrv_check.moved_lockfile(repo, options) as (scratch, had_lockfile):
+        assert not had_lockfile, "no committed lockfile must be reported"
+        (repo / "Cargo.lock").write_text("resolved\n")
+
+    assert not (repo / "Cargo.lock").exists(), "the generated lockfile must be removed"
+    assert not scratch.exists(), "the empty scratch directory must be removed"
+
+
+def test_hold_repository_lock_refuses_a_second_holder(tmp_path: Path) -> None:
+    """A second holder of the repository lock is refused with RepoBusyError."""
+    with msrv_check.hold_repository_lock(tmp_path):
+        with pytest.raises(msrv_check.RepoBusyError, match="locked by another run"):
+            with msrv_check.hold_repository_lock(tmp_path):
+                pass

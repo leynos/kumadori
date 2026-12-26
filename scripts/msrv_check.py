@@ -83,16 +83,6 @@ class Compiler:
     version: str
     declared: bool
 
-    def report(self) -> str:
-        """Describe the choice for the run's output."""
-        if self.declared:
-            return f"using the declared package.rust-version {self.version}"
-        return (
-            f"no package.rust-version is declared; using the pinned channel "
-            f"{self.version} from rust-toolchain.toml (fresh-resolution build, "
-            f"not a declared minimum supported Rust version)"
-        )
-
 
 def read_text(path: Path, kind: str) -> str:
     """Return the UTF-8 text of ``path``, naming ``kind`` if it cannot be read."""
@@ -239,13 +229,16 @@ def remove_generated_lockfile(lockfile: Path) -> None:
         raise RemovalError(message) from err
 
 
-def copy_back(lockfile: Path, backup: Path, copy: CopyFile) -> None:
+def restore_committed_lockfile(lockfile: Path, backup: Path, copy: CopyFile) -> None:
     """Copy the backup over ``lockfile``, reporting failures and interruption.
 
-    A failed or interrupted copy can leave the destination missing, stale, or
-    partial; the retained backup is the only complete copy, so the error names
-    it.
+    A directory at ``lockfile`` is refused before copying. A failed or
+    interrupted copy can leave the destination missing, stale, or partial; the
+    retained backup is the only complete copy, so the error names it.
     """
+    if lockfile.is_dir():
+        message = f"cannot restore {lockfile}: destination is a directory; original kept at {backup}"
+        raise RestoreError(message)
     try:
         copy(backup, lockfile)
     except OSError as err:
@@ -261,7 +254,11 @@ def copy_back(lockfile: Path, backup: Path, copy: CopyFile) -> None:
 
 @contextlib.contextmanager
 def hold_repository_lock(repo: Path) -> typ.Iterator[None]:
-    """Hold an exclusive advisory lock on ``repo``; the kernel drops it on exit."""
+    """Hold an exclusive advisory lock on ``repo``; the kernel drops it on exit.
+
+    The real ``flock`` is deliberate: concurrency is exercised against a real
+    temporary directory rather than a stand-in.
+    """
     fd = os.open(repo, os.O_RDONLY)
     try:
         try:
@@ -273,27 +270,6 @@ def hold_repository_lock(repo: Path) -> typ.Iterator[None]:
         os.close(fd)
 
 
-def restore_lockfile(
-    lockfile: Path,
-    backup: Path,
-    had_lockfile: bool,
-    copy: CopyFile = shutil.copy2,
-) -> None:
-    """Put the committed lockfile back, or remove the generated one.
-
-    On a failed or interrupted copy the backup is kept and named on the raised
-    :class:`RestoreError`; when no lockfile was committed and the generated one
-    cannot be removed, :class:`RemovalError` names the file left behind.
-    """
-    if not had_lockfile:
-        remove_generated_lockfile(lockfile)
-        return
-    if lockfile.is_dir():
-        message = f"cannot restore {lockfile}: destination is a directory; original kept at {backup}"
-        raise RestoreError(message)
-    copy_back(lockfile, backup, copy)
-
-
 @dataclasses.dataclass(frozen=True)
 class RestoreOptions:
     """How the backup is copied back, stamped, and where its scratch directory lives."""
@@ -301,6 +277,38 @@ class RestoreOptions:
     copy: CopyFile = shutil.copy2
     temp_dir: Path | None = None
     clock: Clock = utc_now
+
+
+@contextlib.contextmanager
+def moved_lockfile(repo: Path, options: RestoreOptions) -> typ.Iterator[tuple[Path, bool]]:
+    """Move ``Cargo.lock`` into a scratch backup and restore or remove it later.
+
+    Yields the scratch directory and whether a committed lockfile existed. A
+    backup is kept and named only when restoring the committed file fails. The
+    real repository path is used deliberately: only real directories exercise
+    the move-and-restore ordering, while the copy and clock are injected.
+    """
+    lockfile = repo / "Cargo.lock"
+    had_lockfile = lockfile.exists()
+    scratch = Path(tempfile.mkdtemp(prefix="msrv-lockfile-", dir=options.temp_dir))
+    backup = scratch / "Cargo.lock"
+    if had_lockfile:
+        shutil.move(lockfile, backup)
+    try:
+        yield scratch, had_lockfile
+    finally:
+        try:
+            if had_lockfile:
+                restore_committed_lockfile(lockfile, backup, options.copy)
+            else:
+                remove_generated_lockfile(lockfile)
+        except BaseException:
+            # A failed restore keeps its backup; a refused removal has none.
+            if not had_lockfile:
+                shutil.rmtree(scratch, ignore_errors=True)
+            raise
+        # Delete the backup only after restoration succeeds.
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 def check_fresh_resolution(
@@ -313,33 +321,14 @@ def check_fresh_resolution(
 
     The committed ``Cargo.lock`` is moved out before Cargo runs, so
     ``generate-lockfile`` cannot reuse its resolution; a complete backup is
-    recorded in ``backup.txt``. Restoration is attempted after every run:
-    byte-identical when the file existed, absent when it did not. On failure
-    the backup is kept and named on :class:`RestoreError`, or a generated
-    lockfile that cannot be removed is named on :class:`RemovalError`.
+    recorded in ``backup.txt``. Restoration is attempted after every run.
     """
     compiler = resolve_compiler(repo, reader)
-    lockfile = repo / "Cargo.lock"
-    with hold_repository_lock(repo):
-        had_lockfile = lockfile.exists()
-        scratch = Path(tempfile.mkdtemp(prefix="msrv-lockfile-", dir=options.temp_dir))
-        backup = scratch / "Cargo.lock"
+    with hold_repository_lock(repo), moved_lockfile(repo, options) as (scratch, had_lockfile):
         if had_lockfile:
-            shutil.move(lockfile, backup)
-        try:
-            if had_lockfile:
-                record_backup(scratch, repo, backup, options.clock)
-            for command in commands_for(compiler.version):
-                runner(command, repo)
-        finally:
-            restored = False
-            try:
-                restore_lockfile(lockfile, backup, had_lockfile, options.copy)
-                restored = True
-            finally:
-                # Delete the backup only after restoration succeeds.
-                if restored or not had_lockfile:
-                    shutil.rmtree(scratch, ignore_errors=True)
+            record_backup(scratch, repo, scratch / "Cargo.lock", options.clock)
+        for command in commands_for(compiler.version):
+            runner(command, repo)
     return compiler
 
 
@@ -386,7 +375,14 @@ def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int
     except RepoBusyError as err_obj:
         err.write(f"msrv_check: {err_obj}\n")
         return 4
-    out.write(f"msrv_check: {compiler.report()}\n")
+    if compiler.declared:
+        out.write(f"msrv_check: using the declared package.rust-version {compiler.version}\n")
+    else:
+        out.write(
+            f"msrv_check: no package.rust-version is declared; using the pinned channel "
+            f"{compiler.version} from rust-toolchain.toml (fresh-resolution build, "
+            f"not a declared minimum supported Rust version)\n"
+        )
     out.write("msrv_check: built every target and feature against a fresh lockfile; Cargo.lock restored\n")
     return 0
 
