@@ -99,11 +99,7 @@ targets run through `uv` with Python 3.13
 (`uv run --no-project --python 3.13`), with `pytest` pinned to `PYTEST_VERSION`
 (9.0.2) and `pyyaml` to `PYYAML_VERSION` (6.0.3) in the Makefile.
 
-`proptest` is a dev-dependency with `default-features = false` and only the
-`std` and `bit-set` features, so its `fork` and `timeout` features are off and
-generated cases run in-process without spawning a subprocess. The properties
-use their own `proptest::test_runner::TestRunner` rather than the `proptest!`
-macro, so `PROPTEST_*` environment variables cannot change the case count.
+`proptest` disables default features and enables only `std` and `bit-set`.
 
 ### Shared conformance corpus
 

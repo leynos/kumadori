@@ -9,13 +9,12 @@ Status: COMPLETE (`EP-M1`–`EP-M5` are complete; the CodeRabbit review findings
 the CodeScene code-health findings, the pre-merge documentation warning, and
 the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
 CI runs 51902794908 on `864aa52`, 51921752842 on `2bd34be`, 51936000941 on
-`f64cf81`, and 51939841307 on `a9d4a75` passed `build-test`,
-`Fresh-resolution build`, and the hosted CodeScene check; the maintainer's
-instruction of 2026-12-26 accepted ADR 0001 (`D50`), the ADR reads `Accepted`,
-roadmap tasks 1.1.1 and 1.1.2 are ticked, and the recorded tolerance counts are
-code 9,465 net lines, 108 non-ExecPlan files, configuration 102 of 180, and
-documentation 804 of 800 (the documentation budget extended by `D54`) with
-`src/` unchanged)
+`f64cf81`, 51939841307 on `a9d4a75`, and 51942087425 on `cf5df10` passed
+`build-test`, `Fresh-resolution build`, and the hosted CodeScene check; the
+maintainer's instruction of 2026-12-26 accepted ADR 0001 (`D50`), the ADR reads
+`Accepted`, roadmap tasks 1.1.1 and 1.1.2 are ticked, and the recorded
+tolerance counts are code 9,465 net lines, 108 non-ExecPlan files,
+configuration 102 of 180, and documentation 800 of 800 with `src/` unchanged)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -456,8 +455,13 @@ separately from passes.
   `remove_generated_lockfile` explicitly, moves the compiler report into
   `run_check`, and records the deliberate real-filesystem locking and move with
   direct unit tests for both branches and the lock refusal; the developer guide
-  now notes the `proptest` feature selection (45 script tests). Full local
-  gates pass on the repair head.
+  now notes the `proptest` feature selection (45 script tests, documentation
+  800 of 800). Full local gates pass on the repair head.
+- [x] (2026-12-26 11:55Z) Whole-plan assessment documentation finding on
+  `cf5df10` repaired (`D55`): the developers-guide `proptest` note is trimmed
+  to one sentence, bringing documentation to 800 of 800 without an exception,
+  and the D54 count references are corrected. Docs gates pass on the repair
+  head.
 
 ## Surprises & discoveries
 
@@ -1000,9 +1004,14 @@ separately from passes.
   unchanged. The code request rises to 9,409 and the file request stays 108.
   Eighteenth addendum after the pre-merge Unit Architecture repair (`D54`): the
   same counting commands give code 9,465 net lines, 108 non-ExecPlan files,
-  configuration 102 of 180, and documentation 804 (the 800-line documentation
-  budget extended by 4); `src/` is still unchanged. The code request rises to
-  9,465, the file request stays 108, and the documentation request rises to 804.
+  configuration 102 of 180, and documentation 800 of 800; `src/` is still
+  unchanged. The code request rises to 9,465 and the file request stays 108.
+  The developers-guide note was trimmed to one sentence so documentation
+  remains within the 800-line budget without an exception. Nineteenth addendum
+  after the documentation-tolerance correction (`D55`): the same counting
+  commands give code 9,465 net lines, 108 non-ExecPlan files, configuration 102
+  of 180, and documentation 800 of 800; `src/` is still unchanged. The
+  documentation request returns to 800 of 800.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1431,11 +1440,20 @@ separately from passes.
   docstrings that the real filesystem lock and move are deliberate, with direct
   unit tests for the restore branch, the removal branch, and the lock refusal;
   (4) by moving the compiler report text from `Compiler` into `run_check`; and
-  (5) by adding the developers-guide note on the `proptest` feature selection.
-  The eighteenth D29 addendum records code 9,465 net lines, 108 non-ExecPlan
-  files, configuration 102 of 180, and documentation 804, extending the
-  800-line documentation budget to 804 under `D18`'s principle; `D52` and `D53`
-  code and file tolerances extend to 9,465 and 108. Date/Author: 2026-12-26,
+  (5) by adding the developers-guide note on the `proptest` feature selection,
+  trimmed to one sentence so documentation stays at 800 of 800. The eighteenth
+  D29 addendum records code 9,465 net lines, 108 non-ExecPlan files,
+  configuration 102 of 180, and documentation 800 of 800; `D52` and `D53` code
+  and file tolerances extend to 9,465 and 108. Date/Author: 2026-12-26,
+  implementing agent.
+- D55. Decision (assessment repair): the whole-plan assessment on `cf5df10`
+  reported documentation at 804 of 800 and required either a maintainer ruling
+  on the new exception or bringing documentation within the limit. The
+  developers-guide `proptest` note is trimmed to one sentence, bringing
+  documentation to 800 of 800 without an exception; the D54 count references
+  are corrected. The nineteenth D29 addendum records code 9,465 net lines, 108
+  non-ExecPlan files, configuration 102 of 180, and documentation 800 of 800
+  with `src/` unchanged. No code or behaviour changed. Date/Author: 2026-12-26,
   implementing agent.
 
 ## Outcomes & retrospective
@@ -1453,24 +1471,24 @@ Both roadmap tasks are ticked: 1.1.1 and 1.1.2. ADR 0001 is `Accepted` dated
 reference, and Q4 cite the accepted boundary while leaving GAP1, GAP6, and Q4
 open on the format. `make all`, `make audit`, `make msrv`, `make markdownlint`,
 `make nixie`, and hosted CI runs 51902794908 on `864aa52`, 51921752842 on
-`2bd34be`, 51936000941 on `f64cf81`, and 51939841307 on `a9d4a75` pass; earlier
-hosted runs 51690323513 on `2ecdf7b`, 51693272573 on `a8b138d`, 51708906097 on
-`ef56c80`, and the CodeScene repair checks passed too (`D32`). The
-`User-Facing Documentation` pre-merge warning is repaired in `D33`. The
-tolerance exposures are recorded in `D21`, `D22`, `D29`, `D32`, and `D33`,
-settled in `D51`, extended in `D52` to code 9,328 net lines and 108
+`2bd34be`, 51936000941 on `f64cf81`, 51939841307 on `a9d4a75`, and 51942087425
+on `cf5df10` pass; earlier hosted runs 51690323513 on `2ecdf7b`, 51693272573 on
+`a8b138d`, 51708906097 on `ef56c80`, and the CodeScene repair checks passed too
+(`D32`). The `User-Facing Documentation` pre-merge warning is repaired in
+`D33`. The tolerance exposures are recorded in `D21`, `D22`, `D29`, `D32`, and
+`D33`, settled in `D51`, extended in `D52` to code 9,328 net lines and 108
 non-ExecPlan files, extended in `D53` to code 9,409 net lines and 108
-non-ExecPlan files, and extended in `D54` to code 9,465 net lines, 108
-non-ExecPlan files, and documentation 804 (the 800-line documentation budget
-extended by 4), with configuration 102 of 180 and `src/` unchanged. No
-discovery contradicts `docs/terms-of-reference.md`, `docs/kumadori-design.md`,
-or the ADR; each correction to a planning-time assumption and each gate
-surprise is recorded in `Surprises & discoveries`. Retrospective lesson: the
-acceptance instruction was given in conversation and recorded without a
-pull-request comment, as `D6` required; the steps that consumed most of the
-review cycle were repeated pre-merge documentation and script-guidance repairs,
-which a single reconciliation pass against the guides would have found earlier.
-The plan is `COMPLETE`.
+non-ExecPlan files, and extended in `D54` to code 9,465 net lines and 108
+non-ExecPlan files, with configuration 102 of 180, documentation 800 of 800
+(kept within the limit by `D55`), and `src/` unchanged. No discovery contradicts
+`docs/terms-of-reference.md`, `docs/kumadori-design.md`, or the ADR; each
+correction to a planning-time assumption and each gate surprise is recorded in
+`Surprises & discoveries`. Retrospective lesson: the acceptance instruction was
+given in conversation and recorded without a pull-request comment, as `D6`
+required; the steps that consumed most of the review cycle were repeated
+pre-merge documentation and script-guidance repairs, which a single
+reconciliation pass against the guides would have found earlier. The plan is
+`COMPLETE`.
 
 ## Context and orientation
 
@@ -2455,8 +2473,8 @@ The maintainer settled these on 2026-12-24 and 2026-12-26. Each is recorded in
 9. ADR 0001 is accepted on the maintainer's instruction of 2026-12-26
    (`D50`); the code and file tolerances are settled at 9,065 net lines and 107
    non-ExecPlan files (`D51`), extended to 9,409 and 108 by the assessment
-   repairs (`D52`, `D53`), and to 9,465 and 108 with documentation 804 by the
-   pre-merge Unit Architecture repair (`D54`).
+   repairs (`D52`, `D53`), and to 9,465 and 108 by the pre-merge Unit
+   Architecture repair (`D54`), with documentation at 800 of 800.
 
 The maintainer alone must still decide or do the following.
 
@@ -2825,6 +2843,12 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   and direct unit tests for the restore branch, removal branch, and lock
   refusal; the developer guide notes the `proptest` feature selection (45
   script tests). The eighteenth D29 addendum records code 9,465 net lines, 108
-  non-ExecPlan files, configuration 102 of 180, and documentation 804,
-  extending the 800-line documentation budget to 804. No requirement,
-  milestone, or milestone order changed.
+  non-ExecPlan files, configuration 102 of 180, and documentation 800 of 800.
+  No requirement, milestone, or milestone order changed.
+- 2026-12-26: Repaired the whole-plan assessment documentation finding on
+  `cf5df10` (`D55`). The developers-guide `proptest` note is trimmed to one
+  sentence so documentation is 800 of 800 within the 800-line budget, and the
+  D54 count references are corrected. The nineteenth D29 addendum records code
+  9,465 net lines, 108 non-ExecPlan files, configuration 102 of 180, and
+  documentation 800 of 800. No requirement, milestone, or milestone order
+  changed.
