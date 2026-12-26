@@ -271,8 +271,11 @@ fn the_gate_is_wired_into_make_all_and_ci() {
     let fetch = workflow_step(&workflow, "Fetch locked dependencies");
     assert!(
         fetch.contains("run: cargo fetch --locked"),
-        "the CI workflow must fetch the locked dependencies for the offline boundary check, got \
-         `{fetch}`"
+        concat!(
+            "the CI workflow must fetch the locked dependencies for the offline boundary check, ",
+            "got `{fetch}`"
+        ),
+        fetch = fetch
     );
     assert!(
         !fetch.contains("if:"),

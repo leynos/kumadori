@@ -273,8 +273,8 @@ fn an_inspected_date_must_be_a_calendar_date(#[case] date: &str, #[case] rejecte
         .any(|fault| matches!(fault, Fault::InvalidInspectedDate { .. }));
     assert_eq!(
         has_fault, rejected,
-        "inspected date `{date}` calendar rejection: expected {rejected}, got {has_fault}; \
-         {actual:?}"
+        concat!("inspected date `{}` calendar rejection: expected {}, got {}; {:?}"),
+        date, rejected, has_fault, actual
     );
 }
 
@@ -300,7 +300,7 @@ fn a_retrieved_timestamp_must_be_rfc3339(#[case] retrieved: &str, #[case] reject
         .any(|fault| matches!(fault, Fault::MissingBaselineRetrieved { .. }));
     assert_eq!(
         has_fault, rejected,
-        "retrieved timestamp `{retrieved}` RFC 3339 rejection: expected {rejected}, got \
-         {has_fault}; {actual:?}"
+        concat!("retrieved timestamp `{}` RFC 3339 rejection: expected {}, got {}; {:?}"),
+        retrieved, rejected, has_fault, actual
     );
 }

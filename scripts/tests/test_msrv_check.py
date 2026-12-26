@@ -292,14 +292,10 @@ def test_the_msrv_job_installs_a_toolchain_and_is_not_a_gate() -> None:
     document = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text())
     job = document["jobs"]["msrv"]
     uses = [step.get("uses", "") for step in job.get("steps", [])]
-    assert any("setup-rust" in use for use in uses), (
-        "the msrv job must install the toolchain it builds with"
-    )
+    assert any("setup-rust" in use for use in uses), "the msrv job must install a toolchain"
     makefile = (REPO_ROOT / "Makefile").read_text()
     all_line = next(line for line in makefile.splitlines() if line.startswith("all:"))
-    assert " msrv" not in all_line and not all_line.startswith("all: msrv"), (
-        "`make all` must not run `make msrv`: it needs the registry"
-    )
+    assert " msrv" not in all_line and not all_line.startswith("all: msrv"), "all must not run msrv"
 
 
 def test_the_make_target_runs_the_script() -> None:
@@ -370,6 +366,24 @@ def test_a_failing_build_fails_the_command_and_restores_the_lockfile(tmp_path: P
 
     assert status == 1, "a failed build must exit 1"
     assert "check" in err, "the failure must name the command"
+    assert (repo / "Cargo.lock").read_text() == "committed\n", "the lockfile must be restored"
+
+
+def test_a_missing_command_exits_one_and_restores_the_lockfile(tmp_path: Path) -> None:
+    """A command that cannot start names the executable, exits 1, and restores the lockfile."""
+
+    def missing(_command: list[str], **_options: typ.Any) -> None:
+        raise FileNotFoundError("no such file or directory")
+
+    repo = make_repo(tmp_path)
+    out, err = io.StringIO(), io.StringIO()
+    runner = msrv_check.make_runner({}, execute=missing)
+    collaborators = msrv_check.Collaborators(runner=runner, temp_dir=tmp_path)
+    status = msrv_check.run_check(repo, collaborators, (out, err))
+
+    assert status == 1, "a command that cannot start must exit 1"
+    assert "cannot start rustup" in err.getvalue(), "the error must name the missing executable"
+    assert "check the installation" in err.getvalue(), "the error must say how to remedy it"
     assert (repo / "Cargo.lock").read_text() == "committed\n", "the lockfile must be restored"
 
 

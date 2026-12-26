@@ -287,46 +287,46 @@ fn expect_failed(corpus_state: &CorpusState) -> Result<Vec<Fault>, String> {
     path = "tests/features/conformance_corpus.feature",
     name = "Every requirement has a consumer case or a cited waiver"
 )]
-fn every_requirement_covered(corpus_state: CorpusState) { let _ = &corpus_state; }
+fn every_requirement_covered(_corpus_state: CorpusState) {}
 
 #[scenario(
     path = "tests/features/conformance_corpus.feature",
     name = "A case without a behaviour owner is rejected"
 )]
-fn case_without_behaviour_owner(corpus_state: CorpusState) { let _ = &corpus_state; }
+fn case_without_behaviour_owner(_corpus_state: CorpusState) {}
 
 #[scenario(
     path = "tests/features/conformance_corpus.feature",
     name = "Draft-stack evidence cannot be recorded as implemented"
 )]
-fn draft_stack_recorded_as_implemented(corpus_state: CorpusState) {}
+fn draft_stack_recorded_as_implemented(_corpus_state: CorpusState) {}
 
 #[scenario(
     path = "tests/features/conformance_corpus.feature",
     name = "A requirement with no honest witness needs a waiver"
 )]
-fn requirement_without_witness(corpus_state: CorpusState) {}
+fn requirement_without_witness(_corpus_state: CorpusState) {}
 
 #[scenario(
     path = "tests/features/conformance_corpus.feature",
     name = "A PowerShell-only witness does not cover the initial profile"
 )]
-fn powershell_only_witness(corpus_state: CorpusState) {}
+fn powershell_only_witness(_corpus_state: CorpusState) {}
 
 #[scenario(
     path = "tests/features/conformance_corpus.feature",
     name = "A recorded gap that Kumadori addresses covers the requirement"
 )]
-fn recorded_gap_covers(corpus_state: CorpusState) {}
+fn recorded_gap_covers(_corpus_state: CorpusState) {}
 
 #[scenario(
     path = "tests/features/conformance_corpus.feature",
     name = "A gap case must state the gap"
 )]
-fn gap_case_must_state_gap(corpus_state: CorpusState) {}
+fn gap_case_must_state_gap(_corpus_state: CorpusState) {}
 
 #[scenario(
     path = "tests/features/conformance_corpus.feature",
     name = "An authority-bearing observation is refused"
 )]
-fn authority_bearing_refused(corpus_state: CorpusState) {}
+fn authority_bearing_refused(_corpus_state: CorpusState) {}

@@ -9,13 +9,13 @@ Status: COMPLETE (`EP-M1`–`EP-M5` are complete; the CodeRabbit review findings
 the CodeScene code-health findings, the pre-merge documentation warning, and
 the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
 CI runs 51902794908 on `864aa52`, 51921752842 on `2bd34be`, 51936000941 on
-`f64cf81`, 51939841307 on `a9d4a75`, 51942087425 on `cf5df10`, and 51943998581
-on `f200dfa` passed `build-test`, `Fresh-resolution build`, and the hosted
-CodeScene check; the maintainer's instruction of 2026-12-26 accepted ADR 0001
-(`D50`), the ADR reads `Accepted`, roadmap tasks 1.1.1 and 1.1.2 are ticked,
-and the recorded tolerance counts are code 9,465 net lines, 108 non-ExecPlan
-files, configuration 102 of 180, and documentation 800 of 800 with `src/`
-unchanged)
+`f64cf81`, 51939841307 on `a9d4a75`, 51942087425 on `cf5df10`, 51943998581 on
+`f200dfa`, and 51946841791 on `2e66d80` passed `build-test`,
+`Fresh-resolution build`, and the hosted CodeScene check; the maintainer's
+instruction of 2026-12-26 accepted ADR 0001 (`D50`), the ADR reads `Accepted`,
+roadmap tasks 1.1.1 and 1.1.2 are ticked, and the recorded tolerance counts are
+code 9,602 net lines, 108 non-ExecPlan files, configuration 102 of 180, and
+documentation 798 of 800 with `src/` unchanged)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -469,6 +469,18 @@ separately from passes.
   in-process `TestRunner` and `PROPTEST_*` explanation while the `make msrv` and
   `make test-scripts` paragraph is tightened by one line. Documentation is 800
   of 800 without an exception. Full local gates pass on the repair head.
+- [x] (2026-12-26 13:33Z) CodeRabbit formal review findings on `2e66d80`
+  repaired (`D57`): diagnostic columns count characters and `cases` metadata
+  errors propagate unless `NotFound`; the vocabulary classifier splits at the
+  final delimiter; the precondition checks require a connected `eval` chain
+  deeper than the limit and a non-zero numeric status, with negative controls;
+  scenario fixtures use underscore parameters, and backslash continuations use
+  `concat!()` with explicit arguments; the fresh-resolution check translates
+  command-start errors to exit `1`, protects move and record together, records
+  `backup.txt` atomically, and restores an interrupted completed move; both
+  guides qualify the unhandled-signal guarantee and link to recovery, and the
+  plan's recovery guidance preserves uncommitted changes. Full local gates pass
+  on the repair head.
 
 ## Surprises & discoveries
 
@@ -1022,7 +1034,11 @@ separately from passes.
   reconciliation repair (`D56`): the same counting commands give code 9,465 net
   lines, 108 non-ExecPlan files, configuration 102 of 180, and documentation
   800 of 800; `src/` is still unchanged. The documentation request stays at 800
-  of 800.
+  of 800. Twenty-first addendum after the formal review repair (`D57`): the
+  same counting commands give code 9,602 net lines, 108 non-ExecPlan files,
+  configuration 102 of 180, and documentation 798 of 800; `src/` is still
+  unchanged. The code request rises to 9,602, the file request stays 108, and
+  the documentation request stays within 800.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1477,6 +1493,36 @@ separately from passes.
   twentieth D29 addendum records code 9,465 net lines, 108 non-ExecPlan files,
   configuration 102 of 180, and documentation 800 of 800 with `src/` unchanged.
   No code or behaviour changed. Date/Author: 2026-12-26, implementing agent.
+- D57. Decision (CodeRabbit formal review findings repair, review 6514441690
+  on `2e66d80`): repair all nine inline findings and both additional comments.
+  (1) `tests/corpus_contract/load.rs` reports diagnostic columns by character
+  and makes `load_inputs` fallible so only `NotFound` yields an empty listing,
+  with multibyte and ASCII column cases and a regular-file-at-`cases` error
+  test. (2) `load_vocabulary` splits at the final `, expected` delimiter and
+  classifies an unknown kind whose value contains `expected` and a backticked
+  `posix` as `ObservationKind`. (3) `corpus_preconditions` requires a connected
+  `eval` chain deeper than the limit and a non-zero numeric status, with
+  negative controls for separate `eval` lines and `exit 00`. (4) `behaviour.rs`
+  drops the dummy `corpus_state` reads and uses underscore fixture parameters,
+  which `rstest-bdd` normalizes to the fixture binding. (5) all backslash
+  continuations in corpus contract tests and `tests/boundary_list.rs` use
+  `concat!()` with positional or named arguments. (6) `scripts/msrv_check.py`
+  translates command-start `OSError` exceptions to `CommandStartError`, named
+  exit `1` diagnostics, and a test through `make_runner` and `run_check`; the
+  `moved_lockfile` lifecycle protects move and record together, derives a
+  completed move from the filesystem before restoring or discarding, writes
+  `backup.txt` atomically, retries the record before restoring an interrupted
+  completed move, retains a complete backup on failed restoration, and is
+  decomposed into `LockfileBackup`, `_completed_move`, and `_settle_lockfile` so
+  `cs delta origin/main` reports no issues. (7) the user and developer guides
+  qualify that `SIGTERM`/`SIGKILL` during the copy cannot report exit `3` or
+  name the backup and link to the recovery procedure, and the plan's
+  missing-`backup.txt` guidance uses the expected pre-run bytes or expected
+  absence so recovery preserves uncommitted changes. The twenty-first D29
+  addendum records code 9,602 net lines, 108 non-ExecPlan files, configuration
+  102 of 180, and documentation 798 of 800 with `src/` unchanged; the code
+  tolerance extends to 9,602, the file request stays 108, and documentation
+  stays within 800. Date/Author: 2026-12-26, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1484,7 +1530,7 @@ Delivered for roadmap step 1.1, tasks 1.1.1 and 1.1.2. The three observations
 promised in the purpose are in place: `docs/consumer-baselines.md` lists every
 consumer source with a full commit identifier, inspection date, and evidence
 state; `tests/corpus/` holds 40 byte-exact inputs and a manifest whose cases
-cover R1–R7 with one waiver and one recorded gap, validated by 212
+cover R1–R7 with one waiver and one recorded gap, validated by 217
 `corpus_contract` tests including the document-agreement control; and ADR 0001
 records the reuse inventory, the serialized-boundary answer, and the ban list,
 which `make check-boundary` enforces against the repository and four controls.
@@ -1494,16 +1540,18 @@ reference, and Q4 cite the accepted boundary while leaving GAP1, GAP6, and Q4
 open on the format. `make all`, `make audit`, `make msrv`, `make markdownlint`,
 `make nixie`, and hosted CI runs 51902794908 on `864aa52`, 51921752842 on
 `2bd34be`, 51936000941 on `f64cf81`, 51939841307 on `a9d4a75`, 51942087425 on
-`cf5df10`, and 51943998581 on `f200dfa` pass; earlier hosted runs 51690323513 on
-`2ecdf7b`, 51693272573 on `a8b138d`, 51708906097 on `ef56c80`, and the
-CodeScene repair checks passed too (`D32`). The `User-Facing Documentation`
-pre-merge warning is repaired in `D33`. The tolerance exposures are recorded in
-`D21`, `D22`, `D29`, `D32`, and `D33`, settled in `D51`, extended in `D52` to
-code 9,328 net lines and 108 non-ExecPlan files, extended in `D53` to code
-9,409 net lines and 108 non-ExecPlan files, extended in `D54` to code 9,465 net
-lines, 108 non-ExecPlan files, and documentation 804 (extending the 800-line
-budget by 4), brought back within the budget at documentation 800 of 800 by
-`D55`, with the `proptest` explanation restored within that budget by `D56`,
+`cf5df10`, 51943998581 on `f200dfa`, and 51946841791 on `2e66d80` pass; earlier
+hosted runs 51690323513 on `2ecdf7b`, 51693272573 on `a8b138d`, 51708906097 on
+`ef56c80`, and the CodeScene repair checks passed too (`D32`). The
+`User-Facing Documentation` pre-merge warning is repaired in `D33`. The
+tolerance exposures are recorded in `D21`, `D22`, `D29`, `D32`, and `D33`,
+settled in `D51`, extended in `D52` to code 9,328 net lines and 108
+non-ExecPlan files, extended in `D53` to code 9,409 net lines and 108
+non-ExecPlan files, extended in `D54` to code 9,465 net lines, 108 non-ExecPlan
+files, and documentation 804 (extending the 800-line budget by 4), brought back
+within the budget at documentation 800 of 800 by `D55`, with the `proptest`
+explanation restored within that budget by `D56`, extended in `D57` to code
+9,602 net lines, 108 non-ExecPlan files, and documentation 798 of 800,
 configuration 102 of 180, and `src/` unchanged. No discovery contradicts
 `docs/terms-of-reference.md`, `docs/kumadori-design.md`, or the ADR; each
 correction to a planning-time assumption and each gate surprise is recorded in
@@ -2499,8 +2547,9 @@ The maintainer settled these on 2026-12-24 and 2026-12-26. Each is recorded in
    non-ExecPlan files (`D51`), extended to 9,409 and 108 by the assessment
    repairs (`D52`, `D53`), and to 9,465 and 108 by the pre-merge Unit
    Architecture repair (`D54`), with documentation 804 at `D54`, 800 of 800 from
-   `D55` onward, and the `proptest` explanation restored within that budget by
-   `D56`.
+   `D55` onward, the `proptest` explanation restored within that budget by
+   `D56`, and code 9,602 with documentation 798 of 800 after the formal review
+   repair (`D57`).
 
 The maintainer alone must still decide or do the following.
 
@@ -2544,10 +2593,10 @@ repository is refused with exit `4` before it checks or changes `Cargo.lock`,
 and the kernel releases the lock when the holder exits or is killed. Recovery
 depends on when the interruption happens.
 
-- A `KeyboardInterrupt` raised by the build runner, before restoration
-  starts, is followed by a normal restore: the committed file is back, the
-  backup directory is removed, and the interruption propagates. No backup
-  remains to recover (`D42`).
+- A `KeyboardInterrupt` raised after the move, during setup or in the build
+  runner before restoration starts, is followed by a normal restore: the
+  pre-run file is back, the backup directory is removed, and the interruption
+  propagates. No backup remains to recover (`D42`, `D57`).
 - A `KeyboardInterrupt` raised inside the restore copy is reported as a
   `RestoreError` whose message names the retained backup directory; copy the
   local bytes back from its `Cargo.lock` file, then remove the directory.
@@ -2589,9 +2638,11 @@ depends on when the interruption happens.
   after checking the local change you expect), and confirm its digest with
   `sha256sum <dir>/Cargo.lock`. Copy that `Cargo.lock` over the repository file
   and remove the directory only after the copy. A directory without
-  `backup.txt` was interrupted before its backup was recorded: inspect its
-  `Cargo.lock` (or its absence) before copying, and copy only if it holds the
-  expected committed bytes.
+  `backup.txt` was interrupted during setup before its record was written:
+  identify the expected pre-run `Cargo.lock` bytes, including any uncommitted
+  local change, or that no lockfile existed before the run; copy the backup
+  only if it holds those expected bytes (if the file was absent pre-run, remove
+  the directory instead).
 
 `git checkout -- Cargo.lock` recovers only the tracked version and discards any
 uncommitted local change, so use it only when the working lockfile had no local
@@ -2887,3 +2938,17 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   of 800. The twentieth D29 addendum records code 9,465 net lines, 108
   non-ExecPlan files, configuration 102 of 180, and documentation 800 of 800.
   No requirement, milestone, or milestone order changed.
+- 2026-12-26: Repaired the CodeRabbit formal review findings on `2e66d80`
+  (`D57`). Diagnostic columns count characters, `cases` metadata errors
+  propagate unless `NotFound`, the vocabulary classifier splits at the final
+  delimiter, the precondition checks require a connected `eval` chain and a
+  non-zero numeric status, scenario fixtures use underscore parameters, and
+  backslash continuations use `concat!()` with explicit arguments; the
+  fresh-resolution check translates command-start errors to exit `1`, protects
+  move and record together, records `backup.txt` atomically, and restores an
+  interrupted completed move. Both guides qualify the unhandled-signal
+  guarantee and link to recovery, and the plan's missing-`backup.txt` guidance
+  preserves uncommitted changes. The twenty-first D29 addendum records code
+  9,602 net lines, 108 non-ExecPlan files, configuration 102 of 180, and
+  documentation 798 of 800. No requirement, milestone, or milestone order
+  changed.

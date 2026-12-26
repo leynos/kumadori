@@ -185,25 +185,32 @@ fn shape_error(text: &str, path: &Utf8Path, err: &toml::de::Error) -> LoadError 
     }
 }
 
-/// Convert a byte span into a one-based line and column. A missing or
-/// out-of-range span maps to the first line and column.
+/// Convert a byte span into a one-based line and character column. TOML
+/// reports columns by character, so a multibyte character counts once. A
+/// missing or out-of-range span maps to the first line and column.
 fn position(text: &str, span: Option<std::ops::Range<usize>>) -> (usize, usize) {
     let Some(start) = span.map(|range| range.start.min(text.len())) else {
         return (1, 1);
     };
     let before = text.get(..start).unwrap_or("");
     let line = before.matches('\n').count() + 1;
-    let column = before.rsplit('\n').next().map_or(1, |tail| tail.len() + 1);
+    let column = before
+        .rsplit('\n')
+        .next()
+        .map_or(1, |tail| tail.chars().count() + 1);
     (line, column)
 }
 
 /// Read every file under `cases/` into an in-memory listing keyed by its
-/// path relative to `dir`, using forward slashes.
+/// path relative to `dir`, using forward slashes. A missing `cases/`
+/// directory lists nothing; any other metadata or read failure is reported.
 pub(crate) fn load_inputs(dir: &Dir) -> Result<InputListing, LoadError> {
     let root = Utf8Path::new(CASES_DIR);
     let mut listing = InputListing::new();
-    if !dir.is_dir(root) {
-        return Ok(listing);
+    match dir.metadata(root) {
+        Ok(_) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(listing),
+        Err(err) => return Err(read_error(root, &err)),
     }
     collect_dir(dir, root, &mut listing)?;
     Ok(listing)

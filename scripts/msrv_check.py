@@ -1,31 +1,22 @@
 """Check that the crate builds against a freshly resolved lockfile.
 
-The committed ``Cargo.lock`` fixes the dependency resolution every local gate
-and CI build uses. A downstream project ignores that lockfile and resolves its
-own, so a new dependency release can break it without any check noticing.
-This script moves the committed lockfile aside, resolves a new one with
-Cargo's ``rust-version``-aware fallback resolver, builds every target and
-feature with the chosen compiler, and attempts to restore the committed file
-byte for byte after every run. If restoration fails or is interrupted, the
-committed bytes stay in a retained backup directory named in the error, and a
-generated or partial lockfile can remain at the repository path. If no lockfile
-was committed and the generated one cannot be removed, the error names the file
-left behind and no backup exists.
+The committed ``Cargo.lock`` fixes resolution for local gates and CI, while a
+downstream project resolves its own. This script moves the committed lockfile
+aside, resolves a new one with Cargo's ``rust-version``-aware fallback
+resolver, builds every target and feature with the chosen compiler, and
+attempts to restore the committed file byte for byte after every run. A failed
+or interrupted restore retains the backup directory named in the error, and a
+generated or partial lockfile can remain; if none was committed and the
+generated one cannot be removed, the error names it and no backup exists.
 
-The compiler is the declared ``package.rust-version`` when the manifest
-declares one; otherwise the script uses the channel pinned in
-``rust-toolchain.toml`` and says so: the run is a fresh-resolution build on the
-pinned channel, not a test of a declared minimum. ``RUSTFLAGS`` is emptied so
-the repository's nightly-only Cargo flags cannot reach the chosen compiler.
+The compiler is ``package.rust-version`` when declared, else the channel in
+``rust-toolchain.toml`` (reported as not a declared minimum). ``RUSTFLAGS`` is
+emptied so nightly-only flags cannot reach it. A complete backup carries
+``backup.txt`` with repository, run, created time, and digest. An exclusive
+advisory lock refuses a concurrent run for the repository with exit ``4``
+before changing the lockfile.
 
-A complete backup is accompanied by ``backup.txt``, naming its repository, run,
-creation time, and digest, so a backup left by a terminating signal can be
-found and verified. A run holds an exclusive advisory lock on the repository
-directory, so a concurrent run for the same repository is refused with exit
-``4`` before it changes the lockfile.
-
-The check is adapted from ``leynos/pg-embed-setup-unpriv`` (ISC-licensed),
-with the pinned-channel fallback and the compiler report added.
+Adapted from ``leynos/pg-embed-setup-unpriv`` (ISC) with the compiler report.
 
 Examples
 --------
@@ -54,6 +45,8 @@ RESOLVER_VARIABLE: typ.Final = "CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS"
 
 #: Signature of the function that runs one command in the repository.
 Runner: typ.TypeAlias = typ.Callable[[list[str], Path], None]
+#: Signature of the function that moves the lockfile into the backup.
+MoveFile: typ.TypeAlias = typ.Callable[[Path, Path], object]
 #: Signature of the function that copies the backup over the lockfile path.
 CopyFile: typ.TypeAlias = typ.Callable[[Path, Path], object]
 #: Signature of the clock that stamps a backup's creation time.
@@ -70,6 +63,10 @@ class RestoreError(Exception):
 
 class RemovalError(Exception):
     """Raised when a generated lockfile cannot be removed; there is no backup."""
+
+
+class CommandStartError(Exception):
+    """Raised when a required command cannot be started."""
 
 
 class RepoBusyError(Exception):
@@ -105,15 +102,12 @@ def parse_toml(text: str, source: str) -> dict[str, typ.Any]:
 def parse_rust_version(text: str, source: str) -> str | None:
     """Return ``package.rust-version`` from manifest ``text``, or ``None``.
 
-    Raises ``ManifestError`` when the manifest is not TOML or declares an
-    unusable value.
+    Raises ``ManifestError`` if the manifest is not TOML or is unusable.
 
     Examples
     --------
     >>> parse_rust_version('[package]\\nrust-version = "1.92"\\n', "Cargo.toml")
     '1.92'
-    >>> parse_rust_version('[package]\\nname = "x"\\n', "Cargo.toml") is None
-    True
     """
     package = parse_toml(text, source).get("package", {})
     version = package.get("rust-version")
@@ -157,20 +151,12 @@ def commands_for(version: str) -> list[list[str]]:
 
 #: Variables that select a compiler and would override `cargo +<version>`.
 COMPILER_OVERRIDES: typ.Final = ("RUSTC", "CARGO_BUILD_RUSTC", "RUSTDOC", "CARGO_BUILD_RUSTDOC")
-#: Encoded flags take precedence over ``RUSTFLAGS``, so they are dropped while
-#: ``RUSTFLAGS`` is emptied to keep the repository's nightly-only flags away
-#: from a declared stable compiler.
+#: Encoded flags override emptied ``RUSTFLAGS``; dropped for stable compilers.
 INHERITED_FLAG_VARIABLES: typ.Final = ("CARGO_ENCODED_RUSTFLAGS",)
 
 
 def subprocess_environment(inherited: typ.Mapping[str, str]) -> dict[str, str]:
-    """Return a copy of ``inherited`` with flags cleared, resolver set.
-
-    ``RUSTFLAGS`` is emptied and ``CARGO_ENCODED_RUSTFLAGS`` dropped so an
-    inherited value or the repository's own flags cannot reach the chosen
-    compiler; compiler overrides are dropped because Cargo honours ``RUSTC``
-    over ``+<version>``. :data:`RESOLVER_VARIABLE` is set for every command.
-    """
+    """Return ``inherited`` with flags cleared and ``RESOLVER_VARIABLE`` set."""
     dropped = (*COMPILER_OVERRIDES, *INHERITED_FLAG_VARIABLES)
     kept = {key: value for key, value in inherited.items() if key not in dropped}
     return {**kept, RESOLVER_VARIABLE: "fallback", "RUSTFLAGS": ""}
@@ -180,16 +166,17 @@ def make_runner(
     inherited: typ.Mapping[str, str],
     execute: typ.Callable[..., object] = subprocess.run,
 ) -> Runner:
-    """Return a :data:`Runner` running commands under the cleaned environment.
-
-    ``execute`` has :func:`subprocess.run`'s shape; tests inject a recorder.
-    """
+    """Return a :data:`Runner`; ``execute`` has ``subprocess.run``'s shape."""
     environment = subprocess_environment(inherited)
 
     def run(command: list[str], repo: Path) -> None:
-        # The command is a fixed literal vector from `commands_for`; no
-        # caller input reaches it and no shell is invoked.
-        execute(command, cwd=repo, env=environment, check=True)  # noqa: S603
+        # Fixed literal vector from `commands_for`; no caller input or shell.
+        try:
+            execute(command, cwd=repo, env=environment, check=True)  # noqa: S603
+        except OSError as err:
+            program = command[0] if command else "command"
+            detail = f"cannot start {program}: {err}; check the installation"
+            raise CommandStartError(detail) from err
 
     return run
 
@@ -214,14 +201,13 @@ def record_backup(scratch: Path, repo: Path, backup: Path, clock: Clock = utc_no
         f"created: {created}\n"
         f"digest: {digest}\n"
     )
-    (scratch / "backup.txt").write_text(record, encoding="utf-8")
+    temp = scratch / "backup.txt.tmp"
+    temp.write_text(record, encoding="utf-8")
+    temp.replace(scratch / "backup.txt")
 
 
 def remove_generated_lockfile(lockfile: Path) -> None:
-    """Remove a generated lockfile when none was committed.
-
-    Raises :class:`RemovalError` naming the file when it cannot be removed.
-    """
+    """Remove a generated lockfile; raise :class:`RemovalError` naming it on failure."""
     try:
         lockfile.unlink(missing_ok=True)
     except OSError as err:
@@ -230,12 +216,8 @@ def remove_generated_lockfile(lockfile: Path) -> None:
 
 
 def restore_committed_lockfile(lockfile: Path, backup: Path, copy: CopyFile) -> None:
-    """Copy the backup over ``lockfile``, reporting failures and interruption.
+    """Copy the backup over ``lockfile``; failures name the retained backup."""
 
-    A directory at ``lockfile`` is refused before copying. A failed or
-    interrupted copy can leave the destination missing, stale, or partial; the
-    retained backup is the only complete copy, so the error names it.
-    """
     if lockfile.is_dir():
         message = f"cannot restore {lockfile}: destination is a directory; original kept at {backup}"
         raise RestoreError(message)
@@ -253,12 +235,8 @@ def restore_committed_lockfile(lockfile: Path, backup: Path, copy: CopyFile) -> 
 
 
 @contextlib.contextmanager
-def hold_repository_lock(repo: Path) -> typ.Iterator[None]:
-    """Hold an exclusive advisory lock on ``repo``; the kernel drops it on exit.
-
-    The real ``flock`` is deliberate: concurrency is exercised against a real
-    temporary directory rather than a stand-in.
-    """
+def hold_repository_lock(repo: Path) -> typ.Generator[None, None, None]:
+    """Hold an exclusive advisory lock on ``repo``; real ``flock``, kernel-released."""
     fd = os.open(repo, os.O_RDONLY)
     try:
         try:
@@ -272,43 +250,71 @@ def hold_repository_lock(repo: Path) -> typ.Iterator[None]:
 
 @dataclasses.dataclass(frozen=True)
 class RestoreOptions:
-    """How the backup is copied back, stamped, and where its scratch directory lives."""
+    """How the backup is moved, copied, stamped, and where its scratch directory lives."""
 
     copy: CopyFile = shutil.copy2
     temp_dir: Path | None = None
     clock: Clock = utc_now
+    move: MoveFile = shutil.move
+
+
+def _completed_move(lockfile: Path, backup: Path, scratch: Path) -> bool:
+    """Whether a move completed or the original left its path after moving."""
+    if not backup.exists():
+        return False
+    if (scratch / "backup.txt").is_file():
+        return True
+    return not lockfile.exists()
+
+
+@dataclasses.dataclass(frozen=True)
+class LockfileBackup:
+    """Where the pre-run lockfile was moved and what was committed."""
+
+    lockfile: Path
+    backup: Path
+    scratch: Path
+    had_lockfile: bool
+
+
+def _settle_lockfile(backup: LockfileBackup, repo: Path, options: RestoreOptions) -> None:
+    """Restore, remove, or discard the lockfile backup after the run."""
+    if not backup.had_lockfile:
+        try:
+            remove_generated_lockfile(backup.lockfile)
+        finally:
+            shutil.rmtree(backup.scratch, ignore_errors=True)
+        return
+    if not _completed_move(backup.lockfile, backup.backup, backup.scratch):
+        shutil.rmtree(backup.scratch, ignore_errors=True)
+        return
+    if not (backup.scratch / "backup.txt").is_file():
+        try:
+            record_backup(backup.scratch, repo, backup.backup, options.clock)
+        except OSError:
+            pass
+    # A failed restore raises before the scratch directory is removed.
+    restore_committed_lockfile(backup.lockfile, backup.backup, options.copy)
+    shutil.rmtree(backup.scratch, ignore_errors=True)
 
 
 @contextlib.contextmanager
-def moved_lockfile(repo: Path, options: RestoreOptions) -> typ.Iterator[tuple[Path, bool]]:
-    """Move ``Cargo.lock`` into a scratch backup and restore or remove it later.
+def moved_lockfile(repo: Path, options: RestoreOptions) -> typ.Generator[tuple[Path, bool], None, None]:
+    """Move ``Cargo.lock`` to a scratch backup and restore or remove it later.
 
-    Yields the scratch directory and whether a committed lockfile existed. A
-    backup is kept and named only when restoring the committed file fails. The
-    real repository path is used deliberately: only real directories exercise
-    the move-and-restore ordering, while the copy and clock are injected.
+    Yields the scratch directory and whether a committed lockfile existed; move
+    and record are protected together. The real path exercises move ordering.
     """
     lockfile = repo / "Cargo.lock"
-    had_lockfile = lockfile.exists()
     scratch = Path(tempfile.mkdtemp(prefix="msrv-lockfile-", dir=options.temp_dir))
-    backup = scratch / "Cargo.lock"
-    if had_lockfile:
-        shutil.move(lockfile, backup)
+    backup = LockfileBackup(lockfile, scratch / "Cargo.lock", scratch, lockfile.exists())
     try:
-        yield scratch, had_lockfile
+        if backup.had_lockfile:
+            options.move(lockfile, backup.backup)
+            record_backup(scratch, repo, backup.backup, options.clock)
+        yield scratch, backup.had_lockfile
     finally:
-        try:
-            if had_lockfile:
-                restore_committed_lockfile(lockfile, backup, options.copy)
-            else:
-                remove_generated_lockfile(lockfile)
-        except BaseException:
-            # A failed restore keeps its backup; a refused removal has none.
-            if not had_lockfile:
-                shutil.rmtree(scratch, ignore_errors=True)
-            raise
-        # Delete the backup only after restoration succeeds.
-        shutil.rmtree(scratch, ignore_errors=True)
+        _settle_lockfile(backup, repo, options)
 
 
 def check_fresh_resolution(
@@ -319,14 +325,10 @@ def check_fresh_resolution(
 ) -> Compiler:
     """Build ``repo`` against a lockfile resolved without the committed one.
 
-    The committed ``Cargo.lock`` is moved out before Cargo runs, so
-    ``generate-lockfile`` cannot reuse its resolution; a complete backup is
-    recorded in ``backup.txt``. Restoration is attempted after every run.
+    ``Cargo.lock`` moves out first; ``backup.txt`` records it; restore follows.
     """
     compiler = resolve_compiler(repo, reader)
-    with hold_repository_lock(repo), moved_lockfile(repo, options) as (scratch, had_lockfile):
-        if had_lockfile:
-            record_backup(scratch, repo, scratch / "Cargo.lock", options.clock)
+    with hold_repository_lock(repo), moved_lockfile(repo, options):
         for command in commands_for(compiler.version):
             runner(command, repo)
     return compiler
@@ -351,9 +353,8 @@ def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int
     """Run the check for ``repo``, reporting to ``streams``'s out and err.
 
     Returns ``0`` on success, ``2`` for a manifest or toolchain problem, ``1``
-    for a failed command, ``3`` when the lockfile cannot be restored or a
-    generated lockfile cannot be removed, and ``4`` when another run already
-    holds the repository lock, before anything is changed.
+    for a failed command, ``3`` for a lockfile recovery failure, and ``4`` for
+    a held repository lock.
     """
     out, err = streams
     try:
@@ -368,6 +369,9 @@ def run_check(repo: Path, collaborators: Collaborators, streams: Streams) -> int
         return 2
     except subprocess.CalledProcessError as err_obj:
         err.write(f"msrv_check: {' '.join(err_obj.cmd)} failed with {err_obj.returncode}\n")
+        return 1
+    except CommandStartError as err_obj:
+        err.write(f"msrv_check: {err_obj}\n")
         return 1
     except (RestoreError, RemovalError) as err_obj:
         err.write(f"msrv_check: {err_obj}\n")

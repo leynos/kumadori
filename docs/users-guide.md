@@ -111,16 +111,15 @@ doctest therefore fails the command.
 
 `Cargo.lock` is tracked, so local gates and CI resolve the same dependencies.
 `make msrv` never commits its fresh resolution: it attempts to restore the
-tracked `Cargo.lock` after every run, whether the build passes or fails. If the
-repository path cannot be restored, or the copy is interrupted, `make msrv`
-leaves the committed bytes in a retained backup directory, names that directory
-in its error, and exits `3`; a generated or partial `Cargo.lock` can remain at
-the repository path alongside that backup, so recover the committed bytes from
-the named backup. If no lockfile was committed and the generated one cannot be
-removed, the error names the file left behind and exits `3`; there is no backup
-because none existed. A run holds an exclusive lock on the repository
-directory, so a second `make msrv` started while one is running exits `4`
-without changing `Cargo.lock`.
+pre-run `Cargo.lock` after every run, pass or fail. If restoration fails or is
+interrupted, it leaves the pre-run bytes in a retained backup directory, names
+it, and exits `3`; a generated or partial `Cargo.lock` can remain, so recover
+from the named backup. A `SIGTERM` or `SIGKILL` that interrupts the copy cannot
+report exit `3` or name the backup; follow the
+[recovery procedure](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md#idempotence-and-recovery).
+If no lockfile was committed and the generated one cannot be removed, the
+error names it and exits `3`; there is no backup. A second `make msrv` on the
+same repository exits `4` without changing `Cargo.lock` (exclusive lock).
 
 ### Migrate an existing project
 
@@ -177,19 +176,18 @@ The generated `Makefile` exposes these public targets:
   stand-in for `cargo`. It is part of `make all`.
 - `make test-workflow-contracts` runs the pinned shared CV-005 checker over the
   repository, using the selection in `.github/cv005.toml`.
-- `make msrv` moves the committed `Cargo.lock` aside, resolves a fresh
-  lockfile, and builds every target and feature against it with the compiler
-  `package.rust-version` declares, or with the pinned channel while the
-  manifest declares none. It attempts to restore `Cargo.lock` byte for byte
-  after every run. If the repository path cannot be restored, or the copy is
-  interrupted, the committed bytes stay in a retained backup directory whose
-  path the error names, a generated or partial `Cargo.lock` can remain at the
-  repository path, and the command exits `3`. If no lockfile was committed and
-  the generated one cannot be removed, the error names the file left behind and
-  exits `3` with no backup. A second run started while one is in progress is
-  refused with exit `4` before it changes `Cargo.lock`. It needs the registry,
-  so it is not part of `make all` and runs in the non-required `msrv` CI job
-  (`Fresh-resolution build`).
+- `make msrv` moves the pre-run `Cargo.lock` aside, resolves a fresh lockfile,
+  and builds every target and feature with the declared `package.rust-version`
+  or, when none is declared, the pinned channel. It attempts to restore the
+  file byte for byte after every run. A failed or interrupted restore keeps a
+  backup named in its error and exits `3`; a generated or partial lockfile may
+  remain. A `SIGTERM` or `SIGKILL` during the copy cannot report exit `3` or
+  name the backup; see the
+  [recovery procedure](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md#idempotence-and-recovery).
+  If no lockfile was committed and the generated one cannot be removed, the
+  error names it and exits `3` with no backup. A concurrent run exits `4`
+  before changing `Cargo.lock`. It needs the registry, so it runs in the
+  non-required `msrv` CI job (`Fresh-resolution build`), not `make all`.
 - `make install-build-tools` installs the pinned `mold` release, verified
   against `tools/mold/SHA256SUMS`, and the pinned toolchain.
 - `make check-build-tools`, `make check-rust-toolchain`, and

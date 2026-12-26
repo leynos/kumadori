@@ -135,8 +135,9 @@ fn a_fault_report_snapshot_matches_the_typed_fault(
     let rendered = render_faults(&faults);
     assert!(
         rendered.starts_with(typed_class),
-        "the rendered report must start with the typed fault's class `{typed_class}`, got: \
-         {rendered}"
+        concat!("the rendered report must start with the typed fault's class `{}`, got: {}"),
+        typed_class,
+        rendered
     );
     insta::assert_snapshot!(snapshot, rendered);
 }
@@ -151,8 +152,10 @@ fn the_marked_table_parser_rejects_a_missing_marker() {
 /// A ragged row is rejected rather than silently truncated.
 #[test]
 fn the_marked_table_parser_rejects_a_ragged_row() {
-    let wrapped = "<!-- corpus-rendered-register: start -->\n| a | b |\n| --- | --- |\n| 1 \
-                   |\n<!-- corpus-rendered-register: end -->\n";
+    let wrapped = concat!(
+        "<!-- corpus-rendered-register: start -->\n| a | b |\n| --- | --- |\n| 1 ",
+        "|\n<!-- corpus-rendered-register: end -->\n"
+    );
     let parsed = parse_marked_table(wrapped, "corpus-rendered-register");
     assert!(
         parsed.is_none(),
@@ -180,8 +183,10 @@ fn the_marked_table_parser_trims_cells_and_removes_one_backtick_layer() {
 /// A separator row with alignment colons is not treated as a data row.
 #[test]
 fn the_marked_table_parser_skips_separators_with_alignment_colons() {
-    let wrapped = "<!-- t: start -->\n| a | b | c |\n| :--- | :---: | ---: |\n| x | y | z |\n<!-- \
-                   t: end -->\n";
+    let wrapped = concat!(
+        "<!-- t: start -->\n| a | b | c |\n| :--- | :---: | ---: |\n| x | y | z |\n",
+        "<!-- t: end -->\n"
+    );
     let parsed = parse_marked_table(wrapped, "t").unwrap_or_default();
     pretty_assert_eq!(
         parsed,

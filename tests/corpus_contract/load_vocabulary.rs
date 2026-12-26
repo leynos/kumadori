@@ -85,8 +85,10 @@ pub(crate) fn classify(message: &str) -> Option<Vocabulary> {
 }
 
 /// The first backticked name listed after `expected` in a `serde` message.
+/// The delimiter is taken from the end so a rejected value containing
+/// `expected ` cannot supply the list's first name instead.
 fn first_expected_name(message: &str) -> Option<&str> {
-    let (_, expected) = message.split_once("expected ")?;
+    let (_, expected) = message.rsplit_once(", expected ")?;
     let (_, after_open) = expected.split_once('`')?;
     let (name, _) = after_open.split_once('`')?;
     Some(name)

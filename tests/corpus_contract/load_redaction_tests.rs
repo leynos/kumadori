@@ -70,6 +70,7 @@ fn field_for(vocabulary: Vocabulary) -> &'static str {
 #[rstest]
 #[case(Vocabulary::ObservationKind, "allow")]
 #[case(Vocabulary::ObservationKind, "deny")]
+#[case(Vocabulary::ObservationKind, "expected `posix`")]
 #[case(Vocabulary::Relation, "preserve")]
 #[case(Vocabulary::Dialect, "zsh")]
 #[case(Vocabulary::EvidenceState, "accepted")]
@@ -121,8 +122,11 @@ fn an_unknown_value_with_a_canary_withholds_it() {
                 ..
             }
         ),
-        "the canary in an observation kind must classify as an unknown observation kind, got \
-         {error:?}"
+        concat!(
+            "the canary in an observation kind must classify as an unknown observation kind, ",
+            "got {:?}"
+        ),
+        error
     );
     assert!(
         !rendered.contains(CANARY),
@@ -166,8 +170,10 @@ fn the_raw_toml_errors_do_contain_the_canary() {
         .expect_err("the raw deserializer must reject the canary value");
     assert!(
         value_raw.message().contains(CANARY),
-        "the negative control must show the raw error names the canary value; otherwise the \
-         redaction test is vacuous"
+        concat!(
+            "the negative control must show the raw error names the canary value; otherwise ",
+            "the redaction test is vacuous"
+        )
     );
     let field_text = manifest_with_observation("source-bytes-preserved").replacen(
         "dialect = \"posix\"",
@@ -178,8 +184,10 @@ fn the_raw_toml_errors_do_contain_the_canary() {
         .expect_err("the raw deserializer must reject the canary key");
     assert!(
         field_raw.message().contains(CANARY),
-        "the negative control must show the raw error names the canary key; otherwise the \
-         redaction test is vacuous"
+        concat!(
+            "the negative control must show the raw error names the canary key; otherwise ",
+            "the redaction test is vacuous"
+        )
     );
 }
 
@@ -193,5 +201,24 @@ fn the_vocabulary_classifier_rejects_other_messages() {
         crate::load_vocabulary::classify("unknown variant `x`, expected one of `unlisted`")
             .is_none(),
         "a message listing no known vocabulary must not be classified"
+    );
+}
+
+#[rstest]
+#[case("owner = [{ id = \"é\", side = \"invalid\" }]\n")]
+#[case("owner = [{ id = \"e\", side = \"invalid\" }]\n")]
+fn an_unknown_value_location_counts_characters(#[case] text: &str) {
+    let error = parse_manifest(text, Utf8Path::new("manifest.toml"))
+        .expect_err("the unknown owner side must be rejected");
+    assert!(
+        matches!(
+            error,
+            LoadError::UnknownValue {
+                line: 1,
+                column: 29,
+                ..
+            }
+        ),
+        "the error must report line 1, column 29, got {error:?}"
     );
 }

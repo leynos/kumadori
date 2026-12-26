@@ -321,8 +321,11 @@ fn the_committed_corpus_contains_the_inv8_witnesses() {
         fragments
             .iter()
             .all(|fragment| fragment.matches(PLACEHOLDER).count() == 1),
-        "each composed fragment must hold one placeholder occurrence of identical spelling, got \
-         {fragments:?}"
+        concat!(
+            "each composed fragment must hold one placeholder occurrence of identical ",
+            "spelling, got {:?}"
+        ),
+        fragments
     );
     let heredoc_case = find_case(&manifest, "netsuke-r6-heredoc-marker")
         .expect("the corpus must declare the heredoc-marker delimiter witness");

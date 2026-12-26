@@ -20,14 +20,27 @@ struct Source<'a>(&'a str);
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Line<'a>(&'a str);
 
-/// Whether the source invokes `eval` more times than the depth limit.
+/// Whether one line invokes `eval` in a connected chain deeper than the limit.
 fn has_eval_nesting_at_limit(source: Source<'_>) -> bool {
-    let evals = source
+    source
         .0
-        .split_whitespace()
-        .filter(|word| *word == "eval")
-        .count();
-    evals > EVAL_LIMIT
+        .lines()
+        .any(|line| longest_eval_chain(line) > EVAL_LIMIT)
+}
+
+/// The longest run of consecutive `eval` words on one line.
+fn longest_eval_chain(line: &str) -> usize {
+    let mut longest = 0;
+    let mut current = 0;
+    for word in line.split_whitespace() {
+        if word == "eval" {
+            current += 1;
+            longest = longest.max(current);
+        } else {
+            current = 0;
+        }
+    }
+    longest
 }
 
 /// Whether the source contains an `exit` with a non-zero status.
@@ -118,7 +131,9 @@ fn has_quoted_redirection_operand(source: Source<'_>) -> bool {
 /// Whether `word` is a decimal status other than zero, possibly trailing `;`.
 fn is_non_zero(word: &str) -> bool {
     let digits = word.trim_end_matches(';');
-    !digits.is_empty() && digits.chars().all(|ch| ch.is_ascii_digit()) && digits != "0"
+    !digits.is_empty()
+        && digits.chars().all(|ch| ch.is_ascii_digit())
+        && digits.bytes().any(|byte| byte != b'0')
 }
 
 /// The source's lines.
@@ -250,4 +265,17 @@ fn each_precondition_rejects_content_that_lacks_it() {
             precondition.what
         );
     }
+}
+
+#[test]
+fn weaker_inputs_do_not_satisfy_the_preconditions() {
+    let separate_evals = "eval\n".repeat(EVAL_LIMIT + 1) + "printf hi\n";
+    assert!(
+        !has_eval_nesting_at_limit(Source(&separate_evals)),
+        "separate eval commands on separate lines must not count as a nested chain"
+    );
+    assert!(
+        !has_failing_entry(Source("exit 00\n")),
+        "a zero exit status spelled `00` must not be treated as non-zero"
+    );
 }

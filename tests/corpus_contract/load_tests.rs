@@ -196,8 +196,10 @@ fn the_underlying_toml_error_does_contain_the_canary() {
         .expect_err("the malformed document must fail in the raw parser too");
     assert!(
         raw.to_string().contains(CANARY),
-        "the negative control must show the raw TOML error quotes the canary; otherwise the \
-         redaction test is vacuous"
+        concat!(
+            "the negative control must show the raw TOML error quotes the canary; otherwise ",
+            "the redaction test is vacuous"
+        )
     );
 }
 
@@ -234,8 +236,10 @@ fn the_observation_kind_enumeration_equals_the_committed_document_table() {
         .collect();
     assert_eq!(
         documented, expected,
-        "the observation kinds and permitted requirements in the document must equal the code's \
-         enumeration"
+        concat!(
+            "the observation kinds and permitted requirements in the document must equal the ",
+            "code's enumeration"
+        )
     );
 }
 
@@ -352,8 +356,10 @@ fn input_files_are_listed_relative_to_the_corpus_directory() -> Result<(), Strin
     let inputs = crate::load::load_inputs(&scratch.dir).map_err(|err| err.to_string())?;
     if inputs.get("cases/nested/example.sh").map(Vec::as_slice) != Some(&b"echo hi\n"[..]) {
         return Err(format!(
-            "the listing must key files by their forward-slash path under the corpus directory, \
-             got {:?}",
+            concat!(
+                "the listing must key files by their forward-slash path under the corpus ",
+                "directory, got {:?}"
+            ),
             inputs.keys().collect::<Vec<_>>()
         ));
     }
@@ -375,6 +381,20 @@ fn an_absent_cases_directory_lists_no_inputs() -> Result<(), String> {
             "a corpus without a cases directory must produce an empty listing, got {} files",
             inputs.len()
         ));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_regular_file_at_cases_is_a_read_error() -> Result<(), String> {
+    let scratch = ScratchDir::create("cases-file")?;
+    scratch
+        .dir
+        .write("cases", b"not a directory\n")
+        .map_err(|err| format!("write: {err}"))?;
+    let error = crate::load::load_inputs(&scratch.dir).expect_err("cases as a file must fail");
+    if !matches!(error, LoadError::Read { .. }) {
+        return Err(format!("the error must be LoadError::Read, got {error:?}"));
     }
     Ok(())
 }
