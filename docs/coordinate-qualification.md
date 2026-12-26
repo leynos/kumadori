@@ -66,18 +66,24 @@ them as byte indices. In `é😀 é x\r\ny`, the first word spans bytes 0 throu
 exclusive. The next starts at byte 7, column 4. The last starts at byte 14 on
 line 2, column 1. Lines and scalar columns start at one. Line feed resets the
 column. A combining mark counts separately, and a supplementary scalar uses two
-UTF-16 units. Neither graphemes nor terminal widths enter this contract. Task
-1.2.1 remains open for dialect, recovery, nested syntax, complete consumption,
-and the final parser pin.
+UTF-16 units. Neither graphemes nor terminal widths enter this contract. A
+two-command probe checks token spelling against the original slices, counts
+both complete commands, and rejects an unexpected closing operator after a
+valid prefix. These witnesses qualify only the tested token route. Task 1.2.1
+remains open for the full dialect, recovery, nested syntax, complete
+consumption matrix, and final parser pin. No strict admission claim relies on
+these offsets.
 
 The dense reference stores byte, scalar, and UTF-16 positions at every scalar
 boundary. Sparse construction records every 64th scalar and decodes at most 63
 further scalars for a valid lookup. ASCII skips whole 16-byte ASCII blocks. The
-single instruction, multiple data (SIMD) variant also skips ASCII prefixes of
-mixed blocks. Both stop at checkpoints, decode non-ASCII scalars normally, and
-leave short tails to the scalar loop. Lookup uses binary search and a checked
-suffix scan for all layouts. Each accelerated layout uses its own
-classification during that scan, capped at the requested offset.
+single instruction, multiple data (SIMD) variant classifies 16 lanes of
+validated UTF-8. It excludes any split final scalar, subtracts continuation
+bytes from the active width, and adds one UTF-16 unit for each four-byte lead.
+Both paths use scalar decoding for tails and blocks that would overshoot the
+next checkpoint or target. Lookup uses binary search and a checked suffix scan
+for all layouts. Each accelerated layout uses its own classification during
+that scan, capped at the requested offset.
 
 The [tests](../tools/coordinates/src/contract.rs) compare with direct prefix
 counts, including invalid positions and a deliberately confused byte and scalar
@@ -85,8 +91,9 @@ offset. The [stage probe](../tools/coordinates/src/provenance.rs) checks
 ordered, complete, half-open regions with a document, revision, and stage. A
 generated wrapper has its own origin. A neutral marker and an emitted
 replacement relate to the whole authored occurrence. Interior offsets cannot be
-interpolated across changed lengths. This small relation leaves production
-occurrence issuance and injectivity to V1.
+interpolated across changed lengths. Each repeated fixture marker has its own
+ordinal and authored extent. The test rejects duplicate or swapped ordinals and
+an incorrect extent. Production occurrence issuance remains a V1 obligation.
 
 ## Reproduction
 
@@ -96,12 +103,15 @@ Its
 [baseline manifest](https://github.com/leynos/kumadori/blob/d015762de8d190c5c7782ce379d6112110fb54dd/tests/corpus/baselines.toml)
 records Netsuke `707f851`, Diapason `a37de93`, and prototype `32a7ee7`. Short,
 nested, and syntax cases use the Diapason redirection, nested substitution, and
-incomplete input respectively. Recipe uses Netsuke stages. Composed wraps both
-Netsuke fragments and replaces each placeholder with `neutral`. Unicode expands
-the recipe literal with 512 mixed sequences. Large repeats the redirection
-1,024 times. Invalid appends two incomplete bytes to the short input. The
-[case builder](../tools/coordinates/src/main.rs) constructs those inputs
-outside the timer.
+incomplete input respectively. Recipe uses Netsuke stages. Composed uses both
+Netsuke fragments. Unicode expands the recipe literal with 512 mixed sequences.
+Large repeats the redirection 1,024 times. Invalid appends two incomplete bytes
+to the short input. The [case builder](../tools/coordinates/src/main.rs)
+constructs those inputs outside the timer. The composed total additionally
+builds and checks both wrapped views inside the timer. Each placeholder becomes
+`neutral` in analysis and `café😀` in emitted text. Only the analysis view
+supplies parser positions. Separate phase measurements on this case use the
+authored input and cannot be summed to recover the composed total.
 
 Run from the repository root on Linux with Python 3 and both Rust toolchains.
 Explicit release flags replace the root development flags, omitting nightly
@@ -135,6 +145,11 @@ timings are discarded. The total includes validation, construction, uncached
 tokenization, both endpoint checks per token, and parsing, with early exit on
 encoding or syntax errors.
 
+The total is the end-to-end cost of the available source analysis probe.
+Kumadori's [library](../src/lib.rs) has only a greeting. Issue 23's production
+total-analysis measurement remains unmet until an integrated analysis path
+exists. These data cannot establish consumer-wide speedups.
+
 ## Results and decisions
 
 The [raw results](../tools/coordinates/results.csv) contain seven repetitions
@@ -142,7 +157,7 @@ of 132 configurations in shuffled order (seed 23). Measurements used release
 Rust 1.93.0 on Linux x86-64, AMD Ryzen 9 3900, logical CPU 3, with shared host
 load averaging about seven over one minute. The locked experimental binary also
 passed a compile check with Netsuke's `nightly-2026-11-10`. Diapason's 1.93.0
-ran all 39 tests. These checks cover the candidate feature set on the two
+ran all 44 tests. These checks cover the candidate feature set on the two
 compilers. Full consumer dependency graphs, native Windows execution, AArch64,
 and Apple hardware remain unmeasured.
 
@@ -152,50 +167,51 @@ with standard validation. Invalid input stops before mapping or parsing.
 
 | Case     | Parse | Standard | Compat | Rogue | Dense | ASCII | Vector |
 | -------- | ----: | -------: | -----: | ----: | ----: | ----: | -----: |
-| Short    | 3.16  | 3.89     | 3.87   | 3.89  | 3.64  | 3.42  | 3.40   |
-| Nested   | 2.91  | 3.38     | 3.43   | 3.39  | 3.31  | 3.18  | 3.16   |
-| Recipe   | 6.28  | 7.58     | 7.52   | 7.54  | 6.95  | 6.63  | 6.70   |
-| Composed | 7.50  | 11.52    | 9.62   | 9.63  | 8.72  | 8.09  | 10.31  |
-| Unicode  | 59.07 | 68.78    | 66.42  | 66.13 | 84.84 | 68.89 | 69.96  |
-| Large    | 3380  | 4777     | 4745   | 4760  | 3605  | 3994  | 3967   |
-| Syntax   | 0.81  | 0.94     | 0.95   | 0.93  | 1.09  | 0.94  | 0.95   |
-| Invalid  | —     | 0.010    | 0.013  | 0.026 | —     | —     | —      |
+| Short    | 3.21  | 4.26     | 4.37   | 4.33  | 3.83  | 3.72  | 4.78   |
+| Nested   | 3.02  | 3.67     | 4.45   | 3.68  | 4.11  | 3.39  | 3.35   |
+| Recipe   | 6.46  | 8.18     | 8.41   | 8.07  | 7.63  | 7.29  | 7.74   |
+| Composed | 7.13  | 16.77    | 16.64  | 16.83 | 12.83 | 12.52 | 13.37  |
+| Unicode  | 60.72 | 78.31    | 75.00  | 78.70 | 79.25 | 77.54 | 93.19  |
+| Large    | 3655  | 5190     | 5422   | 5534  | 4340  | 4493  | 5279   |
+| Syntax   | 0.80  | 0.97     | 1.06   | 0.98  | 1.15  | 0.92  | 0.93   |
+| Invalid  | —     | 0.011    | 0.013  | 0.027 | —     | —     | —      |
 
 - **Retain standard validation.** All three agreed on the deterministic
   byte corpus, including overlong, surrogate, out-of-range, and truncated
   sequences across vector boundaries. All borrowed valid inputs and made zero
   measured allocations during validation.
 - **Defer Rogue Unit.** On 5,200 Unicode-heavy bytes it cut validation
-  from 2.991 to 0.230 microseconds. The combined ranges overlapped (68–109
-  versus 65–81 microseconds). On the ordinary recipe it took 11.79 nanoseconds
-  against 10.05 for standard validation. The extra unsafe implementation and
+  from 3.624 to 0.253 microseconds. The combined ranges overlapped (72–90
+  versus 69–112 microseconds). On the ordinary recipe it took 14.40 nanoseconds
+  against 13.10 for standard validation. The extra unsafe implementation and
   dispatch surface lack a demonstrated consumer payoff.
-- **Defer simdutf8 compat independently.** Unicode validation took 0.327
-  microseconds, but the recipe took 23.03 nanoseconds, and combined results
+- **Defer simdutf8 compat independently.** Unicode validation took 0.328
+  microseconds, but the recipe took 23.32 nanoseconds, and combined results
   showed no consistent advantage. On large ASCII input even eliminating the
-  standard check (0.88 microseconds) cannot explain millisecond-scale variation
+  standard check (1.02 microseconds) cannot explain millisecond-scale variation
   in totals. Treat those differences as noise for backend selection.
 - **Keep scalar sparse checkpoints as the starting point** where conversion
   is actually needed. Brush byte spans can use checked string slicing directly.
   **Defer dense indexing** to a measured high-lookup workload. On 38,912 bytes
-  the dense median was 3.60 versus 4.78 milliseconds, reaching 277 versus 209
+  the dense median was 4.34 versus 5.19 milliseconds, reaching 230 versus 193
   operations per second. Dense retained 1,572,864 versus 24,576 bytes. Median
-  peak resident memory rose from 5,420 to 6,996 KiB. Median first calls were
-  5.28 versus 5.60 milliseconds. The three-position lookup alone favoured
-  sparse (219 versus 342 nanoseconds) because all three positions hit
+  peak resident memory rose from 5,436 to 6,936 KiB. Median first calls were
+  6.41 versus 6.52 milliseconds. The three-position lookup alone favoured
+  sparse (234 versus 378 nanoseconds) because all three positions hit
   checkpoints. The combined path visits every token endpoint. For the recipe,
-  dense lookup took 145 versus 517 nanoseconds but retained 3,072 versus 96
+  dense lookup took 168 versus 738 nanoseconds but retained 3,072 versus 96
   bytes.
 - **Prefer the safe ASCII shortcut if conversion is frequent.** It cut
-  large construction from 51.64 to 5.70 microseconds and recipe lookup to 127
-  nanoseconds. The short total ranges separated (3.31–3.46 versus 3.86–4.66
-  microseconds). On Unicode it added work, and large total ranges overlapped.
-  Keep this optional until real consumers need these conversions.
-- **Reject the explicit vector prototype** for this workload. At 9.27
-  microseconds for large construction it lost to the safe ASCII shortcut.
-  Recipe lookup was close (124 versus 127 nanoseconds), and neither the short
-  nor large total established a consistent advantage over that shortcut. No
-  custom unsafe kernel is warranted.
+  large construction from 103.29 to 9.06 microseconds and recipe lookup to 298
+  nanoseconds. The short total ranges separated (3.71–3.81 versus 4.22–4.75
+  microseconds). Large total ranges overlapped. Keep this optional until real
+  consumers need these conversions.
+- **Defer explicit vector classification.** Counting mixed blocks cut
+  Unicode construction from 10.03 to 2.87 microseconds and lookup from 1,257 to
+  460 nanoseconds. The combined ranges overlapped (72–90 versus 65–113
+  microseconds). On large ASCII input construction took 16.71 microseconds,
+  slower than the safe ASCII shortcut. The measured benefit does not justify
+  another dependency or a custom unsafe kernel.
 
 Independent processes on a shared host experience different scheduling delays.
 The timings cannot be subtracted to infer component costs. A material win here

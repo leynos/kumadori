@@ -146,7 +146,9 @@ enum Evidence<'a> {
 
 fn inspect(request: Request<'_>, backend: crate::Backend) -> Evidence<'_> {
     match request {
-        Request::Source(bytes) => Evidence::Syntax(crate::analyse(bytes, backend, Layout::Sparse)),
+        Request::Source(bytes) => {
+            Evidence::Syntax(crate::analyse(bytes, backend, Layout::Sparse, false))
+        }
         Request::Invocation(args) => Evidence::Arguments(args),
     }
 }
@@ -174,5 +176,42 @@ fn separate_native_input(
             Evidence::Arguments(args),
             "native values entered text path"
         );
+    }
+}
+
+#[test]
+fn brush_requires_trailing_input() {
+    let options = brush_parser::ParserOptions::default();
+    let source = "printf é\ntrue\n";
+    let tokens = brush_parser::uncached_tokenize_str(source, &options.tokenizer_options())
+        .expect("two commands");
+    let program = brush_parser::parse_tokens(&tokens, &options).expect("complete program");
+    assert_eq!(
+        program.complete_commands.len(),
+        2,
+        "trailing command ignored"
+    );
+    for token in &tokens {
+        let span = token.location();
+        assert_eq!(
+            source.get(span.start.byte_offset..span.end.byte_offset),
+            Some(token.to_str()),
+            "incorrect extent for {token:?}"
+        );
+    }
+    let invalid =
+        brush_parser::uncached_tokenize_str("printf é\ntrue )", &options.tokenizer_options())
+            .expect("lexable suffix");
+    assert!(
+        brush_parser::parse_tokens(&invalid, &options).is_err(),
+        "accepted unconsumed operator"
+    );
+}
+
+#[test]
+fn vectors_cross_non_ascii_boundaries() {
+    for padding in 0..16 {
+        let text = format!("{}{}", "x".repeat(padding), "é界😀a".repeat(20));
+        check(&text, Layout::Vector);
     }
 }

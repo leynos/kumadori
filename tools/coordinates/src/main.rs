@@ -3,7 +3,6 @@
 #[cfg(test)]
 mod contract;
 mod index;
-#[cfg(test)]
 mod provenance;
 mod validation;
 
@@ -29,11 +28,7 @@ fn corpus(name: &str) -> Probe<Vec<u8>> {
         "short" => SHORT.into(),
         "nested" => NESTED.into(),
         "recipe" => RECIPE.into(),
-        "composed" => format!(
-            "(\n{})\n",
-            FRAGMENTS.replace("__NETSUKE_INS_PLACEHOLDER__", "neutral")
-        )
-        .into_bytes(),
+        "composed" => FRAGMENTS.into(),
         "unicode" => RECIPE
             .replace("café", &"界e\u{301}😀".repeat(512))
             .into_bytes(),
@@ -75,11 +70,15 @@ fn parse(text: &str, index: Option<&Index<'_>>) -> Probe<Outcome> {
     }
 }
 
-fn analyse(bytes: &[u8], backend: Backend, layout: Layout) -> Probe<Outcome> {
+fn analyse(bytes: &[u8], backend: Backend, layout: Layout, composed: bool) -> Probe<Outcome> {
     let Ok(text) = backend.read(bytes) else {
         return Ok(Outcome::Invalid);
     };
-    parse(text, Some(&Index::build(text, layout)))
+    if composed {
+        provenance::analyse(text, layout)
+    } else {
+        parse(text, Some(&Index::build(text, layout)))
+    }
 }
 
 fn batch<T>(operation: &impl Fn() -> Probe<T>, count: usize) -> Probe<u128> {
@@ -149,7 +148,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn run(mut args: impl Iterator<Item = String>) -> Probe<()> {
-    let bytes = corpus(&args.next().ok_or("case")?)?;
+    let case = args.next().ok_or("case")?;
+    let bytes = corpus(&case)?;
     let phase = args.next().ok_or("phase")?;
     let backend = match args.next().as_deref() {
         Some("std") => Backend::Standard,
@@ -167,7 +167,7 @@ fn run(mut args: impl Iterator<Item = String>) -> Probe<()> {
     print!("{},", bytes.len());
     match phase.as_str() {
         "validate" => measure(|| Ok(backend.read(black_box(&bytes)))),
-        "total" => measure(|| analyse(black_box(&bytes), backend, layout)),
+        "total" => measure(|| analyse(black_box(&bytes), backend, layout, case == "composed")),
         _ => measure_valid(
             std::str::from_utf8(&bytes).map_err(|_| "phase requires valid UTF-8")?,
             &phase,
@@ -223,8 +223,13 @@ mod cases {
         for backend in [Backend::Standard, Backend::Compat, Backend::Rogue] {
             for layout in [Layout::Dense, Layout::Sparse, Layout::Ascii, Layout::Vector] {
                 assert_eq!(
-                    analyse(&corpus(name).expect("known fixture"), backend, layout)
-                        .expect("checked parser spans"),
+                    analyse(
+                        &corpus(name).expect("known fixture"),
+                        backend,
+                        layout,
+                        name == "composed"
+                    )
+                    .expect("checked parser spans"),
                     expected,
                     "{name} {backend:?} {layout:?}"
                 );
