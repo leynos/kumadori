@@ -2,10 +2,15 @@
 //!
 //! The validator's date and RFC 3339 predicates cover large numeric ranges, so
 //! `proptest` checks them against an oracle computed from the generated
-//! components with the Gregorian calendar and RFC 3339 definitions, not by
+//! components with the Gregorian calendar and RFC 3339 syntax, not by
 //! re-parsing the value through the validator. Explicit boundary rows pin the
 //! century leap years and the clock and offset edges the generator is unlikely
 //! to hit on its own.
+//!
+//! Scope: the oracle follows RFC 3339's syntax rules, including `T`/`t` and
+//! `Z`/`z`, an offset equivalent of UTC 23:59 for a leap second, and the
+//! note that `-00:00` means an unknown local offset that RFC 3339 still
+//! permits. Whether a leap second was scheduled is not consulted.
 //!
 //! The runner comes from `support::test_runner`, so the `proptest!` macro is
 //! not used, `PROPTEST_*` variables cannot change the case count, and the
@@ -78,7 +83,8 @@ fn clock_strategy() -> impl Strategy<Value = (String, bool)> {
         let fraction_ok = fraction
             .as_deref()
             .is_none_or(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()));
-        let valid = hours <= 23 && minutes <= 59 && seconds <= 60 && fraction_ok;
+        let leap_second_ok = seconds < 60 || (hours == 23 && minutes == 59);
+        let valid = hours <= 23 && minutes <= 59 && seconds <= 60 && fraction_ok && leap_second_ok;
         (value, valid)
     })
 }
@@ -106,31 +112,35 @@ enum Field {
 
 impl Field {
     /// Write `value` into the field and return the fault a rejected value
-    /// raises.
-    fn write(self, built: &mut Built, value: &str) -> Fault {
+    /// raises, or an error when the admissible fixture lacks the baseline.
+    fn write(self, built: &mut Built, value: &str) -> Result<Fault, TestCaseError> {
         match self {
             Self::Inspected => {
-                let baseline = built
-                    .manifest
-                    .baselines
-                    .first_mut()
-                    .expect("the admissible manifest must carry a baseline");
+                let Some(baseline) = built.manifest.baselines.first_mut() else {
+                    return Err(TestCaseError::fail(
+                        "the admissible manifest must carry a baseline",
+                    ));
+                };
                 baseline.inspected = value.to_owned();
-                Fault::InvalidInspectedDate {
+                Ok(Fault::InvalidInspectedDate {
                     baseline: baseline.id.clone(),
-                }
+                })
             }
             Self::Retrieved => {
-                let tracker = built
+                let Some(tracker) = built
                     .manifest
                     .baselines
                     .iter_mut()
                     .find(|baseline| baseline.kind == BaselineKind::Tracker)
-                    .expect("the admissible register must carry a tracker baseline");
+                else {
+                    return Err(TestCaseError::fail(
+                        "the admissible register must carry a tracker baseline",
+                    ));
+                };
                 tracker.retrieved = Some(value.to_owned());
-                Fault::MissingBaselineRetrieved {
+                Ok(Fault::MissingBaselineRetrieved {
                     baseline: tracker.id.clone(),
-                }
+                })
             }
         }
     }
@@ -139,7 +149,7 @@ impl Field {
 /// Write `value` into `field` and compare the faults with the oracle's verdict.
 fn check_field(field: Field, value: &str, valid: bool) -> Result<(), TestCaseError> {
     let mut built = admissible();
-    let fault = field.write(&mut built, value);
+    let fault = field.write(&mut built, value)?;
     let expected = if valid { Vec::new() } else { vec![fault] };
     let actual = faults_of(&built);
     if actual == expected {
@@ -220,6 +230,12 @@ fn generated_ranges_match_their_oracles(#[case] kind: RangeKind) {
 #[case(Field::Inspected, "2026-12-31", true)]
 #[case(Field::Retrieved, "2026-12-24T00:00:00Z", true)]
 #[case(Field::Retrieved, "2026-12-24T23:59:60Z", true)]
+#[case(Field::Retrieved, "2026-12-24T12:00:60Z", false)]
+#[case(Field::Retrieved, "2026-12-24T23:58:60Z", false)]
+#[case(Field::Retrieved, "2026-12-24T00:59:60+01:00", true)]
+#[case(Field::Retrieved, "2026-12-24T18:59:60-05:00", true)]
+#[case(Field::Retrieved, "2026-12-24T23:59:60+01:00", false)]
+#[case(Field::Retrieved, "2026-12-24t23:59:60z", true)]
 #[case(Field::Retrieved, "2026-12-24T23:59:59.123456Z", true)]
 #[case(Field::Retrieved, "2026-12-24T24:00:00Z", false)]
 #[case(Field::Retrieved, "2026-12-24T23:60:00Z", false)]
@@ -227,8 +243,8 @@ fn generated_ranges_match_their_oracles(#[case] kind: RangeKind) {
 #[case(Field::Retrieved, "2026-12-24T23:59:59.Z", false)]
 #[case(Field::Retrieved, "2026-12-24T23:59:59.1aZ", false)]
 #[case(Field::Retrieved, "2026-12-24T1:00:00Z", false)]
-#[case(Field::Retrieved, "2026-12-24t23:59:59Z", false)]
-#[case(Field::Retrieved, "2026-12-24T12:00:00z", false)]
+#[case(Field::Retrieved, "2026-12-24t23:59:59Z", true)]
+#[case(Field::Retrieved, "2026-12-24T12:00:00z", true)]
 #[case(Field::Retrieved, "2026-12-24T12:00:00", false)]
 #[case(Field::Retrieved, "2026-12-24T12:00:00+00:00", true)]
 #[case(Field::Retrieved, "2026-12-24T12:00:00-00:00", true)]

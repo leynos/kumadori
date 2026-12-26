@@ -135,9 +135,9 @@ fn is_commit_pin(value: &str) -> bool {
 /// The timezone designator closing an RFC 3339 timestamp.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Designator<'a> {
-    /// `Z`, UTC.
+    /// `Z` or `z`, UTC.
     Utc,
-    /// A signed `HH:MM` numeric offset.
+    /// A signed `HH:MM` numeric offset, sign included.
     Offset(&'a str),
 }
 
@@ -193,81 +193,146 @@ fn parse_digits(value: &str) -> Option<u32> {
     })
 }
 
-/// An RFC 3339 timestamp: a calendar date, `T`, a clock, and a timezone
-/// designator. An unqualified local time is not RFC 3339.
+/// An RFC 3339 timestamp: a calendar date, `T` or `t`, a clock, and a
+/// timezone designator. An unqualified local time is not RFC 3339. Seconds
+/// may be 60 only at 23:59:60 UTC or its offset equivalent, because RFC 3339
+/// places leap seconds at that instant; whether a leap second was scheduled
+/// is not consulted.
 fn is_rfc3339(value: &str) -> bool {
-    let Some((date, time)) = value.split_once('T') else {
+    let Some((date, time)) = value.split_once(['T', 't']) else {
         return false;
     };
-    if !is_date(date) {
-        return false;
-    }
-    let Some((clock, designator)) = split_time_offset(time) else {
-        return false;
-    };
-    is_clock(clock)
-        && match designator {
-            Designator::Utc => true,
-            Designator::Offset(offset) => is_offset(offset),
+    is_date(date)
+        && split_time_offset(time)
+            .is_some_and(|(clock, designator)| designator.is_valid() && is_clock(clock, designator))
+}
+
+impl Designator<'_> {
+    /// Whether the designator is UTC or a `HH:MM` numeric offset within RFC
+    /// 3339 ranges.
+    fn is_valid(self) -> bool {
+        match self {
+            Self::Utc => true,
+            Self::Offset(offset) => format_offset(offset).is_some(),
         }
+    }
+
+    /// The UTC offset in minutes: zero for UTC, signed for a numeric offset.
+    fn offset_minutes(self) -> Option<i32> {
+        match self {
+            Self::Utc => Some(0),
+            Self::Offset(offset) => format_offset(offset),
+        }
+    }
 }
 
 /// Split a time into its clock and timezone designator, or `None` when the
 /// designator is missing.
 fn split_time_offset(time: &str) -> Option<(&str, Designator<'_>)> {
-    if let Some(clock) = time.strip_suffix('Z') {
+    if let Some(clock) = time.strip_suffix(['Z', 'z']) {
         return Some((clock, Designator::Utc));
     }
-    time.rsplit_once(['+', '-'])
-        .map(|(clock, offset)| (clock, Designator::Offset(offset)))
+    let (clock, offset) = time.split_at_checked(time.rfind(['+', '-'])?)?;
+    Some((clock, Designator::Offset(offset)))
 }
 
 /// A `HH:MM:SS` clock within RFC 3339 ranges, optionally with a fractional
-/// part. Seconds may be 60 for a leap second.
-fn is_clock(value: &str) -> bool {
-    let (hms, fraction) = match value.split_once('.') {
-        Some((hms, fraction)) => (hms, Some(fraction)),
-        None => (value, None),
-    };
-    let Some((hours, minutes, seconds)) = clock_values(hms) else {
-        return false;
-    };
-    hours <= 23
-        && minutes <= 59
-        && seconds <= 60
-        && fraction
-            .is_none_or(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+/// part, whose leap second, if any, falls at 23:59 UTC for `offset_minutes`.
+fn is_clock(value: &str, designator: Designator<'_>) -> bool {
+    let (hms, fraction) = split_fraction(value);
+    Clock::parse(hms).is_some_and(|clock| {
+        clock.is_within_ranges()
+            && fraction.is_none_or(is_fraction)
+            && clock.leap_second_falls_at_utc_2359(designator)
+    })
 }
 
-/// Parse a `HH:MM:SS` clock into three two-digit fields.
-fn clock_values(hms: &str) -> Option<(u32, u32, u32)> {
-    let parts: Vec<&str> = hms.split(':').collect();
-    let [hours, minutes, seconds] = parts.as_slice() else {
-        return None;
-    };
-    if ![hours, minutes, seconds]
-        .iter()
-        .all(|field| field.len() == 2)
-    {
-        return None;
-    }
-    Some((
-        parse_digits(hours)?,
-        parse_digits(minutes)?,
-        parse_digits(seconds)?,
-    ))
+/// Split a clock into its `HH:MM:SS` part and its optional fractional part.
+fn split_fraction(value: &str) -> (&str, Option<&str>) {
+    value
+        .split_once('.')
+        .map_or((value, None), |(hms, fraction)| (hms, Some(fraction)))
 }
 
-/// A `HH:MM` numeric offset within RFC 3339 ranges.
-fn is_offset(offset: &str) -> bool {
-    let Some((hours, minutes)) = offset.split_once(':') else {
-        return false;
-    };
-    if hours.len() != 2 || minutes.len() != 2 {
-        return false;
+/// A parsed `HH:MM:SS` clock.
+#[derive(Debug, Clone, Copy)]
+struct Clock {
+    /// Hour of the day.
+    hours: u32,
+    /// Minute of the hour.
+    minutes: u32,
+    /// Second of the minute; 60 is a leap second.
+    seconds: u32,
+}
+
+impl Clock {
+    /// Parse a `HH:MM:SS` clock of three two-digit fields, or `None` when it
+    /// is malformed.
+    fn parse(hms: &str) -> Option<Self> {
+        let parts: Vec<&str> = hms.split(':').collect();
+        let [hours, minutes, seconds] = parts.as_slice() else {
+            return None;
+        };
+        if ![hours, minutes, seconds]
+            .iter()
+            .all(|field| field.len() == 2)
+        {
+            return None;
+        }
+        Some(Self {
+            hours: parse_digits(hours)?,
+            minutes: parse_digits(minutes)?,
+            seconds: parse_digits(seconds)?,
+        })
     }
-    parse_digits(hours).is_some_and(|value| value <= 23)
-        && parse_digits(minutes).is_some_and(|value| value <= 59)
+
+    /// Whether the fields are within 00–23 hours, 00–59 minutes, and 00–60
+    /// seconds.
+    fn is_within_ranges(self) -> bool {
+        self.hours <= 23 && self.minutes <= 59 && self.seconds <= 60
+    }
+
+    /// The minute of a UTC day this clock names at `designator`, or `None`
+    /// when the designator is out of range.
+    fn utc_minute(self, designator: Designator<'_>) -> Option<i64> {
+        let offset = designator.offset_minutes()?;
+        let local = i64::from(self.hours) * 60 + i64::from(self.minutes);
+        Some((local - i64::from(offset)).rem_euclid(24 * 60))
+    }
+
+    /// Whether second 60, if present, falls at 23:59 UTC for `designator`,
+    /// the only minute RFC 3339 allows a leap second to begin.
+    fn leap_second_falls_at_utc_2359(self, designator: Designator<'_>) -> bool {
+        const LEAP_SECOND_MINUTE: i64 = 23 * 60 + 59;
+        self.seconds < 60 || self.utc_minute(designator) == Some(LEAP_SECOND_MINUTE)
+    }
+}
+
+/// Whether `fraction` is a non-empty run of ASCII digits.
+fn is_fraction(fraction: &str) -> bool {
+    !fraction.is_empty() && fraction.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+/// A signed `HH:MM` numeric offset within RFC 3339 ranges, as minutes east
+/// of UTC.
+fn format_offset(offset: &str) -> Option<i32> {
+    let (sign, rest) = offset.split_at_checked(1)?;
+    let direction = match sign {
+        "+" => 1,
+        "-" => -1,
+        _ => return None,
+    };
+    let (hour_field, minute_field) = rest.split_once(':')?;
+    if hour_field.len() != 2 || minute_field.len() != 2 {
+        return None;
+    }
+    let hours = parse_digits(hour_field)?;
+    let minutes = parse_digits(minute_field)?;
+    if hours > 23 || minutes > 59 {
+        return None;
+    }
+    let magnitude = i32::try_from(hours * 60 + minutes).ok()?;
+    Some(direction * magnitude)
 }
 
 /// A waiver's reason is non-blank and its citation is well-formed.

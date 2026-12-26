@@ -8,12 +8,13 @@ be kept up to date as work proceeds.
 Status: COMPLETE (`EP-M1`–`EP-M5` are complete; the CodeRabbit review findings,
 the CodeScene code-health findings, the pre-merge documentation warning, and
 the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
-CI runs 51902794908 on `864aa52` and 51921752842 on `2bd34be` passed
-`build-test`, `Fresh-resolution build`, and the hosted CodeScene check; the
-maintainer's instruction of 2026-12-26 accepted ADR 0001 (`D50`), the ADR reads
-`Accepted`, roadmap tasks 1.1.1 and 1.1.2 are ticked, and the recorded
-tolerance counts are code 9,328 net lines, 108 non-ExecPlan files,
-configuration 102 of 180, and documentation 798 of 800 with `src/` unchanged)
+CI runs 51902794908 on `864aa52`, 51921752842 on `2bd34be`, and 51936000941 on
+`f64cf81` passed `build-test`, `Fresh-resolution build`, and the hosted
+CodeScene check; the maintainer's instruction of 2026-12-26 accepted ADR 0001
+(`D50`), the ADR reads `Accepted`, roadmap tasks 1.1.1 and 1.1.2 are ticked,
+and the recorded tolerance counts are code 9,409 net lines, 108 non-ExecPlan
+files, configuration 102 of 180, and documentation 798 of 800 with `src/`
+unchanged)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -441,6 +442,12 @@ separately from passes.
   UTC-offset properties with an independent oracle and explicit boundary rows,
   running through the promoted `support::test_runner`. Full local gates pass on
   the repair head.
+- [x] (2026-12-26 10:55Z) CodeRabbit ExecPlan assessment findings on `f64cf81`
+  repaired (`D53`): the timestamp predicate accepts lowercase `t`/`z` and
+  restricts second 60 to 23:59:60 UTC or its offset equivalent, matching an
+  oracle that documents its leap-second, syntax-only scope; `Field::write`
+  returns a `TestCaseError` instead of using `expect`; six boundary rows are
+  added (212 `corpus_contract` tests). Full local gates pass on the repair head.
 
 ## Surprises & discoveries
 
@@ -977,6 +984,10 @@ separately from passes.
   counting commands give code 9,328 net lines, 108 non-ExecPlan files,
   configuration 102 of 180, and documentation 798 of 800; `src/` is still
   unchanged. The code request rises to 9,328 and the file request rises to 108.
+  Seventeenth addendum after the second CodeRabbit assessment repair (`D53`):
+  the same counting commands give code 9,409 net lines, 108 non-ExecPlan files,
+  configuration 102 of 180, and documentation 798 of 800; `src/` is still
+  unchanged. The code request rises to 9,409 and the file request stays 108.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1377,6 +1388,22 @@ separately from passes.
   assessment, so under `D18`'s principle and the instructed completion the code
   and file tolerances extend to 9,328 and 108. Date/Author: 2026-12-26,
   implementing agent.
+- D53. Decision (assessment repair): repair the two CodeRabbit ExecPlan
+  assessment findings on `f64cf81`. (1) The validator's timestamp predicate now
+  follows RFC 3339 more closely: it accepts lowercase `t` and `z` as RFC 3339
+  section 5.6 permits, and accepts second 60 only at 23:59:60 UTC or the offset
+  equivalent, while still checking syntax only and consulting no leap-second
+  table; the range oracle applies the same rules, and the boundary rows cover
+  lowercase designators and leap-second offsets. (2) `Field::write` in
+  `tests/corpus_contract/range_property.rs` returns a `TestCaseError` for a
+  missing fixture baseline instead of using `expect`, per the plan constraint
+  that helpers carry no `expect`. A `Designator` and `Clock` pair gives the
+  timestamp checks named operations and keeps `validate_register.rs` at the
+  400-line limit without CodeScene findings. The seventeenth D29 addendum
+  records code 9,409 net lines, 108 non-ExecPlan files, configuration 102 of
+  180, and documentation 798 of 800 with `src/` unchanged; `D52`'s code and
+  file tolerances extend to 9,409 and 108. Date/Author: 2026-12-26,
+  implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1384,7 +1411,7 @@ Delivered for roadmap step 1.1, tasks 1.1.1 and 1.1.2. The three observations
 promised in the purpose are in place: `docs/consumer-baselines.md` lists every
 consumer source with a full commit identifier, inspection date, and evidence
 state; `tests/corpus/` holds 40 byte-exact inputs and a manifest whose cases
-cover R1–R7 with one waiver and one recorded gap, validated by 206
+cover R1–R7 with one waiver and one recorded gap, validated by 212
 `corpus_contract` tests including the document-agreement control; and ADR 0001
 records the reuse inventory, the serialized-boundary answer, and the ban list,
 which `make check-boundary` enforces against the repository and four controls.
@@ -1392,21 +1419,23 @@ Both roadmap tasks are ticked: 1.1.1 and 1.1.2. ADR 0001 is `Accepted` dated
 2026-12-26 on the maintainer's instruction (`D50`), and the design, terms of
 reference, and Q4 cite the accepted boundary while leaving GAP1, GAP6, and Q4
 open on the format. `make all`, `make audit`, `make msrv`, `make markdownlint`,
-`make nixie`, and hosted CI runs 51902794908 on `864aa52` and 51921752842 on
-`2bd34be` pass; earlier hosted runs 51690323513 on `2ecdf7b`, 51693272573 on
-`a8b138d`, 51708906097 on `ef56c80`, and the CodeScene repair checks passed too
-(`D32`). The `User-Facing Documentation` pre-merge warning is repaired in
-`D33`. The tolerance exposures are recorded in `D21`, `D22`, `D29`, `D32`, and
-`D33`, settled in `D51`, and extended in `D52` to code 9,328 net lines and 108
-non-ExecPlan files, with configuration 102 of 180, documentation 798 of 800, and
-`src/` unchanged. No discovery contradicts `docs/terms-of-reference.md`,
-`docs/kumadori-design.md`, or the ADR; each correction to a planning-time
-assumption and each gate surprise is recorded in `Surprises & discoveries`.
-Retrospective lesson: the acceptance instruction was given in conversation and
-recorded without a pull-request comment, as `D6` required; the steps that
-consumed most of the review cycle were repeated pre-merge documentation and
-script-guidance repairs, which a single reconciliation pass against the guides
-would have found earlier. The plan is `COMPLETE`.
+`make nixie`, and hosted CI runs 51902794908 on `864aa52`, 51921752842 on
+`2bd34be`, and 51936000941 on `f64cf81` pass; earlier hosted runs 51690323513 on
+`2ecdf7b`, 51693272573 on `a8b138d`, 51708906097 on `ef56c80`, and the
+CodeScene repair checks passed too (`D32`). The `User-Facing Documentation`
+pre-merge warning is repaired in `D33`. The tolerance exposures are recorded in
+`D21`, `D22`, `D29`, `D32`, and `D33`, settled in `D51`, extended in `D52` to
+code 9,328 net lines and 108 non-ExecPlan files, and extended in `D53` to code
+9,409 net lines and 108 non-ExecPlan files, with configuration 102 of 180,
+documentation 798 of 800, and `src/` unchanged. No discovery contradicts
+`docs/terms-of-reference.md`, `docs/kumadori-design.md`, or the ADR; each
+correction to a planning-time assumption and each gate surprise is recorded in
+`Surprises & discoveries`. Retrospective lesson: the acceptance instruction was
+given in conversation and recorded without a pull-request comment, as `D6`
+required; the steps that consumed most of the review cycle were repeated
+pre-merge documentation and script-guidance repairs, which a single
+reconciliation pass against the guides would have found earlier. The plan is
+`COMPLETE`.
 
 ## Context and orientation
 
@@ -2390,8 +2419,8 @@ The maintainer settled these on 2026-12-24 and 2026-12-26. Each is recorded in
    implementing agent (`D19`).
 9. ADR 0001 is accepted on the maintainer's instruction of 2026-12-26
    (`D50`); the code and file tolerances are settled at 9,065 net lines and 107
-   non-ExecPlan files (`D51`) and extended to 9,328 and 108 by the assessment
-   repair (`D52`).
+   non-ExecPlan files (`D51`) and extended to 9,409 and 108 by the assessment
+   repairs (`D52`, `D53`).
 
 The maintainer alone must still decide or do the following.
 
@@ -2743,5 +2772,13 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   adds generated calendar, clock, and UTC-offset properties with an independent
   oracle and explicit boundary rows. The sixteenth D29 addendum records code
   9,328 net lines, 108 non-ExecPlan files, configuration 102 of 180, and
+  documentation 798 of 800. No requirement, milestone, or milestone order
+  changed.
+- 2026-12-26: Repaired the CodeRabbit ExecPlan assessment findings on
+  `f64cf81` (`D53`). The timestamp predicate accepts lowercase `t`/`z` and
+  restricts second 60 to 23:59:60 UTC or its offset equivalent; `Field::write`
+  returns a `TestCaseError` instead of using `expect`; six boundary rows were
+  added (212 `corpus_contract` tests). The seventeenth D29 addendum records
+  code 9,409 net lines, 108 non-ExecPlan files, configuration 102 of 180, and
   documentation 798 of 800. No requirement, milestone, or milestone order
   changed.
