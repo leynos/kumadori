@@ -7,6 +7,12 @@ validation tooling. For intended behaviour and its limits, read the
 [context and vocabulary](context.md), the [design](kumadori-design.md), and the
 [roadmap](roadmap.md).
 
+## Supported Rust version
+
+A project that depends on the `kumadori` library needs Rust 1.89 or newer, as
+`rust-version` in `Cargo.toml` declares. Building this repository itself uses
+the toolchain that `rust-toolchain.toml` pins.
+
 ## First steps after rendering
 
 In a freshly rendered project, initialize version control and stage the
