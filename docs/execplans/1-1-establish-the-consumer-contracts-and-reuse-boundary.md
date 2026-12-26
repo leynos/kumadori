@@ -8,11 +8,12 @@ be kept up to date as work proceeds.
 Status: BLOCKED (`EP-M1`–`EP-M4` are complete; the CodeRabbit review findings,
 the CodeScene code-health findings, the pre-merge documentation warning, and
 the CodeRabbit ExecPlan completeness assessment findings are repaired; hosted
-CI and CodeScene are green on `88fca6d`; `EP-M5` awaits the maintainer's
-acceptance instruction for ADR 0001, requested once and not yet given. Three
-maintainer decisions remain open alongside it: acceptance of ADR 0001 (`D6`,
-`D30`) and the tolerance escalations in `D21` and `D29`, asking to raise the
-code limit to 9,051 net lines and the file tolerance to 107)
+CI and CodeScene are green on `88fca6d`; hosted CI run 51876799337 on `6e1553b`
+passed `build-test`, `Fresh-resolution build`, and CodeScene; `EP-M5` awaits
+the maintainer's acceptance instruction for ADR 0001, requested once and not
+yet given. Three maintainer decisions remain open alongside it: acceptance of
+ADR 0001 (`D6`, `D30`) and the tolerance escalations in `D21` and `D29`, asking
+to raise the code limit to 9,052 net lines and the file tolerance to 107)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -407,6 +408,12 @@ separately from passes.
   test that the lock is released after a failed run; the user guide lists `uv`
   among the prerequisites, and the signal-recovery text states the cases where
   no complete backup exists. Full local gates pass on the repair head.
+- [x] (2026-12-26 01:35Z) Ninth CodeRabbit ExecPlan assessment follow-up
+  repaired (`D47`): the `Makefile` and `ci.yml` comments now say `make msrv`
+  attempts to restore `Cargo.lock` and that a failed or interrupted copy
+  retains and names the backup, and the plan's signal guidance adds the
+  post-restoration outcome where no backup remains. Full local gates pass on
+  the repair head.
 - [ ] `EP-M5` Pending: the `EP-M4` package is reported and the acceptance
       instruction has not been given. ADR 0001 stays `Proposed` and roadmap
       task 1.1.2 stays unticked until the maintainer instructs acceptance
@@ -915,7 +922,11 @@ separately from passes.
   configuration 99 of 180, and documentation 781 of 800; `src/` is still
   unchanged. After the repair head is committed the measurement becomes the
   committed count and the working figure is reconciled against it. The code
-  request rises to 9,051 and the file request stays 107.
+  request rises to 9,051 and the file request stays 107. Thirteenth addendum
+  after the restoration-comment repair (`D47`): the same counting commands give
+  code 9,052 net lines, 107 non-ExecPlan files, configuration 100 of 180, and
+  documentation 781 of 800; `src/` is still unchanged. The code request rises
+  to 9,052 and the file request stays 107.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1221,6 +1232,18 @@ separately from passes.
   move leaves `Cargo.lock` in place and no backup, and one delivered between
   the move and `record_backup` leaves the backup without its `backup.txt`.
   Date/Author: 2026-12-26, implementing agent.
+- D47. Decision (ninth assessment follow-up repair, reply 8081233004 on
+  `6e1553b`): correct two remaining unconditional restoration statements. The
+  `Makefile` `msrv` comment and the `ci.yml` fresh-resolution step comment said
+  the script restores `Cargo.lock` on every exit path; both now say it attempts
+  to restore the committed file after every run and that a failed or
+  interrupted copy retains and names the backup and exits `3`. The plan's
+  terminating-signal guidance now covers the outcome after successful
+  restoration and backup cleanup (the repository file is restored and no backup
+  remains) alongside the pre-move and move-to-record cases. Validation:
+  `make test-scripts` (44 tests), `make fmt`, `make check-fmt`, `make lint`,
+  and the full local gate sequence on the repair head. Date/Author: 2026-12-26,
+  implementing agent.
 
 ## Outcomes & retrospective
 
@@ -2279,15 +2302,18 @@ depends on when the interruption happens.
   `RestoreError` whose message names the retained backup directory; copy the
   local bytes back from its `Cargo.lock` file, then remove the directory.
 - A signal that terminates the process without running the handler (`SIGTERM`,
-  `SIGKILL`) after the committed lockfile was moved leaves it in an
-  `msrv-lockfile-*` directory created by `tempfile.mkdtemp`; one delivered
-  before the move leaves `Cargo.lock` in place and no backup, and one delivered
-  between the move and `record_backup` leaves the backup without its
-  `backup.txt` (`D46`). On POSIX `tempfile` tries `TMPDIR`, `TEMP`, and `TMP`
-  first, then `/tmp`, `/var/tmp`, and `/usr/tmp`, and finally the current
-  working directory (`D43`). `git status --ignored --porcelain Cargo.lock`
-  shows the missing or replaced file. A complete backup carries a `backup.txt`
-  beside `Cargo.lock` with these lines:
+  `SIGKILL`) can arrive at any point in the run (`D46`, `D47`). Delivered
+  before the move, it leaves `Cargo.lock` in place and no backup. Delivered
+  between the move and `record_backup`, it leaves the backup in an
+  `msrv-lockfile-*` directory created by `tempfile.mkdtemp` without its
+  `backup.txt`. Delivered after the move and record, it leaves that complete
+  backup. Delivered after successful restoration and the backup cleanup, the
+  repository file is restored and no backup remains. On POSIX `tempfile` tries
+  `TMPDIR`, `TEMP`, and `TMP` first, then `/tmp`, `/var/tmp`, and `/usr/tmp`,
+  and finally the current working directory (`D43`).
+  `git status --ignored --porcelain Cargo.lock` shows the missing or replaced
+  file. A complete backup carries a `backup.txt` beside `Cargo.lock` with these
+  lines:
 
   ```text
   repository: <resolved repository path>
