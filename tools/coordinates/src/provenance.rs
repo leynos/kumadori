@@ -183,6 +183,25 @@ mod tests {
     //! Reject broken maps even when each byte interval is in bounds.
     use super::*;
     #[rstest::rstest]
+    #[case::changed_text(0..5, "ôabc")]
+    #[case::different_source(2..5, "éabc")]
+    #[case::empty(0..0, "éabc")]
+    #[case::split(0..1, "éabc")]
+    fn rejects_corrupt_copy(#[case] range: Range<usize>, #[case] copied: &str) {
+        let text = "éabc";
+        let source = Document(AUTHORED, Index::build(text, Layout::Sparse));
+        let mut view = compose(text, Stage::Analysis, "neutral");
+        let valid = |view: &View| checked_view(&source, view, "neutral", Layout::Sparse).is_ok();
+        assert!(valid(&view), "unaltered copy must be valid");
+        let Region(output, Origin::Copy(span)) = &mut view.regions[1] else {
+            panic!("expected a copy between the two wrappers");
+        };
+        view.text.replace_range(output.1.clone(), copied);
+        span.1 = range;
+        assert!(!valid(&view), "accepted corrupt copy of {text:?}");
+    }
+
+    #[rstest::rstest]
     fn occurrence_identity(#[values(Stage::Analysis, Stage::Emitted)] stage: Stage) {
         let text = crate::FRAGMENTS;
         let mut view = compose(text, stage, "X");
@@ -230,7 +249,7 @@ mod tests {
     }
 
     #[rstest::rstest]
-    fn stage_relations(
+    fn trace_helper_stage_relations(
         #[values(Layout::Dense, Layout::Sparse, Layout::Ascii, Layout::Vector)] layout: Layout,
     ) {
         let authored = Id {

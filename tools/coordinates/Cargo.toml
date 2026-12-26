@@ -19,3 +19,9 @@ stats_alloc = {version = "0.1.10", optional = true}
 static_assertions = "1.1.0"
 rstest = "0.26.1"
 proptest = "1.9.0"
+trybuild = "1.0.128"
+
+# Cargo test gives trybuild a hashed executable for feature discovery.
+[[example]]
+name = "warm_ui"
+harness = false

@@ -100,9 +100,13 @@ an incorrect extent. Production occurrence issuance remains a V1 obligation.
 
 The compile-time check uses `static_assertions` 1.1.0 to require pairwise
 distinct byte, scalar, and UTF-16 types. Aliasing two units fails compilation
-in the test target. This checks the private type invariant without nested
-builds or snapshots of compiler diagnostics. The runtime control explicitly
-casts the wrong count and requires the measured checker to reject it.
+in the test target. The
+[compile-fail fixture](../tools/coordinates/tests/ui/units.rs) also passes
+incorrect units to both count fields and the scalar lookup variant. The
+test-only `trybuild` dependency checks the three diagnostics against Rust
+1.93.0. Run the warm-up example first to populate the same offline target
+before the timed tests. The runtime control explicitly casts the wrong count
+and requires the measured checker to reject it.
 
 ## Reproduction
 
@@ -123,17 +127,20 @@ supplies parser positions. Separate phase measurements on this case use the
 authored input and cannot be summed to recover the composed total.
 
 Run from the repository root on Linux with Python 3 and both Rust toolchains.
-Explicit release flags replace the root development flags, omitting nightly
-frontend options and the explicit mold argument. The Linux Clang driver and
-default LLVM backend remain. No native CPU flags are set. The example records
-the lowest permitted logical CPU beside the CSV. The published run used CPU 3.
-The native probe exits successfully only when both argument encodings survive
-the evidence conversion.
+Cargo's encoded flags keep warnings fatal even when `trybuild` clears
+`RUSTFLAGS` for nested builds. Bash inserts the Cargo argument separator. These
+flags replace the root development flags, omitting nightly frontend options and
+the explicit mold argument. The Linux Clang driver and default LLVM backend
+remain. No native CPU flags are set. The example records the lowest permitted
+logical CPU beside the CSV. The published run used CPU 3. The native probe
+exits successfully only when both argument encodings survive the evidence
+conversion.
 
 ```sh
 cd tools/coordinates
-export RUSTFLAGS='-D warnings'
+export CARGO_ENCODED_RUSTFLAGS=$'-D\x1fwarnings'
 cargo +1.93.0 fetch --locked
+cargo +1.93.0 test --release --locked --offline --example warm_ui
 cargo +1.93.0 test --locked --offline --release
 python3 -m unittest -v
 cargo +nightly-2026-11-10 check --locked --offline
