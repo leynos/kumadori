@@ -2,12 +2,19 @@
 name = "kumadori"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.89"
 description = "Semantic analysis for Bash syntax trees"
 license = "ISC"
 repository = "https://github.com/leynos/kumadori"
 readme = "README.md"
 keywords = ["bash", "shell", "ast", "codegraph"]
 categories = []
+
+# What a fresh consumer of the published crate is checked with: see
+# "Consumer check" in docs/developers-guide.md.
+[package.metadata.df12.consumer]
+canary = "consumer/canary.rs"
+no-default-features = true
 
 [dependencies]
 
