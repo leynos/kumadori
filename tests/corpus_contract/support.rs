@@ -1,8 +1,18 @@
-//! Record constructors for building admissible manifests and mutations.
+//! Record constructors for admissible manifests and mutations, plus the
+//! explicit proptest runner shared by the property modules.
 //!
 //! These helpers build the record types in `records.rs` without a TOML parse,
 //! so a test can derive one admissible manifest into any faulty shape without
 //! writing a document. Every helper returns an owned record; none panics.
+
+use proptest::test_runner::{
+    Config as ProptestConfig,
+    FileFailurePersistence,
+    RngAlgorithm,
+    RngSeed,
+    TestRunner,
+    noop_result_cache,
+};
 
 use crate::{
     model::{
@@ -349,4 +359,32 @@ pub(crate) fn standard_baselines() -> Vec<Baseline> {
         ),
         tracker_baseline("netsuke-tracker-1104", Consumer::Netsuke, "leynos/netsuke"),
     ]
+}
+
+/// The explicit proptest runner: a fixed case count, a committed regression
+/// file beside the test source, and every field written out so
+/// `Config::default()`, which reads `PROPTEST_*` variables, is never called.
+///
+/// `source_file` is the caller's `file!()`, so each property module persists
+/// its failures under its own name.
+pub(crate) fn test_runner(source_file: &'static str) -> TestRunner {
+    TestRunner::new(ProptestConfig {
+        cases: 24,
+        max_local_rejects: 65_536,
+        max_global_rejects: 1024,
+        max_flat_map_regens: 1_000_000,
+        failure_persistence: Some(Box::new(FileFailurePersistence::SourceParallel(
+            "proptest-regressions",
+        ))),
+        source_file: Some(source_file),
+        test_name: None,
+        max_shrink_time: 0,
+        max_shrink_iters: u32::MAX,
+        max_default_size_range: 100,
+        result_cache: noop_result_cache,
+        verbose: 0,
+        rng_algorithm: RngAlgorithm::ChaCha,
+        rng_seed: RngSeed::Random,
+        _non_exhaustive: (),
+    })
 }

@@ -20,6 +20,7 @@ mod load_tests;
 mod load_vocabulary;
 mod model;
 mod mutation_property;
+mod range_property;
 mod records;
 mod render;
 mod support;

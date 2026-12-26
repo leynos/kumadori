@@ -7,25 +7,16 @@
 //! from the model without calling `validate`. Equality of fault sets, not
 //! containment, rejects a validator that reports everything.
 //!
-//! The runner is built from a literal `Config` and driven through
-//! `TestRunner` instead of the `proptest!` macro: the macro reapplies
-//! `PROPTEST_*` environment overrides, and the `fork` and `timeout` features
-//! are disabled in `Cargo.toml`, so no environment variable can change the
-//! case count or start a subprocess. Failures persist to a proptest
-//! regression file beside the crate root.
+//! The runner comes from `support::test_runner`, which builds a literal
+//! `Config` and drives `TestRunner` instead of the `proptest!` macro: the
+//! macro reapplies `PROPTEST_*` environment overrides, and the `fork` and
+//! `timeout` features are disabled in `Cargo.toml`, so no environment
+//! variable can change the case count or start a subprocess. Failures persist
+//! to a proptest regression file beside the crate root.
 
 use proptest::{
     prelude::*,
-    test_runner::{
-        Config as ProptestConfig,
-        FileFailurePersistence,
-        RngAlgorithm,
-        RngSeed,
-        TestCaseError,
-        TestError,
-        TestRunner,
-        noop_result_cache,
-    },
+    test_runner::{TestCaseError, TestError},
 };
 use rstest::rstest;
 
@@ -34,36 +25,11 @@ use crate::{
     faults::Fault,
     model::{BaselineKind, Consumer, Requirement},
     records::{InputListing, Manifest},
-    support::{PIN_NETSUKE, commit_baseline, finish_case, standard_parts, waiver},
+    support::{PIN_NETSUKE, commit_baseline, finish_case, standard_parts, test_runner, waiver},
     support_manifest::{Built, admissible},
     support_mutation::{Mutation, apply},
     validate::validate,
 };
-
-/// The explicit runner configuration: a fixed case count, a committed
-/// regression file, and every field written out so `Config::default()` (which
-/// reads `PROPTEST_*` variables) is never called.
-fn test_runner() -> TestRunner {
-    TestRunner::new(ProptestConfig {
-        cases: 24,
-        max_local_rejects: 65_536,
-        max_global_rejects: 1024,
-        max_flat_map_regens: 1_000_000,
-        failure_persistence: Some(Box::new(FileFailurePersistence::SourceParallel(
-            "proptest-regressions",
-        ))),
-        source_file: Some(file!()),
-        test_name: None,
-        max_shrink_time: 0,
-        max_shrink_iters: u32::MAX,
-        max_default_size_range: 100,
-        result_cache: noop_result_cache,
-        verbose: 0,
-        rng_algorithm: RngAlgorithm::ChaCha,
-        rng_seed: RngSeed::Random,
-        _non_exhaustive: (),
-    })
-}
 
 /// Diapason pairs beyond R1 that a shape may waive instead of covering.
 const WAIVABLE_DIAPASON: [Requirement; 6] = [
@@ -287,7 +253,7 @@ fn property_for(mutation: Mutation) -> impl Strategy<Value = Result<(), TestCase
 
 /// Run `mutation`'s property through the explicit runner.
 fn run_property(mutation: Mutation) -> Result<(), TestError<Result<(), TestCaseError>>> {
-    let mut runner = test_runner();
+    let mut runner = test_runner(file!());
     let strategy = property_for(mutation);
     runner.run(&strategy, |outcome| outcome)
 }
@@ -354,7 +320,7 @@ fn permutation_strategy() -> impl Strategy<Value = (Vec<(u32, u32)>, Mutation)> 
 
 #[test]
 fn permuting_cases_does_not_change_validation() {
-    let mut runner = test_runner();
+    let mut runner = test_runner(file!());
     let strategy = permutation_strategy().prop_map(|(swaps, mutation)| {
         let mut built = admissible();
         let mut predicted = apply(&mut built, mutation);
