@@ -92,14 +92,14 @@ uses the channel pinned in `rust-toolchain.toml` and prints that it is running
 a fresh-resolution build on the pinned channel, not testing a declared minimum
 supported Rust version.
 
-`make msrv` needs the registry, so it is separate from `make all` and runs as
-its own, non-required `msrv` CI job. `make test-scripts` runs the script's
-`pytest` suite against a stand-in for `cargo`; `make all` includes it. Both
-targets run through `uv` with Python 3.13
-(`uv run --no-project --python 3.13`), with `pytest` pinned to `PYTEST_VERSION`
-(9.0.2) and `pyyaml` to `PYYAML_VERSION` (6.0.3) in the Makefile.
+`make msrv` needs the registry, so it is a separate non-required `msrv` CI job
+outside `make all`. `make test-scripts` runs the script's `pytest` suite
+against a stand-in for `cargo`; `make all` includes it. Both run through `uv`
+with Python 3.13 (`uv run --no-project --python 3.13`); the Makefile pins
+`pytest` to 9.0.2 (`PYTEST_VERSION`) and `pyyaml` to 6.0.3 (`PYYAML_VERSION`).
 
-`proptest` disables default features and enables only `std` and `bit-set`.
+`proptest` sets `default-features = false`, enabling only `std` and `bit-set`;
+its in-process `TestRunner` ignores `PROPTEST_*` and keeps counts fixed.
 
 ### Shared conformance corpus
 
