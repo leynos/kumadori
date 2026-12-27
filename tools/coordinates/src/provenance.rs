@@ -302,6 +302,7 @@ mod tests {
         let id = source.0;
         for invalid in [
             Span(Id { revision: 6, ..id }, 2..7),
+            Span(Id { document: 41, ..id }, 2..7),
             Span(id, 1..7),
             Span(id, 0..7),
             Span(id, 2..8),

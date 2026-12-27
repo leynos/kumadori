@@ -44,7 +44,15 @@ def _run(binary: Path, args: tuple[str, ...]) -> list[str]:
     result = subprocess.run(
         [binary, *args], check=True, capture_output=True, text=True, timeout=60
     )
-    return result.stdout.strip().split(",")
+    fields = result.stdout.strip().split(",")
+    _, phase, backend, layout = args
+    selected = "Standard" if backend == "std" else backend.capitalize()
+    expected = 8 if phase == "lookup" else 7
+    if len(fields) != expected:
+        raise ValueError(f"unexpected benchmark dispatch width for {args}")
+    if (fields[0], fields[1], fields[3]) != (selected, layout.capitalize(), phase):
+        raise ValueError(f"unexpected benchmark dispatch for {args}")
+    return [fields[2], *fields[4:]]
 
 
 def _collect(directory: Path) -> None:

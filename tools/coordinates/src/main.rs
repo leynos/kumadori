@@ -94,7 +94,8 @@ fn batch<T>(operation: &impl Fn() -> Probe<T>, count: usize) -> Probe<u128> {
     Ok(start.elapsed().as_nanos())
 }
 
-fn measure<T>(operation: impl Fn() -> Probe<T>) -> Probe<()> {
+fn measure<T>(phase: impl std::fmt::Display, operation: impl Fn() -> Probe<T>) -> Probe<()> {
+    print!("{phase},");
     #[cfg(feature = "stats_alloc")]
     let region = stats_alloc::Region::new(ALLOCATOR);
     let first = batch(&operation, 1)?;
@@ -144,10 +145,10 @@ fn lookup(map: &Index<'_>, probes: &[usize]) -> Probe<()> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1).peekable();
     if args.peek().is_some_and(|case| case == "native") {
-        native::probe()?;
+        println!("{}", native::probe()?);
         return Ok(());
     }
-    run(args)?;
+    run(args, analyse)?;
     #[cfg(not(feature = "stats_alloc"))]
     {
         let process =
@@ -158,10 +159,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn run(mut args: impl Iterator<Item = String>) -> Probe<()> {
-    let case = args.next().ok_or("case")?;
-    let bytes = corpus(&case)?;
-    let phase = args.next().ok_or("phase")?;
+/// Resolve both labels before any row is emitted.
+fn selection(args: &mut impl Iterator<Item = String>) -> Probe<(Backend, Layout)> {
     let backend = match args.next().as_deref() {
         Some("std") => Backend::Standard,
         Some("compat") => Backend::Compat,
@@ -175,12 +174,26 @@ fn run(mut args: impl Iterator<Item = String>) -> Probe<()> {
         Some("vector") => Layout::Vector,
         _ => return Err("unknown layout"),
     };
-    print!("{},", bytes.len());
+    Ok((backend, layout))
+}
+
+/// Only the fragment fixture needs the two derived views.
+fn is_composed(case: &str) -> bool { case == "composed" }
+
+fn run(
+    mut args: impl Iterator<Item = String>,
+    total: impl Fn(&[u8], Backend, Layout, bool) -> Probe<Outcome>,
+) -> Probe<()> {
+    let case = args.next().ok_or("case")?;
+    let bytes = corpus(&case)?;
+    let phase = args.next().ok_or("phase")?;
+    let (backend, layout) = selection(&mut args)?;
+    print!("{backend:?},{layout:?},{},", bytes.len());
     match phase.as_str() {
-        "validate" => measure(|| Ok(backend.read(black_box(&bytes)))),
-        "total" => measure(|| {
+        "validate" => measure("validate", || Ok(backend.read(black_box(&bytes)))),
+        "total" => measure("total", || {
             let evidence = native::inspect(native::Request::Source(black_box(&bytes)), |input| {
-                analyse(input, backend, layout, case == "composed")
+                total(input, backend, layout, is_composed(&case))
             });
             match evidence {
                 native::Evidence::Syntax(outcome) => outcome,
@@ -197,13 +210,14 @@ fn run(mut args: impl Iterator<Item = String>) -> Probe<()> {
 
 fn measure_valid(text: &str, phase: &str, layout: Layout) -> Probe<()> {
     match phase {
-        "build" => measure(|| Ok(Index::build(black_box(text), layout))),
-        "parse" => measure(|| parse(black_box(text), None)),
+        "build" => measure("build", || Ok(Index::build(black_box(text), layout))),
+        "parse" => measure("parse", || parse(black_box(text), None)),
         "lookup" => {
             let map = Index::build(text, layout);
-            print!("{},", map.storage());
             let probes = [0, text.floor_char_boundary(map.len() / 2), map.len()];
-            measure(|| lookup(black_box(&map), black_box(&probes)))
+            measure(format_args!("lookup,{}", map.storage()), || {
+                lookup(black_box(&map), black_box(&probes))
+            })
         }
         _ => Err("unknown phase"),
     }
@@ -223,7 +237,7 @@ mod cases {
     #[case("invalid parse std sparse", "phase requires valid UTF-8")]
     fn invalid_arguments(#[case] args: &str, #[case] error: &str) {
         assert_eq!(
-            run(args.split_whitespace().map(str::to_owned)),
+            run(args.split_whitespace().map(str::to_owned), analyse),
             Err(error),
             "incorrect failure for {args}"
         );
@@ -294,15 +308,6 @@ mod measurement_tests {
         );
     }
 
-    #[rstest::rstest]
-    fn valid_phases(#[values("build", "parse", "lookup")] phase: &str) {
-        assert_eq!(
-            measure_valid("echo é", phase, Layout::Sparse),
-            Ok(()),
-            "failed phase {phase}"
-        );
-    }
-
     #[cfg(not(feature = "stats_alloc"))]
     #[test]
     fn peak_requires_high_water_mark() {
@@ -318,3 +323,6 @@ mod measurement_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod dispatch_tests;

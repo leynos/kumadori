@@ -2,7 +2,7 @@
 //! Borrow a valid &str or return InvalidEncoding with valid_up_to and error_len
 //! so callers can distinguish truncated input from invalid sequences.
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Backend {
     Standard,
     Compat,

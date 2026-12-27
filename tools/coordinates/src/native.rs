@@ -61,8 +61,24 @@ pub(super) fn inspect(
     }
 }
 
-/// Exercise both native encodings without running a command or interpreting text.
-pub(super) fn probe() -> crate::Probe<()> {
+/// Check the argument count as well as each tagged payload in order.
+fn verify(args: &[Argument], values: &[Native<'_>]) -> crate::Probe<()> {
+    if args.len() != values.len()
+        || !args
+            .iter()
+            .zip(values)
+            .all(|(stored, input)| stored.preserves(input))
+    {
+        return Err("native evidence lost argument data");
+    }
+    Ok(())
+}
+
+/// Report the number of verified arguments, including both empty values.
+///
+/// For example, the Unix and Windows fixture pairs together yield `Ok(4)`.
+pub(super) fn probe() -> crate::Probe<usize> {
+    let mut verified = 0;
     for values in [
         [Native::Unix(b""), Native::Unix(&[0xff])],
         [Native::Windows(&[]), Native::Windows(&[0xd800])],
@@ -72,16 +88,10 @@ pub(super) fn probe() -> crate::Probe<()> {
         }) else {
             return Err("unexpected syntax evidence");
         };
-        if args.len() != values.len()
-            || !args
-                .iter()
-                .zip(&values)
-                .all(|(stored, input)| stored.preserves(input))
-        {
-            return Err("native evidence lost argument data");
-        }
+        verify(&args, &values)?;
+        verified += args.len();
     }
-    Ok(())
+    Ok(verified)
 }
 
 #[cfg(test)]
@@ -91,6 +101,26 @@ mod tests {
 
     use super::*;
     use crate::index::Layout;
+    #[test]
+    fn both_native_probes_run() {
+        assert_eq!(probe(), Ok(4), "expected two complete argument pairs");
+    }
+
+    #[rstest]
+    #[case::unix(vec![Argument::Unix(vec![0xfe])], Native::Unix(&[0xff]))]
+    #[case::windows(vec![Argument::Windows(vec![[0, 0xd9]])], Native::Windows(&[0xd800]))]
+    #[case::missing(vec![], Native::Unix(&[]))]
+    #[case::extra(vec![Argument::Unix(vec![]), Argument::Unix(vec![])], Native::Unix(&[]))]
+    #[case::unix_as_windows(vec![Argument::Windows(vec![])], Native::Unix(&[]))]
+    #[case::windows_as_unix(vec![Argument::Unix(vec![])], Native::Windows(&[]))]
+    fn reject_changed_evidence(#[case] stored: Vec<Argument>, #[case] original: Native<'_>) {
+        assert_eq!(
+            verify(&stored, &[original]),
+            Err("native evidence lost argument data"),
+            "accepted altered evidence {stored:?}"
+        );
+    }
+
     #[rstest]
     fn separate_native_input(
         #[values(
@@ -187,6 +217,8 @@ mod properties {
                 let windows = Argument::capture(&Native::Windows(&units));
                 prop_assert!(unix.preserves(&Native::Unix(&bytes)));
                 prop_assert!(windows.preserves(&Native::Windows(&units)));
+                prop_assert!(!unix.preserves(&Native::Windows(&units)));
+                prop_assert!(!windows.preserves(&Native::Unix(&bytes)));
                 prop_assert_eq!(unix, Argument::Unix(bytes));
                 let expected = units
                     .into_iter()

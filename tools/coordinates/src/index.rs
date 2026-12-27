@@ -3,7 +3,7 @@
 //! Consume text from validation and supply checked positions to provenance.
 use wide::u8x16;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Layout {
     Dense,
     Sparse,
