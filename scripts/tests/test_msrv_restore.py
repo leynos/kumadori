@@ -3,7 +3,8 @@
 When copying the committed ``Cargo.lock`` back fails, or its ``backup.txt``
 record cannot be written, the backup survives and the error names it; a
 generated or partial lockfile can remain. With none committed, an unremovable
-generated lockfile is named and no backup is claimed.
+generated lockfile is named and no backup is claimed. These are unit tests with
+injected seams; ``test_msrv_process.py`` runs the script as a process.
 """
 
 from __future__ import annotations
@@ -314,7 +315,7 @@ def test_moved_lockfile_restores_the_committed_lockfile(tmp_path: Path, scratch_
 
 @pytest.mark.parametrize(
     ("move", "error"),
-    [(interrupted_move, KeyboardInterrupt), (partial_move, OSError)],
+    [(interrupted_move, KeyboardInterrupt), (partial_move, msrv_check.SetupError)],
     ids=["interrupted-after-move", "failed-with-partial-backup"],
 )
 def test_a_move_that_does_not_complete_keeps_the_original_lockfile(

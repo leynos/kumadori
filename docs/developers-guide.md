@@ -71,27 +71,25 @@ built.
 `make msrv` runs `scripts/msrv_check.py`. It moves the pre-run `Cargo.lock`
 aside, resolves a new lockfile with Cargo's `rust-version`-aware fallback
 resolver (`CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback`), builds every
-target and feature with `--locked`, and attempts to restore the pre-run file
-byte for byte after every run, pass or fail. It reports success only when the
-file is restored and recorded. If the path is a directory, the copy fails or is
-interrupted, or `backup.txt` cannot be written, the script keeps the backup
-directory, names the retained path on standard error, and exits `3`, so the
-only copy of a local lockfile change is never lost; a generated or partial
-`Cargo.lock` can remain alongside it. A failed restore is reported over a
-record failure. A `SIGTERM` or `SIGKILL` that interrupts the copy cannot report
-exit `3` or name the backup; follow the
+target and feature with `--locked`, and restores the pre-run file byte for byte
+after every run, pass or fail; success requires restoration and record. If the
+path is a directory, the copy fails or is interrupted, or `backup.txt` cannot
+be written, the script keeps the backup, names the retained path on standard
+error, and exits `3`, so a local lockfile change is never lost; a generated or
+partial `Cargo.lock` can remain. A failed restore is reported over a record
+failure; an initial record failure is retried, restores, and exits `3`, while a
+setup failure before any lockfile change exits `5` naming the operation. A
+`SIGTERM` or `SIGKILL` during the copy cannot report exit `3`; follow the
 [recovery procedure](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md#idempotence-and-recovery).
-When no lockfile was committed and the generated one cannot be removed, the
-script names the file left behind and exits `3`; there is no backup to retain.
-A run holds an exclusive lock on the repository directory, so a concurrent run
-exits `4` before changing `Cargo.lock`; the kernel releases it on exit or kill.
-It empties `RUSTFLAGS` and drops `CARGO_ENCODED_RUSTFLAGS` and any compiler
-override, so inherited and nightly-only flags cannot reach the chosen compiler.
-The compiler is the declared `package.rust-version` when present (Kumadori
-declares `1.89`, the floor the fresh-consumer check uses), so the run builds on
-that stable compiler; with none declared, the script uses the channel pinned in
-`rust-toolchain.toml` and prints that it is running a fresh-resolution build on
-the pinned channel, not testing a declared minimum supported Rust version.
+With no committed lockfile and an unremovable generated one, the script names
+it and exits `3` with no backup. An exclusive repository lock makes a
+concurrent run exit `4` before changing `Cargo.lock`; the kernel releases it on
+exit or kill. It empties `RUSTFLAGS`, drops `CARGO_ENCODED_RUSTFLAGS` and
+compiler overrides, so inherited and nightly-only flags cannot reach the chosen
+compiler. The compiler is the declared `package.rust-version` when present
+(Kumadori declares `1.89`, the floor the fresh-consumer check uses), else the
+channel pinned in `rust-toolchain.toml`, reported as a fresh-resolution build
+on the pinned channel, not a declared minimum supported Rust version.
 
 `make msrv` needs the registry, so it is a separate non-required `msrv` CI job
 outside `make all`. `make test-scripts` runs the script's `pytest` suite

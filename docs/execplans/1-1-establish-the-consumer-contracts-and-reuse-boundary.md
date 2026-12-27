@@ -11,12 +11,13 @@ CodeRabbit ExecPlan completeness assessment findings, and the pre-merge Unit
 Architecture error and assessment follow-up findings are repaired; hosted CI
 runs 51902794908 on `864aa52`, 51921752842 on `2bd34be`, 51936000941 on
 `f64cf81`, 51939841307 on `a9d4a75`, 51942087425 on `cf5df10`, 51943998581 on
-`f200dfa`, 51946841791 on `2e66d80`, and 51972900473 on `5c840a3` passed
-`build-test`, `Fresh-resolution build`, and the hosted CodeScene check; the
-maintainer's instruction of 2026-12-26 accepted ADR 0001 (`D50`), the ADR reads
-`Accepted`, roadmap tasks 1.1.1 and 1.1.2 are ticked, and the recorded
-tolerance counts are code 9,612 net lines, 108 non-ExecPlan files,
-configuration 102 of 180, and documentation 800 of 800 with `src/` unchanged)
+`f200dfa`, 51946841791 on `2e66d80`, 51972900473 on `5c840a3`, and 51985276384
+on `b38ecd0` passed `build-test`, `Fresh-resolution build`, and the hosted
+CodeScene check; the maintainer's instruction of 2026-12-26 accepted ADR 0001
+(`D50`), the ADR reads `Accepted`, roadmap tasks 1.1.1 and 1.1.2 are ticked,
+and the recorded tolerance counts are code 10,292 net lines, 111 non-ExecPlan
+files, configuration 102 of 180, and documentation 800 of 800 with `src/`
+unchanged)
 
 Branch: `1-1-establish-the-consumer-contracts-and-reuse-boundary`
 
@@ -493,6 +494,27 @@ separately from passes.
   typed errors and restore outcomes, the guides and comments describe the
   record failure, and the plan records the Unit Architecture fix and counts.
   Full local gates pass on the repair head.
+- [x] (2026-12-27 03:00Z) CodeRabbit formal re-check follow-up and pre-merge
+  reconciliation on `b38ecd0` repaired (`D59`): `longest_eval_chain` strips a
+  `#` word comment and splits a line into command segments only at `;`, `&`, and
+  `|` outside quotes, so `eval` words inside comments or quoted arguments are
+  not counted; the weaker-input test adds the 95-byte quoted-argument and
+  comment controls. In `scripts/msrv_check.py`, setup failures (scratch
+  creation, repository open or lock, initial move) raise a typed `SetupError`
+  mapped by `run_check` to exit `5` with `Cargo.lock` untouched; an initial
+  `backup.txt` record failure is retried at cleanup, restores the lockfile, and
+  raises `RecordError` for exit `3`, with restore failure precedence;
+  `Collaborators` carries `move` and `open_directory` seams, with
+  `RestoreOptions` carrying the opener so `check_fresh_resolution` keeps four
+  arguments; the `Streams` alias remains. New `test_msrv_setup.py` and
+  `test_msrv_process.py` cover the in-process setup paths and the subprocess
+  exit codes 0, 1, 2, 3, and 4 with stub `rustup`/`cargo` and byte-for-byte
+  lockfile restoration; `test_check_boundary.py` runs
+  `scripts/check-boundary.sh` with a stub `CARGO_DENY` for accept, reject with
+  exit `2` and `error[banned]`, unexpected statuses, and a missing tool exiting
+  `1`; all are registered in `SCRIPT_TESTS`. Both guides document the setup exit
+  `5` and the initial record-failure retry, and users-guide migration step 7
+  names `make all`. Full local gates pass on the repair head.
 
 ## Surprises & discoveries
 
@@ -1056,6 +1078,12 @@ separately from passes.
   configuration 102 of 180, and documentation 800 of 800; `src/` is still
   unchanged. The code request rises to 9,612, the file request stays 108, and
   the documentation request returns to 800 of 800 without an exception.
+  Twenty-third addendum after the formal re-check follow-up and pre-merge
+  reconciliation repair (`D59`): the same counting commands give code 10,292
+  net lines, 111 non-ExecPlan files, configuration 102 of 180, and
+  documentation 800 of 800; `src/` is still unchanged. The code request rises
+  to 10,292, the file request rises to 111 for the three new process and setup
+  test modules, and the documentation request stays within 800.
 - D30. Decision (blocked state): leave ADR 0001 `Proposed`, leave roadmap
   task 1.1.2 unticked, and set this plan to `BLOCKED` pending the maintainer's
   acceptance instruction for `EP-M5`. Rationale: the constraint that the ADR
@@ -1566,6 +1594,50 @@ separately from passes.
   stays 108, and documentation stays within 800. Hosted run 51972900473 on
   `5c840a3` passed `build-test`, `Fresh-resolution build`, and the hosted
   CodeScene check. Date/Author: 2026-12-26, implementing agent.
+- D59. Decision (CodeRabbit formal re-check follow-up, assessment, and pre-merge
+  reconciliation on `b38ecd0`): address re-check 8108155721, assessment
+  8108187472, reconciliation 8108240888, and the fresh pre-merge summary
+  8041917096. (1) In `tests/corpus_contract/corpus_preconditions.rs`,
+  `uncommented` strips a `#` comment that starts a word outside quotes and
+  `unquoted_segments` splits a line at `;`, `&`, and `|` only when outside
+  single or double quotes, using the existing `next_quote_state`;
+  `longest_eval_chain` counts only leading `eval` words of each segment, so
+  `eval` words in a comment or a quoted argument to another command are not
+  counted. The weaker-input test adds the 95-byte
+  `format!("echo ';{}x'\n", "eval ".repeat(EVAL_LIMIT + 1))` quoted-argument and
+  `format!("#; {}printf\n", "eval ".repeat(EVAL_LIMIT + 1))` comment controls
+  with a byte-length assertion, and
+  `each_precondition_rejects_content_that_lacks_it` asserts the control count
+  before zipping. (2) In `scripts/msrv_check.py`, `SetupError` types setup
+  failures before the lockfile changes: scratch creation (`mkdtemp`), `os.open`
+  or `flock` on the repository (distinct from the non-blocking
+  `RepoBusyError`), and the initial `move`; `run_check` maps `SetupError` to
+  exit `5`, naming the operation and path, with `Cargo.lock` untouched, and
+  documents exits 0 to 5. `tempfile.mkdtemp` precedes any lockfile change and
+  `moved_lockfile` documents it; `Collaborators` gains `move` and
+  `open_directory` seams passed through `RestoreOptions` and
+  `check_fresh_resolution`; the move failure test expects `SetupError`. An
+  initial `record_backup` failure aborts the run into the settlement cleanup,
+  which retries the record, restores the lockfile, and raises the saved
+  `RecordError` for exit `3` unless a `RestoreError` takes precedence, so a
+  successful retry still reports the initial failure without escaping
+  `run_check`. (3) New `scripts/tests/test_msrv_setup.py` and
+  `scripts/tests/test_msrv_process.py` cover in-process setup and record seams
+  and subprocess runs of `scripts/msrv_check.py` with stub `rustup`/`cargo` for
+  exits 0, 1, 2, 3, and 4 and byte-for-byte lockfile restoration; new
+  `scripts/tests/test_check_boundary.py` runs `scripts/check-boundary.sh` with
+  a stub `CARGO_DENY` for accept, reject with exit `2` and `error[banned]`,
+  unexpected statuses, and a missing tool exiting `1`; all three are registered
+  in `SCRIPT_TESTS`, and `test_msrv_check.py` and `test_msrv_restore.py` are
+  noted as unit tests with injected seams. (4) `docs/users-guide.md` and
+  `docs/developers-guide.md` document the setup exit `5` and the initial
+  record-failure retry, and migration step 7 names `make all` (`uv` and
+  `cargo-deny` required). The twenty-third D29 addendum records code 10,292 net
+  lines, 111 non-ExecPlan files, configuration 102 of 180, and documentation
+  800 of 800 with `src/` unchanged; the code tolerance extends to 10,292, the
+  file request rises to 111, and documentation stays within 800. Hosted run
+  51985276384 on `b38ecd0` passed `build-test`, `Fresh-resolution build`, and
+  the hosted CodeScene check. Date/Author: 2026-12-27, implementing agent.
 
 ## Outcomes & retrospective
 
@@ -1583,20 +1655,22 @@ reference, and Q4 cite the accepted boundary while leaving GAP1, GAP6, and Q4
 open on the format. `make all`, `make audit`, `make msrv`, `make markdownlint`,
 `make nixie`, and hosted CI runs 51902794908 on `864aa52`, 51921752842 on
 `2bd34be`, 51936000941 on `f64cf81`, 51939841307 on `a9d4a75`, 51942087425 on
-`cf5df10`, 51943998581 on `f200dfa`, 51946841791 on `2e66d80`, and 51972900473
-on `5c840a3` pass; earlier hosted runs 51690323513 on `2ecdf7b`, 51693272573 on
-`a8b138d`, 51708906097 on `ef56c80`, and the CodeScene repair checks passed too
-(`D32`). The `User-Facing Documentation` pre-merge warning is repaired in
-`D33`. The tolerance exposures are recorded in `D21`, `D22`, `D29`, `D32`, and
-`D33`, settled in `D51`, extended in `D52` to code 9,328 net lines and 108
-non-ExecPlan files, extended in `D53` to code 9,409 net lines and 108
-non-ExecPlan files, extended in `D54` to code 9,465 net lines, 108 non-ExecPlan
-files, and documentation 804 (extending the 800-line budget by 4), brought back
-within the budget at documentation 800 of 800 by `D55`, with the `proptest`
-explanation restored within that budget by `D56`, extended in `D57` to code
-9,602 net lines, 108 non-ExecPlan files, and documentation 798 of 800,
-configuration 102 of 180, and extended in `D58` to code 9,612 net lines, 108
-non-ExecPlan files, and documentation 800 of 800, configuration 102 of 180, and
+`cf5df10`, 51943998581 on `f200dfa`, 51946841791 on `2e66d80`, 51972900473 on
+`5c840a3`, and 51985276384 on `b38ecd0` pass; earlier hosted runs 51690323513 on
+`2ecdf7b`, 51693272573 on `a8b138d`, 51708906097 on `ef56c80`, and the
+CodeScene repair checks passed too (`D32`). The `User-Facing Documentation`
+pre-merge warning is repaired in `D33`. The tolerance exposures are recorded in
+`D21`, `D22`, `D29`, `D32`, and `D33`, settled in `D51`, extended in `D52` to
+code 9,328 net lines and 108 non-ExecPlan files, extended in `D53` to code
+9,409 net lines and 108 non-ExecPlan files, extended in `D54` to code 9,465 net
+lines, 108 non-ExecPlan files, and documentation 804 (extending the 800-line
+budget by 4), brought back within the budget at documentation 800 of 800 by
+`D55`, with the `proptest` explanation restored within that budget by `D56`,
+extended in `D57` to code 9,602 net lines, 108 non-ExecPlan files, and
+documentation 798 of 800, configuration 102 of 180, extended in `D58` to code
+9,612 net lines, 108 non-ExecPlan files, and documentation 800 of 800,
+configuration 102 of 180, and extended in `D59` to code 10,292 net lines, 111
+non-ExecPlan files, documentation 800 of 800, configuration 102 of 180, and
 `src/` unchanged. No discovery contradicts `docs/terms-of-reference.md`,
 `docs/kumadori-design.md`, or the ADR; each correction to a planning-time
 assumption and each gate surprise is recorded in `Surprises & discoveries`.
@@ -1869,7 +1943,9 @@ _Table 4: The provisional closed set of observation kinds (decision D4)._
   it used and whether a `rust-version` was declared, and leaves the committed
   `Cargo.lock` byte-identical whether the build passes, fails, or the resolver
   fails; a concurrent run for the same repository is refused with exit `4`
-  before it changes `Cargo.lock` (`D45`). Establishes `REQ-RESOLVE`.
+  before it changes `Cargo.lock` (`D45`), and a setup failure before any
+  lockfile change exits `5` naming the operation (`D59`). Establishes
+  `REQ-RESOLVE`.
 - `L-1` (fault detection is exact): for a manifest admissible by construction,
   validation returns `Ok`. For each mutation class, validation of the mutated
   manifest returns exactly the fault set the generator predicted for that
@@ -2593,8 +2669,10 @@ The maintainer settled these on 2026-12-24 and 2026-12-26. Each is recorded in
    Architecture repair (`D54`), with documentation 804 at `D54`, 800 of 800 from
    `D55` onward, the `proptest` explanation restored within that budget by
    `D56`, code 9,602 with documentation 798 of 800 after the formal review
-   repair (`D57`), and code 9,612 with documentation 800 of 800 after the
-   formal re-check and pre-merge Unit Architecture repair (`D58`).
+   repair (`D57`), code 9,612 with documentation 800 of 800 after the formal
+   re-check and pre-merge Unit Architecture repair (`D58`), and code 10,292 and
+   111 files with documentation 800 of 800 after the formal re-check follow-up
+   and pre-merge reconciliation repair (`D59`).
 
 The maintainer alone must still decide or do the following.
 
@@ -2637,7 +2715,11 @@ exits `3` with no backup. A run holds an exclusive advisory lock on the
 repository directory for the whole move-resolve-build-restore sequence (`D45`),
 so a concurrent run for the same repository is refused with exit `4` before it
 checks or changes `Cargo.lock`, and the kernel releases the lock when the
-holder exits or is killed. Recovery depends on when the interruption happens.
+holder exits or is killed. A setup failure before any lockfile change — scratch
+creation, repository open or lock, or the initial move — exits `5` naming the
+operation and path and leaves `Cargo.lock` untouched (`D59`); an initial
+`record_backup` failure is retried at cleanup, restores, and exits `3`.
+Recovery depends on when the interruption happens.
 
 - A `KeyboardInterrupt` raised after the move, during setup or in the build
   runner before restoration starts, is followed by a normal restore: the
@@ -3010,5 +3092,14 @@ promotion under the abstraction policy, recorded in `docs/developers-guide.md`.
   `compiler_report` extracts the compiler wording from `run_check`. The guides,
   comments, and restore tests describe and inject the record failure. The
   twenty-second D29 addendum records code 9,612 net lines, 108 non-ExecPlan
+  files, configuration 102 of 180, and documentation 800 of 800. No
+  requirement, milestone, or milestone order changed.
+- 2026-12-27: Repaired the CodeRabbit formal re-check follow-up and pre-merge
+  reconciliation on `b38ecd0` (`D59`). The `eval` chain strips word comments
+  and splits a line only outside quotes, with quoted-argument and comment
+  controls; `scripts/msrv_check.py` maps setup failures to exit `5` with a typed
+  `SetupError` and retries an initial record failure after restoring; new
+  process-level tests cover the MSRV exit codes and `check-boundary.sh`. The
+  twenty-third D29 addendum records code 10,292 net lines, 111 non-ExecPlan
   files, configuration 102 of 180, and documentation 800 of 800. No
   requirement, milestone, or milestone order changed.

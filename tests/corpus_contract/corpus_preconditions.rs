@@ -30,8 +30,12 @@ fn has_eval_nesting_at_limit(source: Source<'_>) -> bool {
 }
 
 /// The longest chain of `eval` words beginning a command segment on `line`.
+///
+/// A `#` that starts a word begins a comment, and `;`, `&`, and `|` separate
+/// commands only outside quotes, so quoted text and comments are not chains.
 fn longest_eval_chain(line: &str) -> usize {
-    line.split([';', '&', '|'])
+    unquoted_segments(uncommented(line))
+        .into_iter()
         .map(|segment| {
             segment
                 .split_whitespace()
@@ -40,6 +44,47 @@ fn longest_eval_chain(line: &str) -> usize {
         })
         .max()
         .unwrap_or(0)
+}
+
+/// `line` without a `#` comment that starts a word outside quotes.
+fn uncommented(line: &str) -> &str {
+    let mut quote: Option<char> = None;
+    let mut at_word_start = true;
+    for (index, ch) in line.char_indices() {
+        if starts_comment(quote, at_word_start, ch) {
+            return line.get(..index).unwrap_or("");
+        }
+        at_word_start = begins_word(quote, ch);
+        quote = next_quote_state(quote, ch);
+    }
+    line
+}
+
+/// Whether `ch` opens a `#` comment outside quotes at a word boundary.
+fn starts_comment(quote: Option<char>, at_word_start: bool, ch: char) -> bool {
+    quote.is_none() && at_word_start && ch == '#'
+}
+
+/// Whether the next character after `ch` starts a word outside quotes.
+fn begins_word(quote: Option<char>, ch: char) -> bool {
+    quote.is_none() && (ch.is_whitespace() || matches!(ch, ';' | '&' | '|'))
+}
+
+/// The parts of `line` separated by `;`, `&`, and `|` outside quotes.
+fn unquoted_segments(line: &str) -> Vec<&str> {
+    let mut segments = Vec::new();
+    let mut quote: Option<char> = None;
+    let mut start = 0;
+    for (index, ch) in line.char_indices() {
+        if quote.is_none() && matches!(ch, ';' | '&' | '|') {
+            segments.extend(line.get(start..index));
+            start = index + ch.len_utf8();
+        } else {
+            quote = next_quote_state(quote, ch);
+        }
+    }
+    segments.push(line.get(start..).unwrap_or(""));
+    segments
 }
 
 /// Whether the source contains an `exit` with a non-zero status.
@@ -262,6 +307,11 @@ fn the_committed_inputs_hold_their_stated_preconditions() -> Result<(), String> 
 
 #[test]
 fn each_precondition_rejects_content_that_lacks_it() {
+    assert_eq!(
+        preconditions().count(),
+        WITHOUT_CONDITION.len(),
+        "every precondition must have exactly one negative control"
+    );
     for (precondition, without) in preconditions().zip(WITHOUT_CONDITION) {
         assert!(
             !(precondition.holds)(Source(without)),
@@ -282,6 +332,21 @@ fn weaker_inputs_do_not_satisfy_the_preconditions() {
     assert!(
         !has_eval_nesting_at_limit(Source(&eval_arguments)),
         "eval words passed as arguments to another command must not count as a chain"
+    );
+    let quoted_eval_arguments = format!("echo ';{}x'\n", "eval ".repeat(EVAL_LIMIT + 1));
+    let commented_evals = format!("#; {}printf\n", "eval ".repeat(EVAL_LIMIT + 1));
+    assert_eq!(
+        (quoted_eval_arguments.len(), commented_evals.len()),
+        (95, 95),
+        "both weaker 17-`eval` controls must keep the fixture's 95-byte length"
+    );
+    assert!(
+        !has_eval_nesting_at_limit(Source(&quoted_eval_arguments)),
+        "eval words inside a quoted argument must not count as a chain"
+    );
+    assert!(
+        !has_eval_nesting_at_limit(Source(&commented_evals)),
+        "eval words inside a comment must not count as a chain"
     );
     assert!(
         !has_failing_entry(Source("exit 00\n")),

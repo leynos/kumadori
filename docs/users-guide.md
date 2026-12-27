@@ -110,17 +110,18 @@ warnings denied. A warning from normal tests, the documentation build, or a
 doctest therefore fails the command.
 
 `Cargo.lock` is tracked, so local gates and CI resolve the same dependencies.
-`make msrv` never commits its fresh resolution: it attempts to restore the
-pre-run `Cargo.lock` after every run, pass or fail. If restoration fails or is
-interrupted, or writing the backup's `backup.txt` record fails, it leaves the
-pre-run bytes in a retained backup directory, names it, and exits `3`; a
-generated or partial `Cargo.lock` can remain, so recover from the named backup.
-A `SIGTERM` or `SIGKILL` that interrupts the copy cannot report exit `3` or
-name the backup; follow the
+`make msrv` never commits its fresh resolution: it restores the pre-run
+`Cargo.lock` after every run, pass or fail. If restoration fails or is
+interrupted, or a `backup.txt` record fails, it leaves the pre-run bytes in a
+retained backup directory, names it, and exits `3`; a partial `Cargo.lock` can
+remain, so recover from the named backup. An initial record failure is retried,
+restores, and exits `3`; a setup failure before any lockfile change exits `5`. A
+`SIGTERM` or `SIGKILL` during the copy cannot report exit `3` or name the
+backup; follow the
 [recovery procedure](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md#idempotence-and-recovery).
 If no lockfile was committed and the generated one cannot be removed, the
-error names it and exits `3`; there is no backup. A second `make msrv` on the
-same repository exits `4` without changing `Cargo.lock` (exclusive lock).
+error names it and exits `3` with no backup. A second `make msrv` exits `4`
+without changing `Cargo.lock`.
 
 ### Migrate an existing project
 
@@ -140,7 +141,7 @@ same repository exits `4` without changing `Cargo.lock` (exclusive lock).
    boundary and the `assert_cmd` child-process exception.
 6. Add diagnostic messages to assertions and crate/module/public-item
    documentation where the denied lints require it.
-7. Run `make check-fmt`, `make lint`, `make typecheck`, and `make test`. Fix
+7. Run `make typecheck` and `make all` (`uv` and `cargo-deny` required); fix
    every warning rather than suppressing or downgrading it.
 
 ## Makefile targets
@@ -186,9 +187,10 @@ The generated `Makefile` exposes these public targets:
   the copy cannot report exit `3` or name the backup; see the
   [recovery procedure](execplans/1-1-establish-the-consumer-contracts-and-reuse-boundary.md#idempotence-and-recovery).
   If no lockfile was committed and the generated one cannot be removed, the
-  error names it and exits `3` with no backup. A concurrent run exits `4`
-  before changing `Cargo.lock`. It needs the registry, so it runs in the
-  non-required `msrv` CI job (`Fresh-resolution build`), not `make all`.
+  error names it and exits `3` with no backup. A setup failure before any
+  lockfile change exits `5`; a concurrent run exits `4`. It needs the registry,
+  so it runs in the non-required `Fresh-resolution build` CI job, not
+  `make all`.
 - `make install-build-tools` installs the pinned `mold` release, verified
   against `tools/mold/SHA256SUMS`, and the pinned toolchain.
 - `make check-build-tools`, `make check-rust-toolchain`, and

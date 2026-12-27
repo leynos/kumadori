@@ -4,7 +4,8 @@ The check resolves a lockfile without the committed one and builds against it
 with the declared ``rust-version`` or, when none is declared, the channel in
 ``rust-toolchain.toml``. These tests hold the order of its steps, that the
 committed lockfile is restored after every run, that the chosen compiler is
-reported, and that ``make msrv`` and the ``msrv`` CI job keep running it.
+reported, and that ``make msrv`` and the ``msrv`` CI job keep running it. Unit
+tests with injected seams; ``test_msrv_process.py`` runs the script as a process.
 """
 
 from __future__ import annotations

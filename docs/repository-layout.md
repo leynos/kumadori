@@ -50,7 +50,7 @@ compact and omits build output such as `target/`.
 │   ├── install-build-tools.sh
 │   ├── msrv_check.py
 │   └── tests/
-│       └── test_msrv_check.py
+│       └── test_{check_boundary,msrv_*}.py
 ├── src/
 │   └── lib.rs
 ├── tests/
@@ -152,8 +152,8 @@ _Table 1: Annotated repository tree, omitting build output and untracked files._
 - `scripts/`: Holds the build-tool installer, the read-only checker shared by
   the Make targets, `check-boundary.sh` behind `make check-boundary`, and
   `msrv_check.py`, the fresh-resolution check behind `make msrv`.
-- `scripts/tests/`: Holds the `pytest` suite for `msrv_check.py`, run by
-  `make test-scripts`.
+- `scripts/tests/`: Holds the `pytest` suites for `msrv_check.py` and
+  `check-boundary.sh`, with stub-command process tests; `make test-scripts`.
 - `tests/`: Holds integration and behavioural tests that exercise public
   behaviour.
 - `tests/boundary-controls/`: Minimal control crates, each sharing one empty
