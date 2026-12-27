@@ -96,7 +96,11 @@ generated wrapper has its own origin. A neutral marker and an emitted
 replacement relate to the whole authored occurrence. Interior offsets cannot be
 interpolated across changed lengths. Each repeated fixture marker has its own
 ordinal and authored extent. The test rejects duplicate or swapped ordinals and
-an incorrect extent. Production occurrence issuance remains a V1 obligation.
+an incorrect extent. The
+[composition tests](../tools/coordinates/src/provenance/analysis_tests.rs)
+break each stage map separately. An extra closing operator makes the emitted
+fixture fail syntax while the neutral text parses. Production occurrence
+issuance remains a V1 obligation.
 
 The compile-time check uses `static_assertions` 1.1.0 to require pairwise
 distinct byte, scalar, and UTF-16 types. Aliasing two units fails compilation
@@ -182,15 +186,15 @@ exists. These data cannot establish consumer-wide speedups.
 The [raw results](../tools/coordinates/results.csv) contain seven repetitions
 of 132 configurations in shuffled order (seed 23). Measurements used release
 Rust 1.93.0 on Linux x86-64, AMD Ryzen 9 3900, logical CPU 0, with shared host
-one-minute load averages of 16 at the start and 20 at the end. The locked
+one-minute load averages of 28 at the start and 27 at the end. The locked
 experimental binary also passed a compile check with Netsuke's
-`nightly-2026-11-10`. Diapason's 1.93.0 ran 87 Rust tests on Linux. Five Python
+`nightly-2026-11-10`. Diapason's 1.93.0 ran 94 Rust tests on Linux. Five Python
 tests covered the driver. These checks cover the candidate feature set on the
 two compilers. Full consumer dependency graphs, native Windows execution,
 AArch64, and Apple hardware remain unmeasured.
 
 The tracked CSV has 924 data rows. Its SHA-256 digest is
-`39812a88f83cf5b14adf044531666fa14d4bffb446c9b62fd7d7f04208be7f2e`. From the
+`0c19a24ea75ed3d9d2f720d650cd68bd390f7505fad839789a112f1fb61f122c`. From the
 repository root, `git show HEAD:tools/coordinates/results.csv` retrieves the
 original export even when a review tool filters CSV diffs. Group by case,
 phase, backend, and layout, then take the median of the seven `warm_ns` values
@@ -200,50 +204,51 @@ Warm medians across processes are in microseconds per operation. The first
 three totals use sparse checkpoints. The final three change only the layout
 with standard validation. Invalid input stops before mapping or parsing.
 
-| Case     | Parse  | Standard | Compat | Rogue | Dense  | ASCII | Vector |
-| -------- | -----: | -------: | -----: | ----: | -----: | ----: | -----: |
-| Short    | 4.47   | 6.40     | 5.87   | 6.91  | 4.31   | 5.29  | 4.66   |
-| Nested   | 4.18   | 5.58     | 5.65   | 4.71  | 4.64   | 4.10  | 5.27   |
-| Recipe   | 9.76   | 11.86    | 11.04  | 11.65 | 9.49   | 7.82  | 11.29  |
-| Composed | 10.35  | 21.97    | 21.89  | 22.14 | 19.96  | 16.02 | 18.47  |
-| Unicode  | 106.38 | 100.65   | 90.50  | 87.14 | 114.26 | 94.31 | 85.15  |
-| Large    | 5216   | 6116     | 8008   | 6139  | 6552   | 4527  | 6865   |
-| Syntax   | 1.20   | 1.22     | 1.44   | 1.44  | 1.66   | 1.39  | 1.27   |
-| Invalid  | —      | 0.022    | 0.023  | 0.042 | —      | —     | —      |
+| Case     | Parse | Standard | Compat | Rogue | Dense | ASCII | Vector |
+| -------- | ----: | -------: | -----: | ----: | ----: | ----: | -----: |
+| Short    | 4.17  | 5.74     | 5.11   | 4.84  | 4.67  | 4.86  | 5.45   |
+| Nested   | 3.44  | 4.09     | 4.37   | 4.75  | 4.51  | 4.37  | 3.92   |
+| Recipe   | 8.48  | 9.34     | 10.27  | 9.89  | 8.84  | 8.60  | 8.99   |
+| Composed | 9.01  | 20.27    | 20.76  | 24.29 | 15.37 | 18.31 | 17.95  |
+| Unicode  | 74.77 | 96.07    | 87.61  | 88.26 | 99.76 | 97.84 | 82.76  |
+| Large    | 4931  | 7363     | 5878   | 6374  | 4856  | 4950  | 5377   |
+| Syntax   | 0.94  | 1.20     | 1.10   | 1.23  | 1.59  | 1.28  | 1.11   |
+| Invalid  | —     | 0.017    | 0.024  | 0.033 | —     | —     | —      |
 
 - **Retain standard validation.** All three agreed on the deterministic
   byte corpus, including overlong, surrogate, out-of-range, and truncated
   sequences across vector boundaries. All borrowed valid inputs and made zero
   measured allocations during validation.
 - **Defer Rogue Unit.** On 5,200 Unicode-heavy bytes it cut validation
-  from 5.233 to 0.314 microseconds. The combined ranges overlapped (81–113
-  versus 72–120 microseconds). On the ordinary recipe it took 25.23 nanoseconds
-  against 16.09 for standard validation. The extra unsafe implementation and
+  from 2.935 to 0.304 microseconds. The combined ranges overlapped (83–121
+  versus 83–117 microseconds). On the ordinary recipe it took 21.55 nanoseconds
+  against 13.61 for standard validation. The extra unsafe implementation and
   dispatch surface lack a demonstrated consumer payoff.
-- **Defer simdutf8 compat independently.** Unicode validation took 0.363
-  microseconds, but the recipe took 26.94 nanoseconds, and combined results
+- **Defer simdutf8 compat independently.** Unicode validation took 0.377
+  microseconds, but the recipe took 25.47 nanoseconds, and combined results
   showed no consistent advantage. On large ASCII input even eliminating the
-  standard check (1.16 microseconds) cannot explain millisecond-scale variation
+  standard check (1.02 microseconds) cannot explain millisecond-scale variation
   in totals. Treat those differences as noise for backend selection.
 - **Keep scalar sparse checkpoints as the starting point** where conversion
   is actually needed. Brush byte spans can use checked string slicing directly.
   **Defer dense indexing** to a measured high-lookup workload. On 38,912 bytes
-  the dense median was 6.55 versus 6.12 milliseconds, reaching 153 versus 164
+  the dense median was 4.86 versus 7.36 milliseconds, reaching 206 versus 136
   operations per second. Dense retained 1,572,864 versus 24,576 bytes. Median
-  peak resident memory rose from 5,452 to 7,020 KiB. Median first calls were
-  9.51 versus 7.41 milliseconds. The three-position lookup alone favoured
-  sparse (298 versus 468 nanoseconds) because all three positions hit
+  peak resident memory rose from 5,448 to 6,960 KiB. Median first calls were
+  6.97 versus 9.18 milliseconds. The three-position lookup alone favoured
+  sparse (274 versus 417 nanoseconds) because all three positions hit
   checkpoints. The combined path visits every token endpoint. For the recipe,
-  dense lookup took 238 versus 1,125 nanoseconds but retained 3,072 versus 96
+  dense lookup took 195 versus 947 nanoseconds but retained 3,072 versus 96
   bytes.
 - **Prefer the safe ASCII shortcut if conversion is frequent.** It cut
-  large construction from 150.33 to 13.97 microseconds and recipe lookup to 344
-  nanoseconds. Short and large total ranges overlapped. Keep this optional
-  until real consumers need these conversions.
+  large construction from 119.99 to 9.38 microseconds and recipe lookup to 365
+  nanoseconds. Large totals fell from 6.00–8.35 to 4.50–5.93 milliseconds.
+  Short and recipe ranges overlapped. Keep this optional until real consumers
+  need these conversions.
 - **Defer explicit vector classification.** Counting mixed blocks cut
-  Unicode construction from 12.66 to 4.02 microseconds and lookup from 1,890 to
-  689 nanoseconds. The combined ranges overlapped (81–113 versus 68–117
-  microseconds). On large ASCII input construction took 19.40 microseconds,
+  Unicode construction from 9.80 to 3.52 microseconds and lookup from 1,462 to
+  526 nanoseconds. The combined ranges overlapped (83–121 versus 77–86
+  microseconds). On large ASCII input construction took 17.35 microseconds,
   slower than the safe ASCII shortcut. The measured benefit does not justify
   another dependency or a custom unsafe kernel.
 

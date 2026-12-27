@@ -158,9 +158,23 @@ pub(super) fn analyse(text: &str, layout: Layout) -> crate::Probe<crate::Outcome
     let source = Document(AUTHORED, Index::build(text, layout));
     let analysis = compose(text, Stage::Analysis, "neutral");
     let emitted = compose(text, Stage::Emitted, "café😀");
-    let checked = checked_view(&source, &analysis, "neutral", layout)?;
-    let _emitted = checked_view(&source, &emitted, "café😀", layout)?;
-    crate::parse(&analysis.text, Some(&checked.1))
+    analyse_views(&source, &analysis, (&emitted, "café😀"), layout)
+}
+
+/// Both relations must hold, even though only the neutral text supplies syntax.
+fn analyse_views(
+    source: &Document<'_>,
+    analysis: &View,
+    (emitted, replacement): (&View, &str),
+    layout: Layout,
+) -> crate::Probe<crate::Outcome> {
+    let expected = |stage| Id { stage, ..source.0 };
+    if analysis.id != expected(Stage::Analysis) || emitted.id != expected(Stage::Emitted) {
+        return Err("invalid stage relation");
+    }
+    let checked = checked_view(source, analysis, "neutral", layout)?;
+    let _emitted = checked_view(source, emitted, replacement, layout)?;
+    crate::parse(checked.1.text(), Some(&checked.1))
 }
 
 fn checked_view<'a>(
@@ -232,24 +246,8 @@ mod tests {
         assert!(!valid(&view), "wrong authored extent accepted");
     }
 
-    /// The probe supports whole-region relations only.
-    fn trace<'a>(
-        source: &Document<'_>,
-        dest: &Document<'_>,
-        regions: &'a [Region],
-        query: &Span,
-    ) -> Option<&'a Origin> {
-        if !valid_coverage(source, dest, regions) {
-            return None;
-        }
-        regions
-            .iter()
-            .find(|region| &region.0 == query)
-            .map(|region| &region.1)
-    }
-
     #[rstest::rstest]
-    fn trace_helper_stage_relations(
+    fn stage_coverage(
         #[values(Layout::Dense, Layout::Sparse, Layout::Ascii, Layout::Vector)] layout: Layout,
     ) {
         let authored = Id {
@@ -271,14 +269,10 @@ mod tests {
                 ),
                 Region(Span(id, tail..text.len()), Origin::Wrapper),
             ];
-            let lookup = |q: &Span| trace(&source, &dest, &regions, q);
-            for Region(output, origin) in &regions {
-                assert_eq!(
-                    lookup(output),
-                    Some(origin),
-                    "lost provenance for {output:?}"
-                );
-            }
+            assert!(
+                valid_coverage(&source, &dest, &regions),
+                "complete {stage:?} relation must cover both documents"
+            );
             for bad in [
                 Span(authored, 1..3),
                 Span(Id { document: 41, ..id }, 1..3),
@@ -287,14 +281,20 @@ mod tests {
                 Span(id, 3..3),
                 Span(id, 1..tail),
             ] {
-                assert!(lookup(&bad).is_none(), "accepted unsupported query {bad:?}");
+                let mut damaged = regions.clone();
+                damaged[1].0 = bad;
+                assert!(
+                    !valid_coverage(&source, &dest, &damaged),
+                    "accepted invalid destination {:?}",
+                    damaged[1].0
+                );
             }
             reject_broken_maps(&source, &dest, regions);
         }
     }
 
     fn reject_broken_maps(source: &Document<'_>, dest: &Document<'_>, regions: [Region; 4]) {
-        let rejects = |bad: &[Region]| trace(source, dest, bad, &regions[2].0).is_none();
+        let rejects = |bad: &[Region]| !valid_coverage(source, dest, bad);
         let mut bad = regions.clone();
         bad.swap(1, 2);
         assert!(rejects(&bad), "unordered regions accepted");
@@ -356,3 +356,6 @@ mod properties {
             .expect("complete ordered relations must reject coverage and ordinal defects");
     }
 }
+
+#[cfg(test)]
+mod analysis_tests;

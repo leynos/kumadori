@@ -125,7 +125,7 @@ fn reject_seeded_scalar_as_byte(
 }
 
 #[test]
-fn brush_requires_trailing_input() {
+fn checked_parser_rejects_trailing_operator() {
     let options = brush_parser::ParserOptions::default();
     let source = "printf é\ntrue\n";
     let tokens = brush_parser::uncached_tokenize_str(source, &options.tokenizer_options())
@@ -144,13 +144,18 @@ fn brush_requires_trailing_input() {
             "incorrect extent for {token:?}"
         );
     }
-    let invalid =
-        brush_parser::uncached_tokenize_str("printf é\ntrue )", &options.tokenizer_options())
-            .expect("lexable suffix");
-    assert!(
-        brush_parser::parse_tokens(&invalid, &options).is_err(),
-        "accepted unconsumed operator"
-    );
+    let invalid = "printf é\ntrue )";
+    for (input, expected) in [
+        (source, crate::Outcome::Parsed),
+        (invalid, crate::Outcome::Syntax),
+    ] {
+        let map = Index::build(input, Layout::Sparse);
+        assert_eq!(
+            crate::parse(input, Some(&map)),
+            Ok(expected),
+            "checked parser must account for the entire input {input:?}"
+        );
+    }
 }
 
 #[test]

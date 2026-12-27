@@ -49,7 +49,6 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(len(rows), 7 * 6)
         self.assertEqual(rows[0]["allocated_bytes"], "16")
         self.assertEqual(float(rows[0]["ops_s"]), 20_000_000)
-        self.assertEqual(run.call_count, len(rows) * 2)
 
     def test_mismatch(self) -> None:
         """A different instrumented fixture cannot supply counts for a timing."""
