@@ -1,0 +1,1 @@
+# Seeds for the mutation properties in tests/corpus_contract/mutation_property.rs.

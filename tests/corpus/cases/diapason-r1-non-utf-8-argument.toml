@@ -1,0 +1,11 @@
+[[argument]]
+encoding = "utf-8"
+value = "printf"
+
+[[argument]]
+encoding = "utf-8"
+value = "%s"
+
+[[argument]]
+encoding = "hex"
+value = "fffe"

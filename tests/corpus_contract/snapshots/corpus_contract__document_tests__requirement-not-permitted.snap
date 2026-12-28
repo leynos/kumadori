@@ -1,0 +1,5 @@
+---
+source: tests/corpus_contract/document_tests.rs
+expression: rendered
+---
+requirement-not-permitted: case netsuke-R1: requirement R2 is not permitted for observation kind source-bytes-preserved

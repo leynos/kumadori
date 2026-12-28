@@ -234,10 +234,10 @@ cloned only on insertion, and error context is built lazily. See
 - Verify new borrow-sensitive code with the project toolchain and classify it
   against plain NLL (`-Zpolonius=off`) as described in `docs/polonius.md`.
 
-- Run `make check-fmt`, `make lint`, `make test`, `make test-ui`, and
-  `make test-workflow-contracts` before committing. These targets wrap the
-  following commands, so contributors understand the exact behaviour and policy
-  enforced:
+- Run `make check-fmt`, `make lint`, `make test`, `make test-ui`,
+  `make test-workflow-contracts`, and `make check-boundary` before committing.
+  These targets wrap the following commands, so contributors understand the
+  exact behaviour and policy enforced:
   - `make check-fmt` executes:
 
     ```sh
@@ -303,6 +303,12 @@ cloned only on insertion, and error context is built lazily. See
     serialization.
   - `make test-workflow-contracts` runs the pinned shared CV-005 checker over
     the repository using the selection in `.github/cv005.toml`.
+  - `make check-boundary` runs `scripts/check-boundary.sh`, which invokes
+    `cargo deny --offline check bans` over the repository and the control
+    crates in `tests/boundary-controls/` with `deny.toml`: the repository and
+    the development-only control are accepted, and the direct, transitive, and
+    optional-feature controls must exit 2 with `error[banned]` naming
+    `regorus`. `make all` includes it.
 - Clippy warnings MUST be disallowed.
 - Fix any warnings emitted during tests in the code itself rather than
   silencing them.

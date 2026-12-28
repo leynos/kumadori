@@ -1,0 +1,5 @@
+---
+source: tests/corpus_contract/document_tests.rs
+expression: rendered
+---
+unknown-baseline: case netsuke-R1: baseline `no-such-baseline` does not exist

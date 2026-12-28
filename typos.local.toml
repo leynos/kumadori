@@ -18,4 +18,10 @@ ignore = [
 ]
 
 [files]
-exclude = []
+# Corpus inputs are byte-exact fixtures: a deliberate misspelling or non-word
+# byte sequence is data, not prose. Insta snapshots are rendered reports whose
+# content is checked by the tests, not by the spelling gate.
+exclude = [
+  "tests/corpus/cases/**",
+  "tests/**/snapshots/**",
+]

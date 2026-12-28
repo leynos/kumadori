@@ -1,0 +1,5 @@
+---
+source: tests/corpus_contract/document_tests.rs
+expression: rendered
+---
+case-and-waiver: corpus: netsuke R1 has both a case and a waiver
