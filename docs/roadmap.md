@@ -80,6 +80,10 @@ smallest practical library boundary. See [design](kumadori-design.md) §§3, 4,
     unsupported combinations remain explicit adoption blockers.
 - [ ] 1.2.2. Implement distinct source stages and checked coordinate mappings.
   - Requires 1.2.1. See [design](kumadori-design.md) §§4 and 11 (V1).
+  - Recheck the selected parser version against the
+    [source qualification](coordinate-qualification.md) witnesses. Measure
+    real endpoint density and integrated analysis costs before choosing an
+    index for either consumer.
   - Success: authored, analysis, and emitted documents cannot be confused;
     Unicode and changed-length mappings preserve validated byte boundaries,
     document identity, ordered regions, and original-source provenance.

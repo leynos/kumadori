@@ -11,6 +11,8 @@ set.
   term boundaries the other documents cite.
 - [Technical design](kumadori-design.md) defines the proposed analysis,
   provenance, evidence, and transformation contracts with their source basis.
+- [Source qualification](coordinate-qualification.md) compares strict UTF-8
+  validation and coordinate indexes for task 1.2.2.
 - [Roadmap](roadmap.md) sequences qualification and implementation as Goals,
   Ideas, Steps, and Tasks (GIST) workstreams.
 - [Analysis and policy boundary ADR](adrs/adr-0001-analysis-policy-boundary.md)

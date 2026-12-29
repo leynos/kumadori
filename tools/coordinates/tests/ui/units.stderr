@@ -1,0 +1,25 @@
+error[E0308]: mismatched types
+ --> tests/ui/units.rs:9:17
+  |
+9 |         scalar: Byte(1),
+  |                 ^^^^^^^ expected `Scalar`, found `Byte`
+
+error[E0308]: mismatched types
+  --> tests/ui/units.rs:13:28
+   |
+13 |     let _ = Offset::Scalar(Byte(3));
+   |             -------------- ^^^^^^^ expected `Scalar`, found `Byte`
+   |             |
+   |             arguments to this enum variant are incorrect
+   |
+note: tuple variant defined here
+  --> tests/ui/../../src/index.rs
+   |
+   |     Scalar(Scalar),
+   |     ^^^^^^
+
+error[E0308]: mismatched types
+  --> tests/ui/units.rs:10:16
+   |
+10 |         units: Scalar(2),
+   |                ^^^^^^^^^ expected `Units`, found `Scalar`
